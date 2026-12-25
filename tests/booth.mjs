@@ -105,16 +105,22 @@ try {
   assert.equal((await pressed(a)).length, 3)
   await tab(a, 'Bingkai')
   await a.waitForSelector('#booth .boothThemes button')
-  const themes = await a.locator('#booth .boothThemes button').allTextContents()
-  assert.ok(themes.length >= 18)
-  for (const theme of themes)
-    for (const n of [3, 4, 6]) {
-      await pick(a, 'Counts', n + ' foto')
+  // the drawn themes come with 3, 4 and 6 photos, each picture frame with one of those
+  const layouts = Object.keys(await a.evaluate(async () => (await fetch('booth/layout.json')).json()))
+  let drawn = 0
+  for (const n of [3, 4, 6]) {
+    await pick(a, 'Counts', n + ' foto')
+    const themes = await a.locator('#booth .boothThemes button').allTextContents()
+    assert.equal(themes.length, layouts.filter((key) => key.endsWith('-' + n)).length)
+    for (const theme of themes) {
       await pick(a, 'Themes', theme)
       await a.waitForTimeout(500)
       await a.locator('#booth .boothStage canvas').screenshot({ path: `${shots}/booth-${theme}-${n}.png` })
+      drawn++
     }
-  console.log('every theme draws with 3, 4 and 6 photos')
+  }
+  assert.equal(drawn, layouts.length)
+  console.log('every frame draws')
 
   // alone, then her, then together: one card, different people in each box
   await pick(a, 'Themes', 'Love')

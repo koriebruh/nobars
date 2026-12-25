@@ -167,7 +167,7 @@ export function photoBooth({
         entry.bitmap = c
         if (!root.hidden) paint()
       }
-      entry.img.src = 'booth/booth-' + name + '.svg'
+      entry.img.src = 'booth/' + name
     }
     return entry
   }
@@ -212,10 +212,12 @@ export function photoBooth({
       ctx.fillStyle = scene
       return ctx.fillRect(0, 0, w, h)
     }
-    // only the left of these pictures: a drawn couple sits on the right
+    // day and night have a drawn couple on the right, so only their left is used
     const { naturalWidth: sw, naturalHeight: sh } = scenery,
-      scale = Math.max(w / (sw * 0.66), h / sh)
-    ctx.drawImage(scenery, 0, 0, w / scale, h / scale, 0, 0, w, h)
+      part = scene === 'day' || scene === 'night' ? 0.66 : 1,
+      scale = Math.max(w / (sw * part), h / sh),
+      left = part < 1 ? 0 : (sw - w / scale) / 2
+    ctx.drawImage(scenery, left, 0, w / scale, h / scale, 0, 0, w, h)
   }
   // One cut-out person in their part of the box. They may reach into their neighbour's part, as
   // shoulders do, but the edges of their own camera picture never show inside theirs.
@@ -289,6 +291,19 @@ export function photoBooth({
   }
 
   const current = () => layouts[theme + '-' + total]
+  // A frame is either two vector layers around the photos, or one picture with holes to lay over them.
+  const bg = (key) => (layouts[key]?.art ? null : 'booth-' + key + '-bg.svg'),
+    fg = (key) => 'booth-' + key + (layouts[key]?.art ? '.webp' : '-fg.svg')
+  // a picture frame comes in one photo count; asking for another falls back to the default frame
+  const settle = () => {
+    if (!current() && Object.keys(layouts).length) theme = 'love'
+  }
+
+  // a picture is taken in the shape of its box: nobody is stretched, and the screen shows what lands
+  const shaped = (i, [width, height]) => {
+    const slot = current()?.slots[i]
+    return [width, slot ? Math.round((width * slot.h) / slot.w) : height]
+  }
 
   // Draws the whole card. `size` caps the long side; `picture(i)` overrides what a box shows;
   // `guides` adds the box numbers and selection, which never end up in a download.
@@ -298,12 +313,13 @@ export function photoBooth({
     if (!layout) return false
     // the saved picture is drawn from the vectors themselves, so it stays sharp
     const part = (name) => {
-      const entry = layer(key + '-' + name)
+      if (!name) return null
+      const entry = layer(name)
       if (size <= PREVIEW) return entry.bitmap
       return entry.img.complete && entry.img.naturalWidth ? entry.img : null
     }
-    const back = part('bg'),
-      front = part('fg'),
+    const back = part(bg(key)),
+      front = part(fg(key)),
       { card, date } = layout,
       draw = target.getContext('2d', picture ? { willReadFrequently: true } : undefined)
     const scale = Math.min(1, size / Math.max(layout.width, layout.height)),
@@ -341,23 +357,31 @@ export function photoBooth({
         draw.roundRect(0, 0, slot.w, slot.h, slot.radius)
         draw.clip()
       }
+      if (slot.clip) {
+        // a tilted window: the photo stays off the one next to it
+        draw.beginPath()
+        for (const [x, y] of slot.clip) draw.lineTo(x, y)
+        draw.clip()
+      }
       const taken = picture ? picture(i) : shots[i]
-      if (taken) draw.drawImage(taken, 0, 0, slot.w, slot.h)
+      if (taken) cover(draw, taken, taken.width, taken.height, 0, 0, slot.w, slot.h)
       else group(draw, slot.w, slot.h, boxPeople(i, all))
       draw.restore()
     })
     if (front) draw.drawImage(front, 0, 0, layout.width, layout.height)
-    draw.save()
-    draw.translate(date.x, date.y)
-    draw.rotate((date.r * Math.PI) / 180)
-    draw.fillStyle = date.color
-    draw.font = date.size + 'px CherryBomb, sans-serif'
-    draw.textAlign = 'center'
-    draw.textBaseline = 'middle'
-    draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
-    draw.restore()
+    if (date) {
+      draw.save()
+      draw.translate(date.x, date.y)
+      draw.rotate((date.r * Math.PI) / 180)
+      draw.fillStyle = date.color
+      draw.font = date.size + 'px CherryBomb, sans-serif'
+      draw.textAlign = 'center'
+      draw.textBaseline = 'middle'
+      draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
+      draw.restore()
+    }
     if (guides) layout.slots.forEach((slot, i) => guide(draw, slot, i, all))
-    return !!(back && front)
+    return !!(front && (back || !bg(key)))
   }
 
   // box number, who is in it, and an outline on the picked one
@@ -388,17 +412,27 @@ export function photoBooth({
 
   function paint() {
     if (step !== null) {
+      const [width, height] = shaped(step, SHOT)
+      if (view.height !== height) view.height = height
+      view.parentElement.style.setProperty('--shape', width / height)
       const ctx = view.getContext('2d')
       // live while counting, then the photo that was taken
       if (busy) group(ctx, view.width, view.height, held || boxPeople(step))
-      else if (shots[step]) ctx.drawImage(shots[step], 0, 0, view.width, view.height)
+      else if (shots[step])
+        cover(ctx, shots[step], shots[step].width, shots[step].height, 0, 0, view.width, view.height)
       return
     }
     const key = theme + '-' + total
-    for (const name of art.keys()) if (!name.startsWith(key + '-')) art.delete(name)
+    for (const name of art.keys()) if (name !== bg(key) && name !== fg(key)) art.delete(name)
     compose(canvas, PREVIEW, { guides: true })
   }
 
+  const probe = document.createElement('canvas').getContext('2d')
+  function inside(points, x, y) {
+    probe.beginPath()
+    for (const [px, py] of points) probe.lineTo(px, py)
+    return probe.isPointInPath(x, y)
+  }
   // which box is under a click; the last drawn lies on top
   function boxAt(x, y) {
     const layout = current()
@@ -410,7 +444,8 @@ export function photoBooth({
         dy = y - (s.y + s.h / 2)
       if (
         Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= s.w / 2 &&
-        Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= s.h / 2
+        Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= s.h / 2 &&
+        (!s.clip || inside(s.clip, x - s.x, y - s.y))
       )
         return i
     }
@@ -499,6 +534,7 @@ export function photoBooth({
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
         localStorage.nobarBoothCount = n
+        settle()
       })
       // photos already taken belong to this count
       b.disabled = busy || shots.length > 0
@@ -512,8 +548,9 @@ export function photoBooth({
       // a tiny picture of the frame, from the same files the card is drawn with
       const thumb = document.createElement('span')
       thumb.style.aspectRatio = layout.width + ' / ' + layout.height
-      for (const part of ['bg', 'fg'])
-        thumb.append(Object.assign(new Image(), { src: `booth/booth-${key}-${part}.svg`, alt: '', loading: 'lazy' }))
+      // a picture frame has a small copy for this: full size ones would fill a phone's memory
+      for (const file of layout.art ? ['booth-' + key + '-thumb.webp'] : [bg(key), fg(key)])
+        thumb.append(Object.assign(new Image(), { src: 'booth/' + file, alt: '', loading: 'lazy' }))
       b.append(thumb, layout.title || name)
     }
 
@@ -640,7 +677,7 @@ export function photoBooth({
         b.disabled = busy || !shots[i]
         if (shots[i]) {
           const small = Object.assign(document.createElement('canvas'), { width: 96, height: 72 })
-          small.getContext('2d').drawImage(shots[i], 0, 0, 96, 72)
+          cover(small.getContext('2d'), shots[i], shots[i].width, shots[i].height, 0, 0, 96, 72)
           b.append(small)
         } else b.textContent = i + 1
         b.onclick = () => {
@@ -681,7 +718,7 @@ export function photoBooth({
       if (n === 1)
         // by the clock, so a throttled background tab takes fewer frames, not more time
         while (performance.now() < end - 150 && clip.length < CLIP_FRAMES - 1) {
-          clip.push(scene ? freeze(boxPeople(i), CLIP[1]) : grab(boxPeople(i), CLIP))
+          clip.push(scene ? freeze(boxPeople(i), CLIP[1]) : grab(boxPeople(i), shaped(i, CLIP)))
           await wait(100)
           if (mine !== run) return
         }
@@ -700,11 +737,11 @@ export function photoBooth({
         if (result.problem) notify(result.problem)
         else [people, ...clip] = result
       }
-      clip = clip.map((moment) => grab(moment, CLIP))
+      clip = clip.map((moment) => grab(moment, shaped(i, CLIP)))
       held = null
     }
-    shots[i] = grab(people, SHOT)
-    clips[i] = [...clip, grab(people, CLIP)]
+    shots[i] = grab(people, shaped(i, SHOT))
+    clips[i] = [...clip, grab(people, shaped(i, CLIP))]
     busy = false
     if (missing() === undefined) dropCutter()
     unsaved = true
@@ -742,7 +779,7 @@ export function photoBooth({
         .then((r) => r.json())
         .catch(() => (notify('Bingkai gagal dimuat.'), {}))
     if (root.hidden) return
-    if (!current()) theme = 'love'
+    settle()
     update()
     // live preview, only while the booth is on screen
     let known = ''
@@ -772,11 +809,15 @@ export function photoBooth({
   // the card as a file
   async function render() {
     // the booth may be closed, which lets go of the frame art
-    await Promise.all(['bg', 'fg'].map((n) => layer(theme + '-' + total + '-' + n).img.decode())).catch(() => {})
+    const key = theme + '-' + total
+    await Promise.all([bg(key), fg(key)].filter(Boolean).map((n) => layer(n).img.decode())).catch(() => {})
     const out = document.createElement('canvas')
-    compose(out, Infinity)
+    // without its frame art the card is marked bare: still worth keeping as a backup of the photos, not
+    // worth saving as the card. Dropping the broken pictures lets a retry load them.
+    const bare = !compose(out, Infinity)
+    if (bare) art.clear()
     return new Promise((done) =>
-      out.toBlob((blob) => done(blob && { blob, name: 'nobars-' + theme + '-' + Date.now() + '.png' }), 'image/png'),
+      out.toBlob((blob) => done(blob && { blob, bare, name: 'nobars-' + theme + '-' + Date.now() + '.png' }), 'image/png'),
     )
   }
   // every box moves; drawn there and back so it loops without a jump
@@ -789,8 +830,10 @@ export function photoBooth({
       made = theme + '-' + total
     const frame = (k) => {
       if (made !== theme + '-' + total) throw Error('card changed')
-      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)] }))
+      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)] })) {
+        art.clear() // a picture that failed to load is fetched again next time
         throw Error('frame art not ready')
+      }
       return out.getContext('2d').getImageData(0, 0, out.width, out.height).data
     }
     // one palette for every frame, so colours do not flicker; the last entry means "unchanged"
@@ -870,8 +913,10 @@ export function photoBooth({
     update()
   }
   q('[data-do=save]').onclick = async () => {
-    unsaved = false
-    download(await render())
+    const file = await render()
+    if (file?.bare) return notify('Bingkai gagal dimuat. Coba simpan lagi.')
+    if (file) unsaved = false
+    download(file)
   }
   q('[data-do=gif]').onclick = async () => {
     making = true
