@@ -32,7 +32,9 @@ try {
   await b.waitForSelector('#screen[hidden]', { state: 'attached' })
   console.log('stop share ok')
   // Phone: a tap must bring back the player controls while a video is playing.
-  if (await a.locator('#search').isHidden()) await a.click('#webPower')
+  // the stage rests only once the server says the share is over; until then the search box flickers by
+  await a.waitForFunction(() => document.body.classList.contains('lounge'))
+  await a.click('#webPower')
   await a.fill('#search', 'https://youtu.be/aqz-KE-bpKQ')
   await a.press('#search', 'Enter')
   await b.waitForSelector('#player.playing')

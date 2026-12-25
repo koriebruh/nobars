@@ -1239,7 +1239,9 @@ function lounge() {
   }
 }
 $('#webPower').onclick = () => {
-  if (document.body.classList.contains('lounge')) {
+  // right after a share stops the server has not said so yet: an empty stage is opened, not closed
+  const empty = !(src || web.active || local.screen || remoteScreen || stageOpen)
+  if (document.body.classList.contains('lounge') || empty) {
     if (locked('browser')) return
     stageOpen = true
     pin('')
