@@ -78,23 +78,44 @@ Tes tampilan dan ruang penuh: `npm run test:layout`, `npm run test:share`, `npm 
 
 ## Catatan: mau dihosting di mana
 
-Sekarang: tampilan di https://nobars.vercel.app, server di laptop lewat tunnel Cloudflare gratis.
+Keputusan sementara: **server jalan di laptop sendiri**. Tampilan di https://nobars.vercel.app, tersambung lewat tunnel Cloudflare gratis. Teman tidak perlu memasang apa pun, cukup buka link undangan.
+
+Cuma di laptop ini (tanpa internet untuk orang lain):
 
 ```sh
-sh scripts/live.sh        # nyalakan, sekaligus deploy ulang karena alamat tunnel selalu baru
-sh scripts/live.sh stop   # matikan sesudah nobar; situs dilepas dari tunnel, link host hangus
+node server.mjs            # nyalakan di http://localhost:3000
 ```
 
-Link host (rahasia) ada di `~/.config/nobars/link.txt`. Laptop harus tetap menyala dan tidak sleep. Host juga menonton lewat tunnel, jadi browser bersama untuk dua orang butuh upload sekitar 10 Mbps; kalau koneksi lemah, pakai pemutar YouTube langsung. Belum ada TURN, jadi video call antarjaringan tertentu (misalnya data seluler) bisa gagal tersambung.
+Matikan: tekan `Ctrl+C` di terminal itu. Kalau berjalan di latar belakang: `fuser -k 3000/tcp`.
 
-Vercel Hobby (gratis) hanya bisa menampung tampilan (folder `public/`). Server ruang (chat, sinkron, kontrol) dan Firefox harus jalan di komputer Linux yang menyala terus.
+Nobar beda rumah:
 
-| Pilihan | Biaya | Konsekuensi |
-|---|---|---|
-| Laptop sendiri + tunnel HTTPS/WSS gratis | Rp0 | Laptop harus menyala selama nobar, upload rumah dipakai (sekitar 5 Mbps per penonton jarak jauh). |
-| VPS | Bayar bulanan | Selalu online. Butuh kira-kira 4 core dan 4 GB RAM untuk browser bersama. |
+```sh
+sh scripts/live.sh         # nyalakan tunnel, server, dan deploy ulang
+sh scripts/live.sh stop    # matikan sesudah nobar; situs dilepas dari tunnel, link host hangus
+```
 
-Langkah teknisnya ada di bagian "Vercel Hobby dan akses dari dua lokasi".
+`live.sh` berjalan di latar belakang, jadi terminal boleh ditutup. Server lokal (port 3000) dan server tunnel (port 3100) terpisah; mematikan salah satu tidak mematikan yang lain. Cek yang masih nyala dengan `pgrep -af "server.mjs|cloudflared"`.
+
+Link host (rahasia) ada di `~/.config/nobars/link.txt`. Laptop harus tetap menyala dan tidak sleep. Belum ada TURN, jadi video call antarjaringan tertentu (misalnya data seluler) bisa gagal tersambung.
+
+### Kebutuhan browser bersama
+
+Diukur dengan halaman animasi (testufo.com); video asli bisa lebih berat. RAM sekitar 0,6 sampai 0,8 GB.
+
+| Core | FPS |
+|---|---|
+| 4 | 59 |
+| 2 | 58 |
+| 1 | 39 |
+
+Di laptop ini, saat sibuk dan panas, angkanya turun ke 30 sampai 47 FPS, sama untuk akses lokal maupun lewat tunnel. Tutup aplikasi berat sebelum nobar.
+
+Sebagian besar CPU dipakai FFmpeg untuk mengirim layar 720p 60 fps, lalu Firefox menggambar halaman. Fitur Firefox yang tidak dibuka (misalnya DevTools) tidak berjalan.
+
+### Ditunda
+
+GitHub Codespaces (120 core-jam gratis per bulan) cukup secara teknis, tetapi ketentuannya melarang dipakai sebagai server aplikasi. Oracle Always Free meminta kartu kredit.
 
 ## Photo booth, latar kamera, menu orang, dan lounge
 
