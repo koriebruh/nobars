@@ -2,6 +2,52 @@
 
 Ruang nonton bareng lewat link, sampai 4 orang. Panel tengah menjalankan Firefox (Gecko) di container Linux sementara. Satu sesi mengirim gambar dan audio ke semua peserta. Tampilan awal, pemutar langsung, chat dan panggilan tetap bisa digunakan tanpa menyalakan Firefox di server.
 
+## Cara nobar, langkah demi langkah
+
+Satu komputer Linux jadi server (yang menjalankan perintah di bawah). Orang lain cukup membuka link undangan di browser, tanpa memasang apa pun.
+
+### Persiapan, sekali saja di komputer server
+
+Butuh Node.js 22, Docker, dan akun [Vercel](https://vercel.com) gratis.
+
+```sh
+npm ci
+npm run browser                       # image Firefox untuk browser bersama
+npm i -g vercel
+vercel login
+vercel link                           # pilih atau buat project milikmu
+mkdir -p .tools/cloudflared
+curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+chmod +x .tools/cloudflared/cloudflared
+```
+
+### Setiap mau nobar
+
+1. Nyalakan server dan tunggu sampai muncul baris `Situs : https://...`:
+
+   ```sh
+   sh scripts/live.sh
+   ```
+
+2. Buka **link host**, bukan alamat situs biasa (tanpa link host, ruang tidak bisa dibuat):
+
+   ```sh
+   xdg-open "$(cat ~/.config/nobars/link.txt)"
+   ```
+
+   Mau dari HP? Tampilkan dengan `cat ~/.config/nobars/link.txt` lalu kirim ke HP sendiri. Link host rahasia, jangan diberikan ke orang lain.
+
+3. Klik **Buat ruang** bila muncul.
+4. Klik **Undang**, lalu kirim link yang tersalin ke teman. Teman tinggal membukanya.
+5. Di dock bawah: ikon globe untuk browser bersama, kamera dan mikrofon untuk video call, kamera berwajah untuk photo booth. Lencana **Kontrol** di kartu kamera untuk menyerahkan kendali browser.
+6. Selesai nobar, matikan:
+
+   ```sh
+   sh scripts/live.sh stop
+   ```
+
+Setiap menjalankan `live.sh` lagi, link host dan link undangan lama hangus. Ambil yang baru. Komputer server harus tetap menyala dan tidak sleep.
+
 ## Menjalankan secara lokal
 
 Gunakan Node.js 22, Docker Engine Linux lokal dan akun pengguna biasa dengan akses ke Docker. Image Firefox menggunakan user non-root. Proyek ini diuji di Linux x86-64 dengan Docker lokal dan UID 1000. Gunakan Docker dari sumber tepercaya. Server tidak memasang socket Docker di dalam container.
