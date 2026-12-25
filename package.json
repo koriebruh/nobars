@@ -27,7 +27,8 @@
     "test:layout": "node tests/layout.mjs",
     "test:group": "node tests/group.mjs",
     "test:booth": "node tests/booth.mjs",
-    "test:demo": "node tests/demo.mjs"
+    "test:demo": "node tests/demo.mjs",
+    "test:locked": "node tests/locked.mjs"
   },
   "keywords": [],
   "author": "",
