@@ -90,19 +90,29 @@ test('one connection writes at most four rows, and refusals write none', async (
   assert.ok(counted.writes - before <= 1, 'refused connections were written down')
 })
 
+// not a Request: that drops some of these headers
+const visitor = (ip) => ({
+  url: 'https://server.example/room',
+  headers: new Headers({ 'CF-Connecting-IP': ip, Upgrade: 'websocket', Origin: 'https://site.example' }),
+})
+test('an address that keeps knocking stops costing Durable Object requests', async () => {
+  const { object } = await hub()
+  const env = { WEB_ORIGIN: 'https://site.example', HUB: { idFromName() {}, get: () => object } }
+  for (let n = 0; n < 70; n++) await worker.fetch(visitor('10.0.0.7'), env)
+  assert.equal(last.code, 4008)
+  assert.equal(object.usage.requests, 60)
+  await worker.fetch(visitor('10.0.0.8'), env)
+  assert.equal(object.usage.requests, 61, 'somebody else is kept out too')
+})
+
 test('visitors stop before the quota does, whatever the settings say, and the admin still gets in', async () => {
   const usage = { day: today(), connections: 0, messages: 0, requests: 79_999, by: {} }
   const { object } = await hub({ usage })
   const env = { WEB_ORIGIN: 'https://site.example', ADMIN_KEY: 'k', HUB: { idFromName() {}, get: () => object } }
-  // not a Request: that drops some of these headers
-  const visitor = {
-    url: 'https://server.example/room',
-    headers: new Headers({ 'CF-Connecting-IP': '10.0.0.1', Upgrade: 'websocket', Origin: env.WEB_ORIGIN }),
-  }
-  await worker.fetch(visitor, env)
+  await worker.fetch(visitor('10.0.0.1'), env)
   assert.equal(last.code, 4012)
   const reached = object.usage.requests
-  await worker.fetch(visitor, env)
+  await worker.fetch(visitor('10.0.0.1'), env)
   assert.equal(last.code, 4012)
   assert.equal(object.usage.requests, reached, 'a full server is still asked')
   const state = await worker.fetch(

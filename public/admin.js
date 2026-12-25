@@ -147,7 +147,7 @@ $('#config').onsubmit = (e) => {
       refresh()
     },
     (error) => {
-      dirty = true
+      if (!error.stale) dirty = true
       show(error)
     },
   )
