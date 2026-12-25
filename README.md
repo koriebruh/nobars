@@ -49,7 +49,7 @@ Ruang nonton bareng lewat link. Satu browser dipakai bersama, lengkap dengan vid
   │        │                                                       │
   │        ▼                                                       │
   │   ┌──────────── Container Docker (tanpa jaringan) ─────────┐   │
-  │   │  Firefox ──► Xvfb + PulseAudio ──► FFmpeg (VP8 + Opus) │   │
+  │   │  Firefox ─► Xvfb + PulseAudio ─► FFmpeg (H.264 / VP8)  │   │
   │   └────┬───────────────────────────────────────────────────┘   │
   │        ▼                                                       │
   │   relay.mjs         satu-satunya jalan keluar (HTTPS publik)   │
@@ -59,7 +59,7 @@ Ruang nonton bareng lewat link. Satu browser dipakai bersama, lengkap dengan vid
 ```
 
 - **Kamera, mikrofon, dan layar** mengalir langsung antarperangkat (WebRTC, dibantu STUN).
-- **Browser bersama** selalu lewat komputer server.
+- **Browser bersama** selalu lewat komputer server. Gambar hanya dikirim saat layar berubah. Formatnya H.264 (dibantu chip video di HP); penonton yang memakai Firefox mendapat VP8, karena Firefox menahan beberapa frame H.264. Kamera dan share screen juga memakai H.264, kecuali ke arah Firefox (VP8, karena gambar H.264-nya membeku saat latar kamera diganti).
 - **Pemutar langsung** membuat tiap perangkat mengambil videonya sendiri. Server hanya menyamakan waktu, kecepatan, dan play/pause.
 - **Photo booth dan latar kamera** diproses di perangkat masing-masing. Foto tidak diunggah ke mana pun.
 
@@ -165,17 +165,14 @@ Ada di menu panah kamera dan di photo booth. Diproses di perangkat pengirim deng
 
 ## 📊 Performa dan batasan
 
-### Kebutuhan browser bersama
+### Biar tidak panas
 
-RAM sekitar 0,6 sampai 0,8 GB. Diukur dengan halaman animasi, video asli bisa lebih berat.
+- **Halaman diam hampir gratis.** Gambar dikirim hanya saat layar berubah (minimal 2 per detik).
+- **Pakai Chrome atau Safari bila bisa.** Semua penonton mendapat H.264 dan server hanya menjalankan satu encoder.
+- **Ada penonton Firefox bersama Chrome atau Safari:** server menjalankan dua encoder, sehingga komputer server bekerja sekitar dua kali lebih berat saat memutar video.
+- **Latar kamera** (buram, green screen) diproses di perangkat sendiri. Matikan bila perangkat terasa panas.
 
-| Core CPU | FPS |
-|---|---|
-| 4 | 59 |
-| 2 | 58 |
-| 1 | 39 |
-
-Sebagian besar CPU dipakai untuk mengirim layar 720p 60 fps. Di laptop yang sedang sibuk atau panas, FPS bisa turun ke 30 sampai 47. Tutup aplikasi berat sebelum nobar.
+Diukur di satu laptop dengan trailer film 24 fps di browser bersama: container memakai sekitar 115% satu core bila semua penonton memakai Chrome, dan 260% bila campur dengan Firefox. RAM container sekitar 0,6 GB. Animasi 60 fps jauh lebih berat daripada film. Tutup aplikasi berat sebelum nobar.
 
 ### Kualitas yang dikirim
 
@@ -251,6 +248,6 @@ Tes berikut memerlukan server aktif di port 3000 dan browser bersama yang sedang
 npm run test:e2e
 npm run test:booth
 npm run test:layout        # juga: test:share, test:group, test:devices
-npm run test:youtube       # juga: test:browser
+npm run test:youtube       # juga: test:browser, test:crossbrowser
 npm run test:playback      # memakai server sementara sendiri
 ```

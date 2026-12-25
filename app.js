@@ -4,7 +4,7 @@ import icons from './icons'
 import { photoBooth } from './booth'
 import { createRTC } from './rtc'
 import { setupDevices, backgrounds, chooseBackdrop } from './devices'
-import { browserUI } from './browser/client'
+import { browserUI, needsVp8 } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
 const icon = (name) => {
@@ -837,6 +837,7 @@ function connect() {
       create: sessionStorage['create-' + key] === '1',
       creator: sessionStorage['create-' + key] === '1' ? sessionStorage.nobarCreator : undefined,
       token: (sessionStorage[id] ??= randomId()),
+      vp8: needsVp8(),
     })
   ws.binaryType = 'arraybuffer'
   ws.onmessage = (e) => {

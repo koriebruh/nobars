@@ -14,6 +14,7 @@
     "browser": "docker build -f browser/Dockerfile -t nobar-gecko:local .",
     "test:browser": "node tests/browser.mjs",
     "test:devices": "node tests/devices.mjs",
+    "test:crossbrowser": "node tests/crossbrowser.mjs",
     "test:playback": "sh scripts/playback.sh",
     "test:youtube": "node tests/youtube.mjs && node tests/browse-youtube.mjs && node tests/back.mjs",
     "test:share": "node tests/share.mjs",

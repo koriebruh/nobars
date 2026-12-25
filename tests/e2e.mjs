@@ -1,5 +1,5 @@
 // Full two-person flow against a running server: YouTube search, direct player, shared browser, minimize.
-import { firefox } from 'playwright'
+import { chromium, firefox } from 'playwright'
 import assert from 'node:assert/strict'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS || '/tmp'
@@ -10,10 +10,12 @@ const browser = await firefox.launch({
     'media.navigator.permission.disabled': true,
   },
 })
+// the guest is Chromium, so both picture formats (VP8 for Firefox, H.264 for the rest) are exercised
+const guest = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
 const errors = []
 const step = (s) => console.log('ok', s)
-async function client(url, width, height) {
-  const page = await (await browser.newContext({ viewport: { width, height } })).newPage()
+async function client(url, width, height, engine = browser) {
+  const page = await (await engine.newContext({ viewport: { width, height } })).newPage()
   page.setDefaultTimeout(30000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -27,13 +29,13 @@ const ytTime = async (p) => {
   await frame.waitForFunction(() => document.querySelector('video')?.currentTime > 1)
   return () => frame.evaluate(() => document.querySelector('video').currentTime)
 }
-const webTime = (p) => p.evaluate(() => document.querySelector('#webVideo').dataset.frames / 30)
-const webPlaying = (p, t = 1) =>
-  p.waitForFunction((t) => document.querySelector('#webVideo').dataset.frames / 30 > t, t)
+const frameCount = (p) => p.evaluate(() => +document.querySelector('#webVideo').dataset.frames)
+const webPlaying = (p, n = 2) =>
+  p.waitForFunction((n) => +document.querySelector('#webVideo').dataset.frames > n, n)
 let host, peer
 try {
   host = await client(base, 1366, 768)
-  peer = await client(host.url(), 390, 780)
+  peer = await client(host.url(), 390, 780, guest)
   step('two clients joined (desktop + phone size)')
 
   await host.click('#webPower')
@@ -71,11 +73,20 @@ try {
   await webPlaying(peer)
   assert.equal(await host.evaluate(() => document.querySelector('#webVideo').height), 720)
   assert.equal(await host.locator('#webQuality').count(), 0)
-  const before = await webTime(peer)
-  await peer.waitForTimeout(5000)
-  const fps = ((await webTime(peer)) - before) * 6
-  assert.ok(fps > 50, 'viewer only draws ' + fps + ' fps')
-  step(`shared Firefox streams 720p to both, viewer draws ${fps.toFixed(0)} fps`)
+  // a still page must not cost the viewer 60 frames a second, a moving one must keep them
+  const drawn = async () => {
+    await peer.waitForTimeout(8000) // loading
+    const before = await frameCount(peer)
+    await peer.waitForTimeout(5000)
+    return ((await frameCount(peer)) - before) / 5
+  }
+  const still = await drawn()
+  assert.ok(still >= 1 && still < 8, 'still page costs ' + still + ' fps')
+  await host.fill('#address', 'https://www.testufo.com')
+  await host.press('#address', 'Enter')
+  const fps = await drawn()
+  assert.ok(fps > 30, 'viewer only draws ' + fps + ' fps')
+  step(`shared Firefox streams 720p to both: still page ${still.toFixed(0)} fps, moving page ${fps.toFixed(0)} fps`)
 
   await host.fill('#address', 'resep nasi goreng')
   await host.press('#address', 'Enter')
@@ -86,9 +97,9 @@ try {
   step('typed words search Bing, page loads')
 
   await host.click('#webMin')
-  const t0 = await webTime(host)
+  const t0 = await frameCount(host)
   await host.waitForTimeout(4000)
-  assert.ok((await webTime(host)) > t0 + 2, 'stream stalls while minimized')
+  assert.ok((await frameCount(host)) > t0 + 4, 'stream stalls while minimized')
   await host.screenshot({ path: shots + '/5-minimized.png' })
   await host.click('#webRestore')
   await host.waitForSelector('#webVideo:visible')
@@ -144,4 +155,5 @@ try {
     .click({ timeout: 500 })
     .catch(() => {})
   await browser.close()
+  await guest.close()
 }

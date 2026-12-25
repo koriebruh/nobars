@@ -1,15 +1,29 @@
 import { directSource } from '../media'
 const $ = (selector) => document.querySelector(selector)
 const supported = () => 'VideoDecoder' in window
+// Firefox decodes H.264 but holds back about seven frames, putting the picture behind the sound.
+export const needsVp8 = () => /Firefox\//.test(navigator.userAgent)
 // Sound passes through the audio queue, so the picture waits this long to stay in sync with it.
 const PICTURE_DELAY = 60
 
-// The server sends one message per frame: [type][data], 0 = VP8 delta, 1 = VP8 key, 2 = Opus.
+// The server sends one message per frame: [type][data], 0 = VP8 delta, 1 = VP8 key, 2 = Opus,
+// 3 = H.264 delta, 4 = H.264 key.
 // Frames are drawn as they arrive: no player buffer, no seeking.
-function liveView(canvas, notify, onAudio) {
+function liveView(canvas, notify, onAudio, askVp8) {
   const draw = canvas.getContext('2d', { alpha: false, desynchronized: true })
+  const h264 = 'avc1.640020' // High profile, level 3.2: 720p60
+  let codec = '',
+    checked = false,
+    vp8 = false,
+    errors = 0,
+    good = 0
   let video, audio, context, gain, output, speaker, nextAudio, needKey, stamp, active
 
+  // remembered, because a reconnected socket has to ask again
+  function needVp8() {
+    vp8 = true
+    askVp8()
+  }
   function sound() {
     if (context) return
     context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
@@ -68,6 +82,12 @@ function liveView(canvas, notify, onAudio) {
   }
   function reset() {
     close()
+    if (vp8) askVp8()
+    else if (!checked && window.VideoDecoder) {
+      checked = true
+      if (needsVp8()) needVp8()
+      else VideoDecoder.isConfigSupported({ codec: h264 }).then((r) => r.supported || needVp8(), needVp8)
+    }
     active = true
     needKey = true
     stamp = nextAudio = 0
@@ -75,13 +95,21 @@ function liveView(canvas, notify, onAudio) {
     if (!supported()) return notify('Browser ini belum mendukung browser bersama. Pakai Chrome atau Firefox terbaru.')
     video = new VideoDecoder({
       output: (frame) => {
+        // only a long healthy run forgives earlier errors
+        if (++good === 300) errors = 0
         // Hidden tabs throttle timers, and held frames would stall the decoder.
         if (document.hidden) return frame.close()
         setTimeout(() => paint(frame), PICTURE_DELAY)
       },
-      error: reset,
+      error: (e) => {
+        console.warn('video decoder', codec, e.message)
+        good = 0
+        // one hiccup only restarts the decoder; a browser that keeps failing gets VP8
+        if (codec === h264 && ++errors === 3) needVp8()
+        reset()
+      },
     })
-    video.configure({ codec: 'vp8', optimizeForLatency: true })
+    codec = '' // chosen by the first key frame
     if (window.AudioDecoder) {
       sound()
       audio = new AudioDecoder({ output: play, error: () => {} })
@@ -98,11 +126,17 @@ function liveView(canvas, notify, onAudio) {
         audio.decode(new EncodedAudioChunk({ type: 'key', timestamp, data }))
       return
     }
-    if (video?.state !== 'configured') return
-    if (video.decodeQueueSize > 16) needKey = true // a slow device skips to the next key frame
-    if (needKey && type !== 1) return
+    if (!video || video.state === 'closed') return
+    // frames arrive in bursts; only a device half a second behind skips to the next key frame
+    if (video.decodeQueueSize > 30) needKey = true
+    const key = type === 1 || type === 4
+    if (needKey && !key) return
+    const wanted = type > 2 ? h264 : 'vp8'
+    // the format can switch between key frames: wait for the next one instead of mixing them
+    if (!key && wanted !== codec) return void (needKey = true)
     needKey = false
-    video.decode(new EncodedVideoChunk({ type: type ? 'key' : 'delta', timestamp, data }))
+    if (codec !== wanted) video.configure({ codec: (codec = wanted), optimizeForLatency: true })
+    video.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp, data }))
   }
   function clear() {
     active = false
@@ -131,7 +165,7 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
   const view = liveView(video, notify, (blocked) => {
     showMuted(blocked || muted)
     if (blocked) notify('Klik halaman sekali untuk mengaktifkan suara.')
-  })
+  }, () => send({ type: 'codec', vp8: true }))
   const command = (action, extra = {}) => send({ type: 'browser', action, ...extra })
   let active = false,
     current = '',

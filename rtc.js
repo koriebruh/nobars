@@ -319,6 +319,17 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
     showRemote()
   }
 
+  // H.264 is encoded and decoded in hardware on phones, so they stay cool. Firefox asks for VP8:
+  // its H.264 picture freezes when the sender swaps the track, as camera backgrounds do.
+  function preferCodec(p) {
+    const wanted = /Firefox\//.test(navigator.userAgent) ? 'video/VP8' : 'video/H264'
+    const all = window.RTCRtpReceiver?.getCapabilities?.('video')?.codecs
+    if (!all) return
+    const sorted = [...all].sort((a, b) => (b.mimeType === wanted) - (a.mimeType === wanted))
+    for (const t of p.getTransceivers())
+      if (t.receiver.track.kind === 'video') t.setCodecPreferences?.(sorted)
+  }
+
   function connect(iceServers, isInitiator, id) {
     disconnect(id)
     const p = new RTCPeerConnection({ iceServers })
@@ -357,6 +368,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
     if (isInitiator) {
       p.onnegotiationneeded = async () => {
         try {
+          preferCodec(p)
           await p.setLocalDescription()
           if (current()) rtc(id, { description: p.localDescription.toJSON(), active: active() })
         } catch {
@@ -394,6 +406,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
           return t.sender.replaceTrack(local[slots[i]] ?? null)
         }),
       )
+      preferCodec(p)
       await p.setLocalDescription()
       if (!current()) return
       rtc(link.id, { description: p.localDescription.toJSON(), active: active() })

@@ -26,7 +26,7 @@ try {
   await host.press('#search', 'Enter')
   await host.waitForSelector('#web:visible')
   for (const p of [host, peer])
-    await p.waitForFunction(() => document.querySelector('#webVideo').dataset.frames / 30 > 1)
+    await p.waitForFunction(() => document.querySelector('#webVideo').dataset.frames > 2)
   await host.screenshot({ path: '/tmp/nobar-gecko.png' })
   assert.ok(await peer.isDisabled('#address'))
   await host.click('#access')

@@ -179,6 +179,7 @@ ws.on('connection', (s, req) => {
       if (auth.create !== true) return s.close(4005)
       if (!creator(auth.creator) || rooms.size >= 8) return s.close(4003)
     }
+    s.vp8 = auth.vp8 === true
     join(s, key, auth.token)
   })
 })
@@ -274,6 +275,11 @@ function join(s, key, token) {
             active: m.active,
             restart: m.restart,
           })
+      }
+      // this viewer's browser needs the shared browser in VP8 instead of H.264
+      if (type === 'codec' && m.vp8 === true && !s.vp8) {
+        s.vp8 = true
+        room.browser?.stream()
       }
       if (type === 'resync' && (!s.lastResync || Date.now() - s.lastResync > 4000)) {
         s.lastResync = Date.now()
@@ -436,6 +442,11 @@ function join(s, key, token) {
     clearInterval(reset)
     room.members.delete(s)
     room.browser?.write({ action: 'release' })
+    // stop encoding a format nobody has come back for; a phone that only dropped costs no restart
+    setTimeout(() => {
+      const left = [...room.members]
+      if (left.length && !left.some((c) => !!c.vp8 === !!s.vp8)) room.browser?.stream()
+    }, 30000).unref()
     if (host && room.browser) {
       room.hostTimer = setTimeout(() => {
         room.browser?.stop()

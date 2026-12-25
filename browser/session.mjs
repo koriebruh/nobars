@@ -132,7 +132,8 @@ export function openBrowser(room, url, send, onURL) {
       () => {
         debounce = null
         lastReset = Date.now()
-        write({ action: 'stream', bitrate: bitrates[rate] })
+        const codecs = [...new Set([...room.members].map((s) => (s.vp8 ? 'vp8' : 'h264')))]
+        write({ action: 'stream', bitrate: bitrates[rate], codecs })
       },
       Math.max(0, lastReset + 1400 - Date.now()),
     )
@@ -273,9 +274,11 @@ export function openBrowser(room, url, send, onURL) {
     })
     function deliver(data) {
       if (closed) return
-      const key = data[0] === 1
+      const key = data[0] === 1 || data[0] === 4
       for (const s of room.members) {
         if (s.readyState !== 1) continue
+        // types 0 and 1 are VP8, 3 and 4 are H.264: each viewer gets only the one it asked for
+        if (data[0] !== 2 && data[0] < 2 !== !!s.vp8) continue
         // A slow viewer skips video (never sound) until the next key frame, so delay cannot pile up.
         // Sent but not yet confirmed covers the queues bufferedAmount cannot see (kernel, tunnel, ISP).
         const inflight = Math.max(s.bufferedAmount, (s.sent || 0) - (s.acked || 0))

@@ -14,7 +14,7 @@ node server.mjs        # http://localhost:3000, localhost only unless public mod
 npm test               # unit and protocol tests, no server needed
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser}`.
 `npm run test:playback` needs `sh tests/fixture/build.sh`.
 
 ## Map

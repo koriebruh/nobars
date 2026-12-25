@@ -12,7 +12,7 @@ try {
   if (await page.locator('#search').isHidden()) await page.click('#webPower')
   await page.fill('#search', 'https://nobar.test/tabs')
   await page.press('#search', 'Enter')
-  await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames / 30 > 1)
+  await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames > 2)
   await page.getByText('First page', { exact: true }).waitFor()
   await page.waitForFunction(() => Number(document.querySelector('#shield span').textContent) > 0)
   assert.equal(await page.locator('.webTab').count(), 1)

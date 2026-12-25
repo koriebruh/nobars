@@ -13,7 +13,7 @@ try {
   await page.click('#webPower')
   await page.click('[data-site="https://www.youtube.com/"]')
   await page.click('#browseYoutube')
-  await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames / 30 > 3)
+  await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames > 5)
   await page.screenshot({ path: '/tmp/nb-yt-home.jpg' })
   console.log(
     'Homepage',

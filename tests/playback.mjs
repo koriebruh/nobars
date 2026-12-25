@@ -18,6 +18,7 @@ try {
       }
     })
     p.on('pageerror', (e) => console.error(e))
+    p.on('console', (m) => /decoder/.test(m.text()) && console.log('CONSOLE', m.text()))
     await p.goto(p === a ? 'http://localhost:3014' : a.url())
     if (await p.locator('#createRoom:visible').count()) await p.click('#createRoom')
     await p.waitForSelector('.connected', { state: 'attached' })

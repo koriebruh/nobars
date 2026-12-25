@@ -81,6 +81,48 @@ function ivf(buffered, start) {
   }
   return buffered
 }
+// x264 writes FLV because every frame comes length-prefixed, so it is sent the moment it is encoded.
+// Viewers get plain Annex B (start codes, parameter sets before each key frame).
+const startCode = Buffer.from([0, 0, 0, 1])
+function flv(buffered, state) {
+  if (!state.done) {
+    if (buffered.length < 13) return buffered
+    buffered = buffered.subarray(13)
+    state.done = true
+  }
+  while (buffered.length >= 11) {
+    const size = buffered.readUIntBE(1, 3)
+    if (buffered.length < 15 + size) break
+    const video = buffered[0] === 9,
+      body = buffered.subarray(11, 11 + size)
+    buffered = buffered.subarray(15 + size)
+    if (!video) continue
+    if (body[1] === 0) {
+      // AVC configuration record: SPS list, then PPS list
+      const sets = []
+      let at = 10
+      for (let list = 0; list < 2; list++) {
+        let count = body[at++] & (list ? 0xff : 0x1f)
+        while (count--) {
+          const length = body.readUInt16BE(at)
+          sets.push(startCode, body.subarray(at + 2, at + 2 + length))
+          at += 2 + length
+        }
+      }
+      state.sets = Buffer.concat(sets)
+    } else if (body[1] === 1) {
+      const key = body[0] >> 4 === 1,
+        parts = key ? [state.sets] : []
+      for (let at = 5; at + 4 <= body.length; ) {
+        const length = body.readUInt32BE(at)
+        parts.push(startCode, body.subarray(at + 4, at + 4 + length))
+        at += 4 + length
+      }
+      emit(key ? 4 : 3, Buffer.concat(parts))
+    }
+  }
+  return buffered
+}
 function ogg(buffered, state) {
   while (buffered.length >= 27) {
     const count = buffered[26]
@@ -118,7 +160,26 @@ function encode(args, parse) {
   })
   return proc
 }
-async function stream(bitrate = 5000) {
+// Only changed pictures are encoded (at least two a second): a still page or a 24 fps film must not
+// make every viewer decode 60 frames a second. A key frame still comes every second.
+const changed = 'mpdecimate=max=30:hi=0:lo=0:frac=1,format=yuv420p'
+const colour = ['-color_primaries', 'smpte170m', '-color_trc', 'smpte170m', '-colorspace', 'smpte170m']
+// H.264 is decoded by hardware on phones; VP8 is for a viewer whose browser cannot play H.264
+const codecs = {
+  h264: (rate) => [
+    ...['-c:v', 'libx264', '-preset', 'superfast', '-tune', 'zerolatency', '-profile:v', 'high', '-coder', '0'],
+    ...['-level', '3.2', '-threads', '4', ...colour, '-b:v', rate, '-maxrate', rate, '-bufsize', rate],
+    ...['-f', 'flv'],
+  ],
+  vp8: (rate) => [
+    ...['-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-threads', '8'],
+    ...['-lag-in-frames', '0', '-auto-alt-ref', '0', '-error-resilient', '1', '-b:v', rate, '-f', 'ivf'],
+  ],
+}
+async function stream(bitrate = 5000, wanted = []) {
+  // one video encoder per format somebody in the room needs
+  const formats = Object.keys(codecs).filter((codec) => wanted.includes?.(codec))
+  if (!formats.length) formats.push('h264')
   const old = encoders
   encoders = []
   await Promise.all(
@@ -131,15 +192,17 @@ async function stream(bitrate = 5000) {
   process.stdout.write(Buffer.alloc(4)) // empty message: viewers reset their decoders
   const input = ['-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '8']
   encoders = [
-    encode(
-      [
-        ...input,
-        ...['-f', 'x11grab', '-video_size', '1280x720', '-framerate', '60', '-draw_mouse', '0'],
-        ...['-i', ':99', '-vf', 'format=yuv420p', '-c:v', 'libvpx', '-deadline', 'realtime'],
-        ...['-cpu-used', '8', '-threads', '8', '-lag-in-frames', '0', '-auto-alt-ref', '0'],
-        ...['-error-resilient', '1', '-g', '60', '-b:v', bitrate + 'k', '-f', 'ivf'],
-      ],
-      ivf,
+    ...formats.map((codec) =>
+      encode(
+        [
+          ...input,
+          ...['-f', 'x11grab', '-video_size', '1280x720', '-framerate', '60', '-draw_mouse', '0'],
+          ...['-i', ':99', '-vf', changed, '-fps_mode', 'passthrough', '-g', '60'],
+          ...['-force_key_frames', 'expr:gte(t,n_forced*1)'],
+          ...codecs[codec](bitrate + 'k'),
+        ],
+        codec === 'h264' ? flv : ivf,
+      ),
     ),
     encode(
       [
@@ -172,7 +235,7 @@ async function run(m) {
         await tabs.command(m)
         break
       case 'stream':
-        await stream(m.bitrate)
+        await stream(m.bitrate, m.codecs)
         break
       case 'pointer':
         await mouse.move(m.x * (width - 1), m.y * (height - 1))
