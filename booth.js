@@ -1,6 +1,7 @@
 // Photo booth: the chosen people count down together and each device composes its own card from the
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
+import { scenes } from './scenes.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -44,6 +45,8 @@ export function photoBooth({
           <div role="group" class="boothPresetRow"><span>Atur sekaligus</span><div class="boothPresets"></div></div>
           <div role="group"><span>Pilih kotak (atau klik di gambar)</span><div class="boothSlots"></div></div>
           <div role="group"><span class="boothAsk"></span><div class="boothPeople"></div></div>
+          <div role="group"><span>Latar bareng</span><div class="boothScenes"></div></div>
+          <p class="boothSceneHint">Semua dipotong dari kamarnya dan ditaruh di satu latar, begitu fotonya diambil.</p>
         </section>
         <section data-pane="camera">
           <video class="boothMe" muted autoplay playsinline hidden></video>
@@ -97,6 +100,12 @@ export function photoBooth({
     // who is in each photo box; an empty entry means "the first three in the room"
     plan = [],
     selected = null,
+    // the background everyone in a box shares; '' leaves them in their own rooms
+    scene = '',
+    // finds the people for it, a promise; kept only while a card is being shot
+    cutter,
+    // the people of a photo that was just taken, while they are being cut out
+    held = null,
     tab = 'frame',
     layouts = {},
     shots = [],
@@ -119,8 +128,24 @@ export function photoBooth({
 
   // one photo window fits three people
   function boxPeople(i, all = faces()) {
-    const some = plan[i] ? all.filter((f) => plan[i].includes(f.id)) : []
-    return (some.length ? some : all).slice(0, 3)
+    return (plan[i] ? all.filter((f) => plan[i].includes(f.id)) : all).slice(0, 3)
+  }
+  // A box whose people all left goes back to everyone; says whether there was one.
+  function dropLeavers() {
+    const here = faces().map((f) => f.id),
+      left = (ids) => ids && !ids.some((id) => here.includes(id)),
+      any = plan.some(left)
+    if (any) plan = plan.map((ids) => (left(ids) ? null : ids))
+    return any
+  }
+  // Nobody left to photograph: the countdown ends rather than taking a picture of someone else.
+  function abandoned() {
+    if (!busy || held || boxPeople(step).length) return false
+    stop()
+    dropLeavers()
+    update()
+    notify('Orang di kotak ini keluar, jadi fotonya dibatalkan. Cek lagi isi tiap kotak.')
+    return true
   }
 
   // Only the two layers on screen are kept, rasterised at preview size: caching every frame at
@@ -157,14 +182,18 @@ export function photoBooth({
     ctx.drawImage(source, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h)
     ctx.restore()
   }
+  const filming = (person) => person.on && !!person.video?.videoWidth
   function group(ctx, w, h, people) {
     const cw = w / people.length
     ctx.fillStyle = '#e9e4ff'
     ctx.fillRect(0, 0, w, h)
+    if (people.some((person) => person.cut)) backdrop(ctx, w, h)
     people.forEach((person, i) => {
       const x = i * cw,
         v = person.video
-      if (person.on && v?.videoWidth) cover(ctx, v, v.videoWidth, v.videoHeight, x, 0, cw, h, person.mirrored)
+      if (person.cut) stand(ctx, person, x, cw, h)
+      else if (person.still) cover(ctx, person.still, person.still.width, person.still.height, x, 0, cw, h, person.mirrored)
+      else if (filming(person)) cover(ctx, v, v.videoWidth, v.videoHeight, x, 0, cw, h, person.mirrored)
       else {
         ctx.fillStyle = '#c9b8ff'
         ctx.fillRect(x + 4, 4, cw - 8, h - 8)
@@ -174,6 +203,88 @@ export function photoBooth({
         ctx.fillText(person.name, x + cw / 2, h / 2 + h / 30, cw - 30)
       }
     })
+  }
+
+  const scenery = new Image()
+  function backdrop(ctx, w, h) {
+    if (scene.startsWith('#')) {
+      ctx.fillStyle = scene
+      return ctx.fillRect(0, 0, w, h)
+    }
+    // only the left of these pictures: a drawn couple sits on the right
+    const { naturalWidth: sw, naturalHeight: sh } = scenery,
+      scale = Math.max(w / (sw * 0.66), h / sh)
+    ctx.drawImage(scenery, 0, 0, w / scale, h / scale, 0, 0, w, h)
+  }
+  // One cut-out person in their part of the box. They may reach into their neighbour's part, as
+  // shoulders do, but the edges of their own camera picture never show inside theirs.
+  function stand(ctx, { cut, mirrored }, x, cw, h) {
+    const { picture } = cut,
+      scale = Math.max(cw / picture.width, h / picture.height),
+      w = picture.width * scale,
+      tall = picture.height * scale,
+      middle = (mirrored ? 1 - cut.middle : cut.middle) * w,
+      clamp = (value, low, high) => Math.min(high, Math.max(low, value))
+    ctx.save()
+    ctx.translate(clamp(x + cw / 2 - middle, x + cw - w, x), clamp(h * 0.06 - cut.top * tall, h - tall, 0))
+    if (mirrored) ctx.transform(-1, 0, 0, 1, w, 0)
+    ctx.drawImage(picture, 0, 0, w, tall)
+    ctx.restore()
+  }
+
+  // Copies of the cameras in a box: finding the people may take a while, the pose must not change.
+  const freeze = (people, tallest) =>
+    people.map((person) => {
+      if (!filming(person)) return person
+      const v = person.video,
+        scale = Math.min(1, tallest / v.videoHeight),
+        still = Object.assign(document.createElement('canvas'), {
+          width: Math.round(v.videoWidth * scale),
+          height: Math.round(v.videoHeight * scale),
+        })
+      still.getContext('2d').drawImage(v, 0, 0, still.width, still.height)
+      return { ...person, still }
+    })
+  const loadCutter = () =>
+    (cutter ??= import(new URL('./vision/effects.js', import.meta.url).href).then((m) => m.createCutter()))
+  function dropCutter() {
+    cutter?.then((c) => c.stop()).catch(() => {})
+    cutter = null
+  }
+  // The same moments with everyone cut out, the photo first; null when someone in it is not found.
+  async function cutOut(moments) {
+    const { cut } = await loadCutter()
+    if (!scene.startsWith('#')) {
+      scenery.src = scene + '.webp'
+      await scenery.decode()
+    }
+    const done = []
+    for (const people of moments) {
+      const all = []
+      for (const person of people) all.push(person.still ? { ...person, cut: await cut(person.still) } : person)
+      if (all.every((person) => !person.still || person.cut)) done.push(all)
+      // a moment of the GIF can be missed, the photo cannot
+      else if (!done.length) return null
+    }
+    return done
+  }
+  // What to draw for a photo and the moments before it: on the shared background when that works,
+  // as they were when it does not.
+  async function share(moments) {
+    let timer
+    try {
+      const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), 30000)))
+      const done = await Promise.race([cutOut(moments), late])
+      if (done) return done
+      return { problem: 'Ada yang tidak kebaca kamera, jadi foto ini tanpa latar bareng.' }
+    } catch (error) {
+      console.warn('shared background', error)
+      // a slow first download goes on, for the next photo
+      if (error.message !== 'timeout') dropCutter()
+      return { problem: 'Latar bareng gagal dimuat, jadi foto ini pakai latar masing-masing.' }
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   const current = () => layouts[theme + '-' + total]
@@ -278,7 +389,7 @@ export function photoBooth({
     if (step !== null) {
       const ctx = view.getContext('2d')
       // live while counting, then the photo that was taken
-      if (busy) group(ctx, view.width, view.height, boxPeople(step))
+      if (busy) group(ctx, view.width, view.height, held || boxPeople(step))
       else if (shots[step]) ctx.drawImage(shots[step], 0, 0, view.width, view.height)
       return
     }
@@ -380,7 +491,7 @@ export function photoBooth({
       scrolled = list.scrollTop,
       focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
       spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
-    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Backs', 'Timers'])
+    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Scenes', 'Backs', 'Timers'])
       q('.booth' + box).replaceChildren()
 
     for (const n of counts) {
@@ -423,6 +534,17 @@ export function photoBooth({
         boxes.every((i) => boxPeople(i, people).some((f) => f.id === person.id)),
         () => toggle(person.id),
       )
+
+    for (const [key, text] of scenes) {
+      const b = choice(q('.boothScenes'), '', key === scene, () => (scene = key))
+      // one card, one background
+      b.disabled = busy || shots.length > 0
+      b.className = 'boothSwatch'
+      const look = Object.assign(document.createElement('i'), { innerHTML: person + person, ariaHidden: 'true' })
+      look.dataset.back = key.startsWith('#') ? 'color' : key || 'none'
+      if (key.startsWith('#')) look.style.background = key
+      b.append(look, text)
+    }
 
     const camera = q('[data-do=camera]'),
       mirror = q('[data-do=mirror]')
@@ -482,6 +604,7 @@ export function photoBooth({
           ' · ' +
           seconds +
           ' dtk' +
+          (scene ? ' · Latar bareng: ' + scenes.find(([key]) => key === scene)[1] : '') +
           (off.length ? ' · Kamera mati: ' + off.join(', ') : '')
     // on a finished card the countdown only matters once there is a box to retake
     q('.boothTimerRow').hidden = done && selected === null
@@ -506,8 +629,9 @@ export function photoBooth({
   function shooting() {
     q('.boothShoot').hidden = step === null
     if (step === null) return
-    q('.boothStep').textContent =
-      'Foto ' + (step + 1) + ' dari ' + total + ' · ' + boxPeople(step).map(label).join(' + ')
+    q('.boothStep').textContent = held
+      ? 'Menempelkan kalian ke latar…'
+      : 'Foto ' + (step + 1) + ' dari ' + total + ' · ' + boxPeople(step).map(label).join(' + ')
     q('.boothStrip').replaceChildren(
       ...Array.from({ length: total }, (_, i) => {
         const b = Object.assign(document.createElement('button'), { type: 'button', title: 'Foto ' + (i + 1) })
@@ -532,9 +656,9 @@ export function photoBooth({
   }
 
   const wait = (ms) => new Promise((done) => setTimeout(done, ms))
-  function grab(i, [width, height]) {
+  function grab(people, [width, height]) {
     const c = Object.assign(document.createElement('canvas'), { width, height })
-    group(c.getContext('2d'), width, height, boxPeople(i))
+    group(c.getContext('2d'), width, height, people)
     return c
   }
   // One countdown, one photo; what comes next is up to whoever is looking at it. A box keeps its
@@ -546,24 +670,42 @@ export function photoBooth({
     pace = delay
     selected = null
     update()
-    const clip = []
+    // loads during the countdown; a failure is dealt with once the photo is taken
+    if (scene) loadCutter().catch(() => {})
+    // on a shared background these are the frozen people, drawn after the photo
+    let clip = []
     for (let n = delay; n > 0; n--) {
       count.textContent = n
       const end = performance.now() + 1000
       if (n === 1)
         // by the clock, so a throttled background tab takes fewer frames, not more time
         while (performance.now() < end - 150 && clip.length < CLIP_FRAMES - 1) {
-          clip.push(grab(i, CLIP))
+          clip.push(scene ? freeze(boxPeople(i), CLIP[1]) : grab(boxPeople(i), CLIP))
           await wait(100)
           if (mine !== run) return
         }
       await wait(Math.max(0, end - performance.now()))
       if (mine !== run) return
     }
+    if (abandoned()) return
     count.textContent = ''
-    shots[i] = grab(i, SHOT)
-    clips[i] = [...clip, grab(i, CLIP)]
+    let people = boxPeople(i)
+    if (scene) {
+      held = people = freeze(people, 1080)
+      update()
+      if (people.some((person) => person.still)) {
+        const result = await share([people, ...clip])
+        if (mine !== run) return
+        if (result.problem) notify(result.problem)
+        else [people, ...clip] = result
+      }
+      clip = clip.map((moment) => grab(moment, CLIP))
+      held = null
+    }
+    shots[i] = grab(people, SHOT)
+    clips[i] = [...clip, grab(people, CLIP)]
     busy = false
+    if (missing() === undefined) dropCutter()
     unsaved = true
     root.classList.add('flash')
     update()
@@ -574,6 +716,7 @@ export function photoBooth({
   function stop() {
     run++
     busy = false
+    held = null
     count.textContent = ''
     root.classList.remove('flash')
     // an unfinished card comes back to its last photo, to carry on from there
@@ -581,6 +724,7 @@ export function photoBooth({
     step = last < 0 || shots.filter(Boolean).length === total ? null : last
   }
   function clear() {
+    dropCutter()
     shots = []
     clips = []
     session = null
@@ -603,17 +747,13 @@ export function photoBooth({
     let known = ''
     clearInterval(timer)
     timer = setInterval(() => {
+      abandoned()
       const now = faces()
         .map((f) => f.id + f.name + f.on + f.mirrored)
         .join()
       if (now !== known) {
         // a box whose people all left would quietly fill with everyone else
-        const here = faces().map((f) => f.id)
-        const emptied = plan.some((ids) => ids && !ids.some((id) => here.includes(id)))
-        if (emptied) {
-          plan = plan.map((ids) => (ids?.some((id) => here.includes(id)) ? ids : null))
-          notify('Ada yang keluar, cek lagi isi tiap kotak.')
-        }
+        if (dropLeavers()) notify('Ada yang keluar, cek lagi isi tiap kotak.')
         known = now
         controls()
         paint()
@@ -622,6 +762,7 @@ export function photoBooth({
   }
   function close() {
     stop()
+    dropCutter()
     art.clear()
     root.hidden = true
     clearInterval(timer)
@@ -704,10 +845,10 @@ export function photoBooth({
     update()
   }
   const who = () => Array.from({ length: total }, (_, i) => boxPeople(i).map((f) => f.id))
-  q('[data-do=start]').onclick = () => send({ type: 'booth', template: theme, count: total, seconds, who: who() })
+  q('[data-do=start]').onclick = () => send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
   q('[data-do=retake]').onclick = () => shootBox(selected, seconds)
   const shootBox = (only, delay) =>
-    send({ type: 'booth', template: theme, count: total, seconds: delay, who: who(), session, only })
+    send({ type: 'booth', template: theme, count: total, seconds: delay, who: who(), scene, session, only })
   q('[data-do=redo]').onclick = () => shootBox(step, pace)
   q('[data-do=next]').onclick = () => {
     const next = missing()
@@ -764,6 +905,7 @@ export function photoBooth({
     total = n
     plan = message.who.slice()
     session = message.session
+    scene = scenes.some(([key]) => key === message.scene) ? message.scene : ''
     selected = null
     await open()
     await shoot(0, message.seconds)
