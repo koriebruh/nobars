@@ -134,13 +134,15 @@ export class Hub {
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
+    const kept = []
     for (const [name, { host, at, closed }] of saved) {
       const key = name.slice(5),
         age = Date.now() - at
       if (closed && age < 3600000) this.closed.set(key, at)
-      else if (!closed && age < 86400000 && this.hub.rooms.size < this.limits.rooms) this.hub.restore(key, host)
+      else if (!closed && age < 86400000 && kept.length < this.limits.rooms) kept.push([key, host])
       else await this.ctx.storage.delete(name)
     }
+    for (const [key, host] of kept.reverse()) this.hub.restore(key, host)
   }
   apply() {
     this.limits.users = this.config.maxUsers

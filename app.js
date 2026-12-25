@@ -236,10 +236,12 @@ function message(text, mine, from) {
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
 }
+let unsure = []
 function post(text) {
   if (!text.trim()) return
   if (ws.readyState !== 1) return notify('Menunggu koneksi…')
   message(text, true)
+  unsure.push({ text, at: Date.now() })
   send({ type: 'chat', text })
   return true
 }
@@ -310,7 +312,7 @@ function exit(title) {
   $('#content .secondary').onclick = () => location.reload()
   $('#close').hidden = true
   dialog.onclick = null
-  dialog.oncancel = (e) => e.preventDefault()
+  dialog.onclose = () => dialog.showModal()
 }
 $('#leave').onclick = () => {
   modal('Keluar dari ruang?', '<button class="primary">Keluar</button>')
@@ -356,7 +358,7 @@ for (const id of ['#webSpeed', '#speed']) {
   for (const n of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
     $(id).add(new Option(n + '×', String(n), n === 1, n === 1))
 }
-$('#speed').onchange = (e) => update(current(), state.play, src, +e.target.value)
+$('#speed').onchange = (e) => update(at(), state.play, src, +e.target.value)
 const youtube = () => src?.startsWith('yt:')
 const duration = () => (youtube() ? yt?.getDuration?.() || 0 : movie.duration || (!src ? 120 : 0))
 const current = () => (youtube() ? yt?.getCurrentTime?.() || 0 : movie.currentTime)
@@ -369,6 +371,7 @@ const target = () =>
     duration() || Infinity,
     state.speed || 1,
   )
+const at = () => ((youtube() ? ytReady : loaded) && !blocked ? current() : target())
 const can = () => roles.control && !roles.shared
 function update(pos, play, url = src, speed = url === src ? state.speed || 1 : 1) {
   if (!can()) return notify('Kontrol dipegang temanmu')
@@ -381,7 +384,7 @@ function toggle() {
     return apply(true)
   }
   if (!can()) return access()
-  update(current() >= duration() - 0.2 ? 0 : current(), !state.play)
+  update(duration() && at() >= duration() - 0.2 ? 0 : at(), !state.play)
 }
 function load(url) {
   src = url
@@ -459,7 +462,8 @@ function apply(force) {
     return
   }
   const diff = target() - current(),
-    rate = sync.rate(diff)
+    rate = sync.rate(diff),
+    over = duration() && target() >= duration() - 0.2
   if (youtube()) {
     if (!ytReady) {
       draw()
@@ -468,12 +472,12 @@ function apply(force) {
     if (yt.getPlaybackRate() !== (state.speed || 1)) yt.setPlaybackRate(state.speed || 1)
     if (Math.abs(diff) > (force ? 0.25 : 1.4)) yt.seekTo(target(), true)
     if (!state.play) yt.pauseVideo()
-    else if (!blocked && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
+    else if (!blocked && !over && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
   } else {
     if (!rate || (force && Math.abs(diff) > 0.08)) movie.currentTime = target()
     movie.playbackRate = (state.speed || 1) * (rate || 1)
     if (!state.play) movie.pause()
-    else if (movie.paused && !blocked)
+    else if (movie.paused && !blocked && !over)
       movie.play().catch((e) => {
         if (e.name === 'NotAllowedError') {
           blocked = true
@@ -733,13 +737,8 @@ $('#source').onclick = () => {
     } catch {
       return web.open(val)
     }
-    if (u.username || u.password) return notify('Gunakan link tanpa nama pengguna atau kata sandi.')
-    let id
-    if (/(^|\.)youtube\.com$/.test(u.hostname))
-      id = u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)?.[1]
-    if (u.hostname === 'youtu.be') id = u.pathname.slice(1)
-    if (id && /^[\w-]{11}$/.test(id)) update(0, false, 'yt:' + id)
-    else if (/\.(mp4|webm)$/i.test(u.pathname)) update(0, false, u.href)
+    const source = directSource(val.replace(/^http:/i, 'https:'))
+    if (source) update(0, false, source)
     else web.open(val)
   }
 }
@@ -864,7 +863,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
-    update(Math.max(0, Math.min(duration(), current() + (e.key === 'ArrowRight' ? 5 : -5))), state.play)
+    update(Math.max(0, Math.min(duration() || Infinity, at() + (e.key === 'ArrowRight' ? 5 : -5))), state.play)
   }
 })
 document.addEventListener('visibilitychange', () => {
@@ -952,6 +951,7 @@ function connect() {
           rtc.connect(ice, false, p.id)
         }
         profile()
+        for (const u of unsure) send({ type: 'chat', text: u.text })
         ping()
         render()
         break
@@ -998,6 +998,7 @@ function connect() {
         if (local.screen) rtc.toggleScreen()
         break
       case 'ping':
+        unsure = unsure.filter((u) => u.at > m.time)
         offset = m.now - (Date.now() + m.time) / 2
         $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
         break
@@ -1034,7 +1035,7 @@ function connect() {
         webClosed = 0
       }
       $('#speed').value = String(state.speed || 1)
-      if (state.src !== src) load(state.src)
+      if (state.src !== src || movie.error) load(state.src)
       if (!state.play) blocked = false
       apply(true)
       navigation()

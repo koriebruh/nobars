@@ -212,6 +212,10 @@ function join(s, key, token) {
   })
   room.members.add(s)
   broadcast({ type: 'join', peer: s.info })
+  if (room.lent?.token === token) {
+    if (Date.now() - room.lent.at < 120000) room.controller = token
+    room.lent = null
+  }
   roles(room)
   if (room.browser) {
     send(s, room.browser.info)
@@ -363,6 +367,7 @@ function join(s, key, token) {
         if (target) {
           room.browser?.write({ action: 'release' })
           room.controller = target.token
+          room.lent = null
           roles(room)
         }
       }
@@ -448,7 +453,10 @@ function join(s, key, token) {
       broadcast({ type: 'share', on: false })
     }
     if (!room.owner) room.armed = false
-    if (room.controller === token) room.controller = room.host
+    if (room.controller === token && !host) {
+      room.controller = room.host
+      room.lent = { token, at: Date.now() }
+    }
     broadcast({ type: 'leave', id: s.id })
     roles(room)
     // whoever leaves last, an empty room must not keep a browser running. The room itself stays:
