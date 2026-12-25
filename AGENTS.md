@@ -23,7 +23,8 @@ tests the Cloudflare server and needs nothing running.
 
 - `rooms.mjs` rooms, roles, message validation (used by both servers). `server.mjs` static files and
   shared browser on your own machine. `cloudflare/worker.js` (+ `wrangler.toml`) free demo server
-  without the shared browser, with `public/admin.*` as its admin page. Its settings and their bounds are
+  without the shared browser, with `public/admin.*` as its admin page at `/admin`
+  (`redirects` and `rewrites` in `vercel.json`, which `server.mjs` follows too). Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth

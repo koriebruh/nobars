@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">
+<ellipse cx="160" cy="190" rx="139" ry="11" fill="#9e87ff" opacity=".32"/>
+<rect x="47" y="12" width="226" height="104" rx="21" fill="#9e87ff" opacity=".32"/>
+<g stroke="#211d35" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<rect x="56" y="21" width="208" height="87" rx="12" fill="#7152fc"/>
+<rect x="64" y="29" width="192" height="71" rx="6" fill="white"/>
+<path fill="#9e87ff" opacity=".22" stroke="none" d="M102 29h27L81 100H65v-16Zm40 0h10l-48 71H94Z"/>
+<g fill="#7152fc">
+<rect x="42" y="174" width="64" height="17" rx="6"/>
+<rect x="128" y="174" width="64" height="17" rx="6"/>
+<rect x="214" y="174" width="64" height="17" rx="6"/>
+</g>
+<g fill="#ff6f91">
+<rect x="34" y="114" width="80" height="65" rx="20"/>
+<rect x="120" y="114" width="80" height="65" rx="20"/>
+<rect x="206" y="114" width="80" height="65" rx="20"/>
+</g>
+<path fill="none" stroke="white" d="M46 133q1-8 10-8h7m155 8q1-8 10-8h7"/>
+<g fill="#ff8a5c">
+<rect x="34" y="158" width="80" height="23" rx="11"/>
+<rect x="120" y="158" width="80" height="23" rx="11"/>
+<rect x="206" y="158" width="80" height="23" rx="11"/>
+</g>
+<g fill="#9e87ff">
+<rect x="22" y="144" width="19" height="37" rx="9"/>
+<rect x="108" y="144" width="19" height="37" rx="9"/>
+<rect x="193" y="144" width="19" height="37" rx="9"/>
+<rect x="279" y="144" width="19" height="37" rx="9"/>
+</g>
+<path fill="#6fe3c1" d="M118 141c-5-17 0-44 30-47 30-3 34 25 48 42 28 38-89 51-78 5Z"/>
+<g transform="rotate(-14 151 128)">
+<path fill="none" stroke-width="5" d="M128 122q6 8 13 0m17 0q6 8 13 0"/>
+<path stroke="#ff6f91" stroke-width="6" d="M126 134h5m38 0h5"/>
+<ellipse cx="150" cy="137" rx="4" ry="5" fill="#211d35"/>
+</g>
+<g fill="#6fe3c1">
+<path d="M131 146c-9-13-29-12-25 1q2 7 17 7m55-15c9-8 25-5 22 6q-3 8-15 7"/>
+<ellipse cx="143" cy="170" rx="12" ry="10" transform="rotate(25 143 170)"/>
+<ellipse cx="177" cy="170" rx="12" ry="10" transform="rotate(-25 177 170)"/>
+</g>
+<g fill="white">
+<circle cx="176" cy="85" r="5"/>
+<circle cx="191" cy="67" r="11"/>
+</g>
+</g>
+<path fill="#ffc75f" d="M31 46q2 15 14 17-12 1-14 16-2-15-14-16 12-2 14-17M290 78q2 12 12 14-10 1-12 13-2-12-12-13 10-2 12-14"/>
+<path fill="none" stroke="#9e87ff" stroke-width="5" stroke-linecap="round" d="m278 38 6-12m2 22 11-5"/>
+<circle cx="33" cy="101" r="4" fill="#ff6f91"/>
+</svg>

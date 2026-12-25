@@ -7,8 +7,9 @@ import { createRooms } from './rooms.mjs'
 import { timingSafeEqual } from 'node:crypto'
 // People per room. Raise with NOBAR_MAX_USERS; video calls are peer to peer, so each extra person costs upload.
 const maxUsers = Math.max(2, Number(process.env.NOBAR_MAX_USERS) || 4)
-const security = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8')).headers[0]
-  .headers
+// the same headers and addresses (/admin) as on Vercel
+const hosting = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8'))
+const security = hosting.headers[0].headers
 const publicOrigin = process.env.NOBAR_PUBLIC_ORIGIN || ''
 const webOrigin = process.env.NOBAR_WEB_ORIGIN || ''
 const creatorKey = process.env.NOBAR_HOST_KEY || ''
@@ -59,7 +60,14 @@ const server = createServer(async (req, res) => {
     res.writeHead(404)
     return res.end()
   }
-  const path = req.url.split('?')[0]
+  const address = req.url.split('?')[0]
+  const moved = hosting.redirects.find((r) => r.source === address)
+  if (moved) {
+    // the browser keeps what follows the # by itself
+    res.writeHead(307, { Location: moved.destination + req.url.slice(address.length), 'Cache-Control': 'no-cache' })
+    return res.end()
+  }
+  const path = hosting.rewrites.find((r) => r.source === address)?.destination || address
   const name = path === '/' ? 'index.html' : path.slice(1)
   const type = mime[name.split('.').pop()]
   if (type && /^((booth|vision)\/)?[\w-]+\.\w+$/.test(name))

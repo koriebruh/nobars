@@ -4,66 +4,205 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Admin Nobar’s</title>
-    <link rel="stylesheet" href="admin.css" />
+    <title>Admin — Nobar's</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/admin.css" />
   </head>
-  <body>
-    <h1>Admin server demo</h1>
-    <form id="login">
-      <input id="key" type="password" placeholder="Kunci admin" autocomplete="current-password" required />
-      <button>Masuk</button>
-    </form>
-    <main hidden>
-      <p id="usage"></p>
-      <progress id="spent" aria-labelledby="usage"></progress>
-      <form id="config">
-        <fieldset>
-          <legend>Fitur</legend>
-          <label><input type="checkbox" id="open" aria-describedby="openHelp" /> Terima ruang baru</label>
-          <small id="openHelp">Kalau dimatikan, ruang yang sudah ada tetap jalan.</small>
-          <label><input type="checkbox" id="chat" aria-describedby="chatHelp" /> Chat</label>
-          <small id="chatHelp">Kalau dimatikan, tidak ada yang bisa mengirim pesan.</small>
-          <label><input type="checkbox" id="booth" aria-describedby="boothHelp" /> Photo booth</label>
-          <small id="boothHelp">Kalau dimatikan, tombolnya hilang dari semua ruang.</small>
-          <label><input type="checkbox" id="share" aria-describedby="shareHelp" /> Berbagi layar</label>
-          <small id="shareHelp">Kalau dimatikan, layar yang sedang dibagikan ikut berhenti.</small>
-        </fieldset>
-        <fieldset>
-          <legend>Ruang</legend>
-          <label for="maxRooms">Maks. ruang</label>
-          <input type="number" id="maxRooms" required aria-describedby="maxRoomsHelp" />
-          <small id="maxRoomsHelp">Jumlah ruang yang bisa ada bersamaan. <span data-usage="maxRooms"></span></small>
-          <label for="maxUsers">Maks. orang per ruang</label>
-          <input type="number" id="maxUsers" required aria-describedby="maxUsersHelp" />
-          <small id="maxUsersHelp">Yang sudah di dalam tidak dikeluarkan. <span data-usage="maxUsers"></span></small>
-          <label for="roomsPerAddress">Ruang baru per alamat</label>
-          <input type="number" id="roomsPerAddress" required aria-describedby="roomsPerAddressHelp" />
-          <small id="roomsPerAddressHelp">Berapa ruang boleh dibuat satu alamat internet dalam 10 menit. <span data-usage="roomsPerAddress"></span></small>
-        </fieldset>
-        <fieldset>
-          <legend>Jatah harian</legend>
-          <p>Kalau jatah habis, pengunjung diputus sampai 07.00 WIB. Menaikkan jatah langsung berlaku.</p>
-          <label for="connectionsPerDay">Koneksi per hari</label>
-          <input type="number" id="connectionsPerDay" required aria-describedby="connectionsPerDayHelp" />
-          <small id="connectionsPerDayHelp">Satu koneksi terpakai tiap orang masuk ruang atau tersambung ulang. <span data-usage="connectionsPerDay"></span></small>
-          <label for="messagesPerDay">Pesan per hari</label>
-          <input type="number" id="messagesPerDay" required aria-describedby="messagesPerDayHelp" />
-          <small id="messagesPerDayHelp">Bukan cuma chat: halaman yang terbuka mengirim sekitar 300 pesan kecil per jam. <span data-usage="messagesPerDay"></span></small>
-          <label for="connectionsPerAddress">Koneksi per alamat</label>
-          <input type="number" id="connectionsPerAddress" required aria-describedby="connectionsPerAddressHelp" />
-          <small id="connectionsPerAddressHelp">Supaya satu orang tidak menghabiskan semuanya. Naikkan kalau banyak teman memakai wifi yang sama. <span data-usage="connectionsPerAddress"></span></small>
-          <label for="messagesPerAddress">Pesan per alamat</label>
-          <input type="number" id="messagesPerAddress" required aria-describedby="messagesPerAddressHelp" />
-          <small id="messagesPerAddressHelp">Sama, untuk pesan. <span data-usage="messagesPerAddress"></span></small>
-        </fieldset>
-        <button>Simpan</button>
-        <p id="saved" role="status"></p>
+  <body class="admin signedOut">
+    <!-- the icons of icons.js that this page uses -->
+    <svg hidden>
+      <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(45 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(90 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(135 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(180 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(225 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(270 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(315 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><circle cx="12" cy="12" r="6.4" fill="var(--i-honey,#ffcd87)" stroke="currentColor"/><g transform="translate(12 11.5) scale(0.98)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2A10 10 0 1 0 22 14Q10 16 11 2Z" fill="var(--i-fill,#c9b8ff)"/><g transform="translate(10 15) scale(0.9)"><path d="M-4 0q1 1.3 2 0M2 0q1 1.3 2 0" fill="none" stroke-width="1.25" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g><g transform="translate(18 6) scale(0.8)"><path d="M0 -4Q.5 -.6 4 0Q.6 .5 0 4Q-.5 .6 -4 0Q-.6 -.5 0 -4" fill="var(--i-honey,#ffcd87)" stroke-width="1" stroke="var(--i-honey,#ffcd87)"/></g></g></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="16" width="3.6" height="5" rx="1.8" fill="var(--i-pop,#ff8fb1)"/><rect x="7.5" y="12" width="3.6" height="9" rx="1.8" fill="var(--i-honey,#ffcd87)"/><rect x="13" y="8" width="3.6" height="13" rx="1.8" fill="var(--i-fill,#c9b8ff)"/><rect x="18.5" y="3" width="3.6" height="18" rx="1.8" fill="var(--i-mint,#7fe3c0)"/></g></symbol>
+      <symbol id="i-refreshCw" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10C6 2 16 1 20.5 9M20.5 4V9H15" fill="none" stroke-width="2.55"/><g transform="rotate(180 12 12)"><path d="M4 10C6 2 16 1 20.5 9M20.5 4V9H15" fill="none" stroke-width="2.55"/></g><g transform="translate(12 12) scale(0.86)"><path d="M0 3C-7 -1 -2 -5 0 -2C2 -5 7 -1 0 3" fill="var(--i-pop,#ff8fb1)" stroke="none"/></g></g></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 15Q22 13 22 20H14" fill="var(--i-mint,#7fe3c0)"/><circle cx="17" cy="9" r="4" fill="var(--i-honey,#ffcd87)" stroke="currentColor"/><path d="M2 20Q2 14 9 14Q16 14 16 20Q16 21.5 9 21.5T2 20Z" fill="var(--i-pop,#ff8fb1)"/><path d="M3.5 8L4 3Q4 1 7 3.5Q9 3 11 3.5Q14 1 14 3L14.5 8C15 15 3 15 3.5 8Z" fill="var(--i-cream,#fff3e9)"/><g transform="translate(9 8) scale(0.78)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2Q12 1 14 2L15 4L18 4Q21 5 20 8L22 10Q23 12 22 14L20 15L20 18Q19 21 16 20L14 22Q12 23 10 22L9 20H6Q3 19 4 16L2 14Q1 12 2 10L4 9V6Q5 3 8 4Z" fill="var(--i-fill,#c9b8ff)"/><circle cx="12" cy="12" r="4" fill="var(--i-mint,#7fe3c0)" stroke="var(--i-ink,#31194e)"/></g></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12H20M12 4V20" fill="none" stroke-width="3.6"/></g></symbol>
+      <symbol id="i-messageSquare" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10Q2 3 9 3H15Q22 3 22 10V12Q22 18 16 18H10L5 21.5Q3 23 3.5 17Q2 15 2 12Z" fill="var(--i-fill,#c9b8ff)"/><g transform="translate(12 10) scale(1.2)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-booth" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path fill="var(--i-fill,#c9b8ff)" d="M3 9.5Q3 7 5.5 7H7l1.6-2.5h6.8L17 7h1.5Q21 7 21 9.5v8Q21 20 18.5 20h-13Q3 20 3 17.5Z"/><circle cx="12" cy="13.5" r="4" fill="var(--i-mint,#7fe3c0)"/><circle cx="10.7" cy="12.8" r=".7" fill="currentColor" stroke="none"/><circle cx="13.3" cy="12.8" r=".7" fill="currentColor" stroke="none"/><path fill="none" d="M10.8 14.8q1.2 1 2.4 0"/><circle cx="17.8" cy="10" r="1" fill="var(--i-pop,#ff8fb1)" stroke="none"/></g></symbol>
+      <symbol id="i-monitorUp" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="15" rx="3.5" fill="var(--i-fill,#c9b8ff)"/><path d="M12 18V22M8 22H16" fill="none" stroke-width="2.4"/><path d="M12 14V7M8 10.5L12 7L16 10.5" fill="none" stroke-width="2.4" stroke="var(--i-ink,#31194e)"/></g></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10L20 7Q22 6 22 8V18Q22 20 20 19L15 16Z" fill="var(--i-pop,#ff8fb1)"/><path d="M2 15V5Q2 2 7 6H11Q16 2 16 5V15Q16 20 11 20H7Q2 20 2 15Z" fill="var(--i-honey,#ffcd87)"/><g transform="translate(8.5 12.5) scale(0.91)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11C4 21 20 21 20 11M12 19V22M9 22H15" fill="none"/><path d="M7 10V3Q7 1 10 3.5H14Q17 1 17 3V10C17 17 7 17 7 10Z" fill="var(--i-mint,#7fe3c0)"/><g transform="translate(12 7.6) scale(0.72)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-arrowRight" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(180 12 12)"><path d="M20 12H4M11 5Q7 8 4 12Q7 16 11 19" fill="none" stroke-width="3.6"/></g></g></symbol>
+    </svg>
+
+    <header>
+      <a class="brandMark" href="/" aria-label="Nobar's, ke beranda">
+        <svg width="30" height="29" viewBox="0 0 40 38" aria-hidden="true">
+          <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
+          <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
+          <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" />
+        </svg>
+        <span class="wordmark" aria-hidden="true"><b>N</b><b>o</b><b>b</b><b>a</b><b>r</b><b>'</b><b>s</b></span>
+      </a>
+      <span class="chip">Admin</span>
+      <span class="push"></span>
+      <button type="button" class="themeToggle"><svg class="lucide lucide-sun" aria-hidden="true"><use href="#i-sun" /></svg><svg class="lucide lucide-moon" aria-hidden="true"><use href="#i-moon" /></svg></button>
+      <button type="button" class="secondary" id="logout" hidden>Keluar</button>
+    </header>
+
+    <section id="gate">
+      <img src="/admin-login.svg" alt="" width="320" height="220" />
+      <form id="login">
+        <h1>Halo, penjaga bioskop</h1>
+        <p>Halaman ini mengatur server demo Nobar's.</p>
+        <label for="key">Kunci admin</label>
+        <input id="key" type="password" autocomplete="current-password" aria-describedby="error" required />
+        <button class="primary">Masuk</button>
       </form>
-      <h2>Ruang</h2>
-      <div id="rooms"></div>
-      <button id="logout" type="button">Keluar</button>
+      <div id="wait" hidden>
+        <h1 id="waitTitle">Memuat…</h1>
+        <button type="button" class="primary" data-refresh hidden><svg class="lucide lucide-refreshCw" aria-hidden="true"><use href="#i-refreshCw" /></svg>Coba lagi</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <main hidden>
+      <p id="alert" role="alert"></p>
+
+      <section aria-labelledby="todayTitle">
+        <div class="title">
+          <h2 id="todayTitle"><svg class="lucide lucide-signal" aria-hidden="true"><use href="#i-signal" /></svg>Hari ini</h2>
+          <small id="updated"></small>
+          <button type="button" class="secondary" data-refresh><svg class="lucide lucide-refreshCw" aria-hidden="true"><use href="#i-refreshCw" /></svg>Muat ulang</button>
+        </div>
+        <div class="stats">
+          <div class="card stat" data-stat="requests">
+            <h3>Jatah Cloudflare</h3>
+            <p id="usage"></p>
+            <meter aria-labelledby="usage"></meter>
+            <small>Pengunjung dihentikan di <span id="stop"></span>, sisanya untuk halaman ini.</small>
+          </div>
+          <div class="card stat" data-stat="connectionsPerDay">
+            <h3>Koneksi</h3>
+            <p id="connectionsNow"></p>
+            <meter aria-labelledby="connectionsNow"></meter>
+            <small>Tiap orang masuk ruang atau tersambung ulang.</small>
+          </div>
+          <div class="card stat" data-stat="messagesPerDay">
+            <h3>Pesan</h3>
+            <p id="messagesNow"></p>
+            <meter aria-labelledby="messagesNow"></meter>
+            <small>Chat dan pesan kecil dari halaman yang terbuka.</small>
+          </div>
+          <div class="card stat" data-stat="maxRooms">
+            <h3>Ruang terbuka</h3>
+            <p id="roomsNow"></p>
+            <meter aria-labelledby="roomsNow"></meter>
+            <small>Yang ada sekarang.</small>
+          </div>
+        </div>
+        <p class="note">
+          Semua jatah mulai lagi dari nol pukul 07.00 WIB. Permintaan yang sudah ditolak di depan tidak terhitung di
+          sini, tapi tetap memakan jatah Cloudflare.
+        </p>
+      </section>
+
+      <div class="columns">
+        <section aria-labelledby="roomsTitle">
+          <div class="title"><h2 id="roomsTitle"><svg class="lucide lucide-users" aria-hidden="true"><use href="#i-users" /></svg>Ruang</h2></div>
+          <div id="rooms"></div>
+          <div class="card" id="empty" hidden>
+            <img src="/admin-empty.svg" alt="" width="320" height="220" />
+            <strong>Belum ada ruang.</strong>
+            <small>Ruang yang dibuat pengunjung muncul di sini.</small>
+          </div>
+        </section>
+
+        <form id="config" aria-labelledby="configTitle">
+          <div class="title"><h2 id="configTitle"><svg class="lucide lucide-settings" aria-hidden="true"><use href="#i-settings" /></svg>Pengaturan</h2></div>
+          <fieldset class="card">
+            <legend>Fitur</legend>
+            <div class="field">
+              <svg class="lucide lucide-plus" aria-hidden="true"><use href="#i-plus" /></svg>
+              <label for="open">Terima ruang baru</label>
+              <input type="checkbox" role="switch" id="open" aria-describedby="openHelp" />
+              <small id="openHelp">Kalau dimatikan, ruang yang sudah ada tetap jalan.</small>
+            </div>
+            <div class="field">
+              <svg class="lucide lucide-messageSquare" aria-hidden="true"><use href="#i-messageSquare" /></svg>
+              <label for="chat">Chat</label>
+              <input type="checkbox" role="switch" id="chat" aria-describedby="chatHelp" />
+              <small id="chatHelp">Kalau dimatikan, tidak ada yang bisa mengirim pesan.</small>
+            </div>
+            <div class="field">
+              <svg class="lucide lucide-booth" aria-hidden="true"><use href="#i-booth" /></svg>
+              <label for="booth">Photo booth</label>
+              <input type="checkbox" role="switch" id="booth" aria-describedby="boothHelp" />
+              <small id="boothHelp">Kalau dimatikan, tombolnya hilang dari semua ruang.</small>
+            </div>
+            <div class="field">
+              <svg class="lucide lucide-monitorUp" aria-hidden="true"><use href="#i-monitorUp" /></svg>
+              <label for="share">Berbagi layar</label>
+              <input type="checkbox" role="switch" id="share" aria-describedby="shareHelp" />
+              <small id="shareHelp">Kalau dimatikan, layar yang sedang dibagikan ikut berhenti.</small>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>Batas ruang</legend>
+            <div class="field">
+              <label for="maxRooms">Maks. ruang</label>
+              <input type="number" inputmode="numeric" id="maxRooms" required aria-describedby="maxRoomsHelp" />
+              <small id="maxRoomsHelp">Jumlah ruang yang bisa ada bersamaan. <span data-usage="maxRooms"></span></small>
+            </div>
+            <div class="field">
+              <label for="maxUsers">Maks. orang per ruang</label>
+              <input type="number" inputmode="numeric" id="maxUsers" required aria-describedby="maxUsersHelp" />
+              <small id="maxUsersHelp">Yang sudah di dalam tidak dikeluarkan. <span data-usage="maxUsers"></span></small>
+            </div>
+            <div class="field">
+              <label for="roomsPerAddress">Ruang baru per alamat</label>
+              <input type="number" inputmode="numeric" id="roomsPerAddress" required aria-describedby="roomsPerAddressHelp" />
+              <small id="roomsPerAddressHelp">Berapa ruang boleh dibuat satu alamat internet dalam 10 menit. <span data-usage="roomsPerAddress"></span></small>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>Jatah harian semua orang</legend>
+            <p class="note">Kalau habis, pengunjung diputus sampai 07.00 WIB. Menaikkan jatah langsung berlaku.</p>
+            <div class="field">
+              <label for="connectionsPerDay">Koneksi per hari</label>
+              <input type="number" inputmode="numeric" id="connectionsPerDay" required aria-describedby="connectionsPerDayHelp" />
+              <small id="connectionsPerDayHelp">Satu koneksi terpakai tiap orang masuk ruang atau tersambung ulang. <span data-usage="connectionsPerDay"></span></small>
+            </div>
+            <div class="field">
+              <label for="messagesPerDay">Pesan per hari</label>
+              <input type="number" inputmode="numeric" id="messagesPerDay" required aria-describedby="messagesPerDayHelp" />
+              <small id="messagesPerDayHelp">Bukan cuma chat: halaman yang terbuka mengirim sekitar 300 pesan kecil per jam. <span data-usage="messagesPerDay"></span></small>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>Jatah harian per alamat</legend>
+            <p class="note">Supaya satu orang tidak menghabiskan semuanya. Naikkan kalau banyak teman memakai wifi yang sama.</p>
+            <div class="field">
+              <label for="connectionsPerAddress">Koneksi per alamat</label>
+              <input type="number" inputmode="numeric" id="connectionsPerAddress" required aria-describedby="connectionsPerAddressHelp" />
+              <small id="connectionsPerAddressHelp">Berapa kali satu alamat internet boleh tersambung. <span data-usage="connectionsPerAddress"></span></small>
+            </div>
+            <div class="field">
+              <label for="messagesPerAddress">Pesan per alamat</label>
+              <input type="number" inputmode="numeric" id="messagesPerAddress" required aria-describedby="messagesPerAddressHelp" />
+              <small id="messagesPerAddressHelp">Berapa pesan boleh dikirim satu alamat internet. <span data-usage="messagesPerAddress"></span></small>
+            </div>
+          </fieldset>
+          <div id="saveBar" hidden>
+            <p id="saved" role="status"></p>
+            <button type="button" class="secondary" id="undo">Batalkan</button>
+            <button class="primary" id="save">Simpan</button>
+          </div>
+        </form>
+      </div>
     </main>
-    <p id="error" role="alert"></p>
-    <script src="admin.js"></script>
+
+    <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
+      <h2 id="askTitle"></h2>
+      <p id="askText"></p>
+      <form method="dialog">
+        <button class="secondary" autofocus>Batal</button>
+        <button type="button" class="primary" id="askYes"></button>
+      </form>
+    </dialog>
+    <p id="toast" role="status"></p>
+    <script type="module" src="/admin.js"></script>
   </body>
 </html>

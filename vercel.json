@@ -2,6 +2,8 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "redirects": [{"source": "/admin.html", "destination": "/admin", "permanent": false}],
+  "rewrites": [{"source": "/admin", "destination": "/admin.html"}],
   "headers": [{
     "source": "/(.*)",
     "headers": [
