@@ -54,6 +54,9 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   // one peer connection per person in the room
   const links = new Map()
   let generation = 0
+  // the server says who may show a screen; a peer's own claim is not enough
+  let sharerId
+  const remoteSharer = () => links.get(sharerId)
   // which slots are live, sent over 'rtc' because receiver.track.muted is unreliable
   const active = () => Object.fromEntries(slots.map((n) => [n, !!local[n]]))
 
@@ -89,7 +92,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   }
   function showRemote() {
     for (const [id, link] of links) assign(videoFor(id), live(link, 0, 1))
-    const sharer = [...links.values()].find((l) => l.flags.screen)
+    const sharer = remoteSharer()?.flags.screen && remoteSharer()
     // Own screen is previewed without audio, to avoid echo
     assign(screenVideo, local.screen ? [local.screen] : sharer ? live(sharer, 2, 3) : [])
   }
@@ -274,7 +277,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
 
   async function toggleScreen() {
     if (local.screen) return stopScreen()
-    if ([...links.values()].some((l) => l.flags.screen)) return notify('Teman sedang berbagi layar.')
+    if (remoteSharer()) return notify('Teman sedang berbagi layar.')
     // getDisplayMedia must run directly from the user's click: no await before it
     await capture(
       'screen',
@@ -462,6 +465,10 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   return {
     connect,
     signal,
+    sharer(id) {
+      sharerId = id
+      showRemote()
+    },
     disconnect,
     toggleScreen,
     stop,

@@ -128,6 +128,7 @@ function roles(room) {
       control: c.token === room.controller,
       shared: !room.owner ? '' : c === room.owner ? 'me' : 'peer',
       holder: [...room.members].find((m) => m.token === room.controller)?.id,
+      sharer: room.owner?.id,
       armed: room.armed,
     })
   }
@@ -449,7 +450,12 @@ function join(s, key, token) {
     if (room.controller === token) room.controller = room.host
     broadcast({ type: 'leave', id: s.id })
     roles(room)
-    if (!room.members.size) room.timer = setTimeout(() => rooms.delete(key), 60000)
+    // whoever leaves last, an empty room must not keep a browser running
+    if (!room.members.size)
+      room.timer = setTimeout(() => {
+        room.browser?.stop()
+        rooms.delete(key)
+      }, 60000)
   })
 }
 setInterval(

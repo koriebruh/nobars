@@ -889,6 +889,7 @@ function connect() {
         render()
         break
       case 'roles':
+        rtc.sharer(m.sharer)
         permissions(m)
         break
       case 'streamReset':
