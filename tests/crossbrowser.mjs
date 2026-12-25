@@ -1,5 +1,5 @@
 // Chrome's camera must keep moving on a Firefox friend's screen after the sender swaps the track
-// (camera off and on, then a background). Needs the server on port 3000.
+// (a reload, then a background). Needs the server on port 3000.
 import { chromium, firefox } from 'playwright'
 import assert from 'node:assert/strict'
 
@@ -35,10 +35,16 @@ try {
   const see = () => friend.waitForFunction(() => document.querySelector('.peer video')?.videoWidth > 0)
   await host.click('#cam')
   await see()
-  await host.click('#cam')
-  await host.waitForTimeout(1500)
+  // the freeze needs a rejoin: the friend keeps its connection while the sender starts a new one
+  for (const page of [host, friend]) await page.click('#mic')
+  await friend.click('#cam')
+  await host.reload()
+  if (await host.locator('#createRoom:visible').count()) await host.click('#createRoom')
+  await host.waitForSelector('.connected', { state: 'attached' })
+  await host.waitForTimeout(3000)
   await host.click('#cam')
   await see()
+  await friend.waitForTimeout(3000)
   await host.click('#boothOpen')
   await host.getByRole('tab', { name: 'Kamera' }).click()
   await host.locator('#booth .boothBacks').getByRole('button', { name: 'Green screen' }).click()
