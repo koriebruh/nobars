@@ -23,7 +23,8 @@ tests the Cloudflare server and needs nothing running.
 
 - `rooms.mjs` rooms, roles, message validation (used by both servers). `server.mjs` static files and
   shared browser on your own machine. `cloudflare/worker.js` (+ `wrangler.toml`) free demo server
-  without the shared browser, with `public/admin.*` as its admin page. `browser/` shared Firefox
+  without the shared browser, with `public/admin.*` as its admin page. Its settings and their bounds are
+  `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
   `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
@@ -39,6 +40,8 @@ tests the Cloudflare server and needs nothing running.
   `public/vision/vision_wasm_internal.*`.
 - Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`).
   Keep it that way for new message types.
+- The demo server must stay under Cloudflare's free daily quotas (`tests/quota.mjs`): count the requests
+  and storage writes of anything you add there.
 - Keep it light: no framework, few dependencies, no Chromium for the shared browser.
 - Test what you change in a real browser before reporting it done. Run tests headless, with
   `env -u WAYLAND_DISPLAY`, so no window or screen picker opens on the owner's desktop.

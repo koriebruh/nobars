@@ -1,21 +1,60 @@
 // The room server on Cloudflare's free plan: rooms.mjs inside one Durable Object. No shared browser.
 // The free plan never bills; going over a daily quota only stops the server until 00:00 UTC, so
-// the limits here keep one spammer from using up everybody's day.
+// the limits here keep one spammer from using up everybody's day. They cannot save Worker requests:
+// whatever reaches this file, refused or not, has already cost one.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createRooms } from '../rooms.mjs'
 import { speeds } from '../media.js'
 import frames from '../public/booth/layout.json'
 
-const defaults = { open: true, maxRooms: 20, maxUsers: 4 }
+// What the admin page may change: [default, lowest, highest]. Cloudflare's free quotas, per day and per
+// account: 100,000 Worker requests, 100,000 Durable Object requests (one per connection or admin call,
+// and one per 20 incoming messages), 100,000 rows written, 13,000 GB-s. The highest connection and
+// message budgets together cost 60,000 requests and about 41,000 rows (a connection writes at most four:
+// open a room, drop it, ban, and save the usage). One object awake all day costs 11,060 GB-s.
+const numbers = {
+  maxRooms: [20, 1, 50],
+  maxUsers: [4, 2, 4],
+  connectionsPerDay: [5000, 100, 10_000],
+  messagesPerDay: [1_000_000, 10_000, 1_000_000],
+  // one address cannot use up everybody's day alone
+  connectionsPerAddress: [600, 20, 2000],
+  messagesPerAddress: [100_000, 1000, 300_000],
+  roomsPerAddress: [5, 1, 20], // in ten minutes
+}
+const switches = ['open', 'chat', 'booth', 'share']
+const defaults = {
+  ...Object.fromEntries(switches.map((name) => [name, true])),
+  ...Object.fromEntries(Object.entries(numbers).map(([name, [value]]) => [name, value])),
+}
 const limits = {
   socketsPerAddress: 8,
   connectsPerMinute: 30,
-  roomsPerTenMinutes: 5,
-  connectsPerDay: 5000,
-  messagesPerDay: 1_000_000,
-  // one address cannot use up everybody's day alone
-  connectsPerAddressPerDay: 600,
-  messagesPerAddressPerDay: 100_000,
+  knocksPerMinute: 60, // counted before the Durable Object, which each knock would cost a request
+}
+// Whatever the settings say, visitors stop at `stop`: the rest of the quota is for the admin page.
+const quota = { requests: 100_000, stop: 80_000 }
+
+// true while `who` did this fewer than `max` times in the last `ms`
+function allow(recent, who, ms, max) {
+  const now = Date.now()
+  if (recent.size > 5000) recent.clear()
+  const times = (recent.get(who) || []).filter((t) => now - t < ms)
+  if (times.length >= max) return false
+  recent.set(who, [...times, now])
+  return true
+}
+const address = (request) => addressKey(request.headers.get('CF-Connecting-IP') || 'local')
+// ponytail: per isolate, so approximate; Cloudflare's rate limit binding counts per location instead
+const knocks = new Map()
+// the day's quota is used up: for a minute at a time nobody but the admin is let through to the object
+let fullUntil = 0
+// closing after accepting is the only way to tell a page why; it would retry a plain HTTP error
+function turnAway(code, headers) {
+  const [client, server] = Object.values(new WebSocketPair())
+  server.accept()
+  server.close(code)
+  return new Response(null, { status: 101, webSocket: client, headers })
 }
 // an IPv6 subscriber holds a whole /64, so that is what counts as one address
 function addressKey(ip) {
@@ -38,6 +77,8 @@ const cors = (env) => ({
   'Access-Control-Allow-Origin': env.WEB_ORIGIN,
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Cache-Control': 'no-store',
+  // each preflight is a request of its own
+  'Access-Control-Max-Age': '7200',
 })
 
 // a page for people who end up here in a browser; its look and artwork come from the web app
@@ -120,13 +161,15 @@ export class Hub {
     this.env = env
     this.sockets = new Set()
     this.recent = new Map() // per address: timestamps of what is rate limited
-    this.limits = { users: defaults.maxUsers, rooms: defaults.maxRooms }
+    this.limits = {}
+    this.off = {}
     this.closed = new Map() // rooms the admin closed: the invite link must not reopen them at once
     ctx.blockConcurrencyWhile(() => this.load())
   }
   async load() {
     this.config = { ...defaults, ...(await this.ctx.storage.get('config')) }
-    this.usage = (await this.ctx.storage.get('usage')) || {}
+    // written by an older version, it may lack a count
+    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...(await this.ctx.storage.get('usage')) }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -135,107 +178,123 @@ export class Hub {
       publicOrigin: this.env.WEB_ORIGIN,
       creator: () => true, // anyone may open a room here
       limits: this.limits,
+      off: this.off,
       staff: (key, token) => token === adminSeat(this.env, key),
       admit: (s, key) =>
         Date.now() - this.closed.get(key) < 3600000
           ? 4013
           : !this.config.open
             ? 4011
-            : this.allow(s.ip, 'room', 600000, limits.roomsPerTenMinutes)
+            : allow(this.recent, 'room ' + s.ip, 600000, this.config.roomsPerAddress)
               ? 0
               : 4008,
       // rooms survive a restart of this object, so an invite link keeps working
-      onRoom: (key, host) => this.ctx.storage.put('room:' + key, { host, at: Date.now() }),
+      onRoom: (key, room) => this.ctx.storage.put('room:' + key, room),
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
     const kept = []
-    for (const [name, { host, at, closed }] of saved) {
-      const key = name.slice(5),
+    for (const [name, room] of saved) {
+      const { at, closed } = room,
+        key = name.slice(5),
         age = Date.now() - at
       if (closed && age < 3600000) this.closed.set(key, at)
-      else if (!closed && age < 86400000 && kept.length < this.limits.rooms) kept.push([key, host])
+      else if (!closed && age < 86400000 && kept.length < this.limits.rooms) kept.push([key, room])
       else await this.ctx.storage.delete(name)
     }
-    for (const [key, host] of kept.reverse()) this.hub.restore(key, host)
+    for (const [key, room] of kept.reverse()) this.hub.restore(key, room)
   }
   apply() {
     this.limits.users = this.config.maxUsers
     this.limits.rooms = this.config.maxRooms
-  }
-  // true while this address did `what` fewer than `max` times in the last `ms`
-  allow(ip, what, ms, max) {
-    const key = what + ' ' + ip,
-      now = Date.now()
-    if (this.recent.size > 5000) this.recent.clear()
-    const times = (this.recent.get(key) || []).filter((t) => now - t < ms)
-    if (times.length >= max) return false
-    this.recent.set(key, [...times, now])
-    return true
+    this.off.noChat = !this.config.chat
+    this.off.noBooth = !this.config.booth
+    this.off.noShare = !this.config.share
   }
   today() {
     const day = new Date().toISOString().slice(0, 10)
-    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, by: {} }
+    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, requests: 0, by: {} }
     return this.usage
   }
   save() {
     return this.ctx.storage.put('usage', this.usage)
   }
   async fetch(request) {
-    const url = new URL(request.url)
-    const ip = addressKey(request.headers.get('CF-Connecting-IP') || 'local')
-    return url.pathname.startsWith('/admin/') ? this.admin(request, url.pathname) : this.join(ip)
+    const { pathname } = new URL(request.url)
+    if (++this.today().requests % 500 === 0) this.save()
+    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request))
+  }
+  // Durable Object requests used today, as Cloudflare counts them
+  spent() {
+    const usage = this.today()
+    return usage.requests + Math.ceil(usage.messages / 20)
   }
   join(ip) {
-    const usage = this.today()
-    const [client, server] = Object.values(new WebSocketPair())
-    server.accept()
-    usage.by ||= {}
+    const usage = this.today(),
+      config = this.config
     // an address is remembered only once let in, so refused strangers cannot grow the stored map
     const mine = usage.by[ip] || { connections: 0, messages: 0 }
-    const refused =
-      usage.connections >= limits.connectsPerDay ||
-      usage.messages >= limits.messagesPerDay ||
-      mine.connections >= limits.connectsPerAddressPerDay ||
-      mine.messages >= limits.messagesPerAddressPerDay
-        ? 4012
-        : [...this.sockets].filter((s) => s.ip === ip).length >= limits.socketsPerAddress ||
-            this.sockets.size >= this.limits.rooms * this.limits.users + 8 ||
-            !this.allow(ip, 'connect', 60000, limits.connectsPerMinute)
-          ? 4008
-          : 0
-    if (refused) server.close(refused)
-    else {
-      usage.by[ip] = mine
-      mine.connections++
-      if (++usage.connections % 20 === 0) this.save()
-      const socket = new Socket(
-        server,
-        ip,
-        () => {
-          const usage = this.today()
-          usage.by ||= {}
-          const mine = (usage.by[ip] ||= { connections: 0, messages: 0 })
-          if (++usage.messages % 2000 === 0) this.save()
-          return ++mine.messages <= limits.messagesPerAddressPerDay && usage.messages <= limits.messagesPerDay
-        },
-        (s) => {
-          this.sockets.delete(s)
-          if (!this.sockets.size) {
-            clearInterval(this.reaper)
-            this.reaper = null
-            this.save()
-          }
-        },
-      )
-      this.sockets.add(socket)
-      // there is no protocol ping here: a page sends one every 12 seconds, or once a minute when hidden
-      this.reaper ||= setInterval(() => {
-        for (const s of this.sockets) if (Date.now() - s.seen > 90000) s.close(1000)
-      }, 30000)
-      this.hub.accept(socket)
-    }
+    if (this.spent() >= quota.stop) return turnAway(4012, { 'X-Full': '1' })
+    if (
+      usage.connections >= config.connectionsPerDay ||
+      usage.messages >= config.messagesPerDay ||
+      mine.connections >= config.connectionsPerAddress ||
+      mine.messages >= config.messagesPerAddress
+    )
+      return turnAway(4012)
+    if (
+      [...this.sockets].filter((s) => s.ip === ip).length >= limits.socketsPerAddress ||
+      this.sockets.size >= this.limits.rooms * this.limits.users + 8 ||
+      !allow(this.recent, 'connect ' + ip, 60000, limits.connectsPerMinute)
+    )
+      return turnAway(4008)
+    const [client, server] = Object.values(new WebSocketPair())
+    server.accept()
+    usage.by[ip] = mine
+    mine.connections++
+    if (++usage.connections % 20 === 0) this.save()
+    const socket = new Socket(
+      server,
+      ip,
+      () => {
+        const usage = this.today()
+        const mine = (usage.by[ip] ||= { connections: 0, messages: 0 })
+        if (++usage.messages % 2000 === 0) this.save()
+        return (
+          ++mine.messages <= this.config.messagesPerAddress &&
+          usage.messages <= this.config.messagesPerDay &&
+          this.spent() <= quota.stop
+        )
+      },
+      (s) => {
+        this.sockets.delete(s)
+        if (!this.sockets.size) {
+          clearInterval(this.reaper)
+          this.reaper = null
+          this.save()
+        }
+      },
+    )
+    this.sockets.add(socket)
+    // there is no protocol ping here: a page sends one every 12 seconds, or once a minute when hidden
+    this.reaper ||= setInterval(() => {
+      for (const s of this.sockets) if (Date.now() - s.seen > 90000) s.close(1000)
+    }, 30000)
+    this.hub.accept(socket)
     return new Response(null, { status: 101, webSocket: client })
+  }
+  // today's usage under the name of the setting that limits it; of the addresses only the busiest
+  used() {
+    const usage = this.today(),
+      busiest = (what) => Object.values(usage.by).reduce((most, one) => Math.max(most, one[what]), 0)
+    return {
+      requests: this.spent(),
+      connectionsPerDay: usage.connections,
+      messagesPerDay: usage.messages,
+      connectionsPerAddress: busiest('connections'),
+      messagesPerAddress: busiest('messages'),
+      maxRooms: this.hub.rooms.size,
+    }
   }
   // the outer Worker has already checked the admin key
   async admin(request, path) {
@@ -246,8 +305,9 @@ export class Hub {
     if (request.method === 'GET' && path === '/admin/state')
       return reply(200, {
         config: this.config,
-        usage: { connections: this.today().connections, messages: this.today().messages },
-        limits: { connections: limits.connectsPerDay, messages: limits.messagesPerDay },
+        bounds: numbers,
+        usage: this.used(),
+        quota,
         rooms: [...this.hub.rooms].map(([key, room]) => ({
           id: id(key),
           title: room.title,
@@ -261,14 +321,23 @@ export class Hub {
         })),
       })
     const body = request.method === 'POST' ? await request.json().catch(() => null) : null
+    if (request.method === 'POST' && (!body || typeof body !== 'object')) return reply(400, { error: 'Permintaan tidak terbaca' })
     if (path === '/admin/config' && body) {
-      const within = (value, min, max, old) => (Number.isInteger(value) && value >= min && value <= max ? value : old)
-      this.config = {
-        open: typeof body.open === 'boolean' ? body.open : this.config.open,
-        maxRooms: within(body.maxRooms, 1, 50, this.config.maxRooms),
-        maxUsers: within(body.maxUsers, 2, 4, this.config.maxUsers),
-      }
+      const config = { ...this.config }
+      for (const name of switches)
+        if (name in body) {
+          if (typeof body[name] !== 'boolean') return reply(400, { error: name + ' harus nyala atau mati' })
+          config[name] = body[name]
+        }
+      for (const [name, [, min, max]] of Object.entries(numbers))
+        if (name in body) {
+          if (!Number.isInteger(body[name]) || body[name] < min || body[name] > max)
+            return reply(400, { error: `${name} harus angka ${min} sampai ${max}` })
+          config[name] = body[name]
+        }
+      this.config = config
       this.apply()
+      this.hub.switched()
       await this.ctx.storage.put('config', this.config)
       return reply(200, this.config)
     }
@@ -310,7 +379,7 @@ export default {
   },
 }
 
-function route(request, env) {
+async function route(request, env) {
   const { pathname } = new URL(request.url)
   // strangers are turned away here, before they cost the Durable Object anything
   if (pathname.startsWith('/admin/')) {
@@ -319,10 +388,13 @@ function route(request, env) {
       return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env) })
   } else if (pathname !== '/room')
     return page(env, 404, '404.svg', 'Filmnya nggak ketemu', 'Halaman yang kamu cari tidak ada di server ini.')
-  else if (
-    request.headers.get('Upgrade') !== 'websocket' ||
-    request.headers.get('Origin') !== env.WEB_ORIGIN
-  )
+  else if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== env.WEB_ORIGIN)
     return new Response('Not found', { status: 404 })
-  return env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
+  if (pathname === '/room') {
+    if (Date.now() < fullUntil) return turnAway(4012)
+    if (!allow(knocks, address(request), 60000, limits.knocksPerMinute)) return turnAway(4008)
+  }
+  const response = await env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
+  if (response.headers.has('X-Full')) fullUntil = Date.now() + 60000
+  return response
 }

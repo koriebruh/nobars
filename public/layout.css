@@ -655,3 +655,12 @@ body.lounge .peerIcon {
 body.lounge[data-count='5'] main .cams > div.tile.tile { --card-width: min(calc(33.3cqw - var(--gap)), calc(66cqh - var(--gap))); }
 .nobrowser #browseYoutube,
 .nobrowser .browseSearch { display: none; }
+
+/* switched off by the admin of the demo server */
+.nochat #reactions,
+.nochat #composer button,
+.nochat #picker,
+.nochat #welcome,
+.nobooth footer #boothOpen,
+.noshare footer #share,
+.noshare #tab { display: none; }

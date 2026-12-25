@@ -224,11 +224,33 @@ Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOB
 - see today's usage and the rooms with the people in them
 - remove a guest (that browser cannot come back to that room; a private window can) or close a room (its link stays closed for an hour). The host can only leave with the whole room, because nobody else would have control
 - join a room that is in use. Everyone in it sees **🛡 Admin** arrive (nobody else can use that shield in their name); there is no hidden mode, it works even when the room is full, and the host can kick the admin like anybody else
-- stop or allow new rooms, and set the number of rooms (up to 50) and of people per room (up to 4)
+- change the settings below. They apply at once, also in rooms that are open, and survive a restart
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| new rooms, chat, photo booth, screen share | on | on or off |
+| rooms at the same time | 20 | 1 to 50 |
+| people per room | 4 | 2 to 4 |
+| new rooms per address in 10 minutes | 5 | 1 to 20 |
+| connections a day | 5,000 | 100 to 10,000 |
+| messages a day | 1,000,000 | 10,000 to 1,000,000 |
+| connections a day per address | 600 | 20 to 2,000 |
+| messages a day per address | 100,000 | 1,000 to 300,000 |
+
+An IPv6 /64 counts as one address, and so does everybody behind the same Wi-Fi or mobile operator address. Always on: 8 open connections and 30 new ones a minute per address. The screen share switch stops the app's screen share; it cannot stop a modified app from sending a screen as its camera, because video goes directly between the people.
 
 The admin page manages this demo server only, not rooms on your own server.
 
-**Limits:** 20 rooms of 4 people by default, 8 connections, 30 new connections a minute and 5 new rooms in 10 minutes per address, 600 connections and 100,000 messages a day per address (an IPv6 /64 counts as one), and 5,000 connections and 1,000,000 messages a day in total. These slow down one spammer; many addresses together can still use up the day. The free plan never bills: if a daily quota runs out, the server stops until 00:00 UTC (07:00 WIB). Rooms on your own server (a `&server=` link) do not use this quota.
+**What it costs.** Cloudflare's free quotas are per day and per account, start again at 00:00 UTC (07:00 WIB) and never bill ([Workers](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/); checked December 2026):
+
+| Quota a day | What uses it | Most this server uses |
+| --- | --- | --- |
+| 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
+| 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
+
+**What this cannot stop.** A request costs a Worker request before any code can refuse it, so one script that sends 100,000 requests (little more than one a second) uses up the day. The demo server and its admin page are then down until 07:00 WIB; the website and rooms on your own server (a `&server=` link) keep working. A few addresses together can also keep every room occupied: close those rooms on the admin page or raise the number of rooms. Cloudflare's automatic DDoS protection is on for every plan, but it looks for large attacks, not for this. The real fix is in front of the Worker: with a domain of your own on Cloudflare's Free plan you get 1 rate limiting rule and 5 custom rules, which `workers.dev` addresses do not have. Turnstile is free too, but checking it costs a Worker request as well.
 
 For your own copy, also change the addresses in `wrangler.toml` (`WEB_ORIGIN`), `public/admin.js` and `vercel.json` (`connect-src`).
 

@@ -15,11 +15,49 @@
     </form>
     <main hidden>
       <p id="usage"></p>
+      <progress id="spent" aria-labelledby="usage"></progress>
       <form id="config">
-        <label><input type="checkbox" id="open" /> Terima ruang baru</label>
-        <label>Maks. ruang <input type="number" id="maxRooms" min="1" max="50" required /></label>
-        <label>Maks. orang per ruang <input type="number" id="maxUsers" min="2" max="4" required /></label>
+        <fieldset>
+          <legend>Fitur</legend>
+          <label><input type="checkbox" id="open" aria-describedby="openHelp" /> Terima ruang baru</label>
+          <small id="openHelp">Kalau dimatikan, ruang yang sudah ada tetap jalan.</small>
+          <label><input type="checkbox" id="chat" aria-describedby="chatHelp" /> Chat</label>
+          <small id="chatHelp">Kalau dimatikan, tidak ada yang bisa mengirim pesan.</small>
+          <label><input type="checkbox" id="booth" aria-describedby="boothHelp" /> Photo booth</label>
+          <small id="boothHelp">Kalau dimatikan, tombolnya hilang dari semua ruang.</small>
+          <label><input type="checkbox" id="share" aria-describedby="shareHelp" /> Berbagi layar</label>
+          <small id="shareHelp">Kalau dimatikan, layar yang sedang dibagikan ikut berhenti.</small>
+        </fieldset>
+        <fieldset>
+          <legend>Ruang</legend>
+          <label for="maxRooms">Maks. ruang</label>
+          <input type="number" id="maxRooms" required aria-describedby="maxRoomsHelp" />
+          <small id="maxRoomsHelp">Jumlah ruang yang bisa ada bersamaan. <span data-usage="maxRooms"></span></small>
+          <label for="maxUsers">Maks. orang per ruang</label>
+          <input type="number" id="maxUsers" required aria-describedby="maxUsersHelp" />
+          <small id="maxUsersHelp">Yang sudah di dalam tidak dikeluarkan. <span data-usage="maxUsers"></span></small>
+          <label for="roomsPerAddress">Ruang baru per alamat</label>
+          <input type="number" id="roomsPerAddress" required aria-describedby="roomsPerAddressHelp" />
+          <small id="roomsPerAddressHelp">Berapa ruang boleh dibuat satu alamat internet dalam 10 menit. <span data-usage="roomsPerAddress"></span></small>
+        </fieldset>
+        <fieldset>
+          <legend>Jatah harian</legend>
+          <p>Kalau jatah habis, pengunjung diputus sampai 07.00 WIB. Menaikkan jatah langsung berlaku.</p>
+          <label for="connectionsPerDay">Koneksi per hari</label>
+          <input type="number" id="connectionsPerDay" required aria-describedby="connectionsPerDayHelp" />
+          <small id="connectionsPerDayHelp">Satu koneksi terpakai tiap orang masuk ruang atau tersambung ulang. <span data-usage="connectionsPerDay"></span></small>
+          <label for="messagesPerDay">Pesan per hari</label>
+          <input type="number" id="messagesPerDay" required aria-describedby="messagesPerDayHelp" />
+          <small id="messagesPerDayHelp">Bukan cuma chat: halaman yang terbuka mengirim sekitar 300 pesan kecil per jam. <span data-usage="messagesPerDay"></span></small>
+          <label for="connectionsPerAddress">Koneksi per alamat</label>
+          <input type="number" id="connectionsPerAddress" required aria-describedby="connectionsPerAddressHelp" />
+          <small id="connectionsPerAddressHelp">Supaya satu orang tidak menghabiskan semuanya. Naikkan kalau banyak teman memakai wifi yang sama. <span data-usage="connectionsPerAddress"></span></small>
+          <label for="messagesPerAddress">Pesan per alamat</label>
+          <input type="number" id="messagesPerAddress" required aria-describedby="messagesPerAddressHelp" />
+          <small id="messagesPerAddressHelp">Sama, untuk pesan. <span data-usage="messagesPerAddress"></span></small>
+        </fieldset>
         <button>Simpan</button>
+        <p id="saved" role="status"></p>
       </form>
       <h2>Ruang</h2>
       <div id="rooms"></div>

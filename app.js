@@ -239,6 +239,7 @@ function message(text, mine, from) {
 let unsure = []
 function post(text) {
   if (!text.trim()) return
+  if (document.body.classList.contains('nochat')) return notify('Chat sedang dimatikan di server ini.')
   if (ws.readyState !== 1) return notify('Menunggu koneksi…')
   message(text, true)
   unsure.push({ text, at: Date.now() })
@@ -431,6 +432,11 @@ function load(url) {
         },
         onError: (e) => {
           if (src !== 'yt:' + id) return
+          // nothing to fall back to here: keep the video, so that it can be tried again, and say why
+          if (document.body.classList.contains('nobrowser'))
+            return notify(
+              'YouTube menolak memutar video ini di sini (' + e.data + '). Pilih video lain, atau pakai server sendiri yang punya browser bersama.',
+            )
           // only one person starts the fallback, or two browsers are started and one is thrown away
           if (roles.holder !== myId) return notify('YouTube gagal diputar (' + e.data + ').')
           // Embed refused: open the watch page in the shared browser instead.
@@ -785,7 +791,9 @@ function access() {
         bridge('stop')
         send({ type: 'arm', on: false })
       })
-    if (roles.host || local.screen) action('Hentikan berbagi', () => send({ type: 'stopShare' }))
+    if (roles.host || local.screen)
+      // only the host may stop somebody else's screen; your own stops here
+      action('Hentikan berbagi', () => (local.screen ? rtc.toggleScreen() : send({ type: 'stopShare' })))
   }
 }
 accessButton.onclick = access
@@ -892,6 +900,16 @@ function ping() {
   }
   send({ type: 'ping', time: Date.now() })
 }
+// what the server's admin switched off; a server that does not say has everything on
+function features({ noChat, noBooth, noShare }) {
+  const { classList } = document.body
+  classList.toggle('nochat', noChat === true)
+  classList.toggle('nobooth', noBooth === true)
+  classList.toggle('noshare', noShare === true)
+  $('#message').disabled = noChat === true
+  $('#message').placeholder = noChat === true ? 'Chat dimatikan' : 'Ketik pesan...'
+  if (noBooth === true) booth.close()
+}
 let asked = false,
   retryDelay = 1200,
   giveUp
@@ -942,6 +960,7 @@ function connect() {
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
+        features(m)
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -978,6 +997,9 @@ function connect() {
       case 'roles':
         rtc.sharer(m.sharer)
         permissions(m)
+        break
+      case 'features':
+        features(m)
         break
       case 'streamReset':
         web.reset()
