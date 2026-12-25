@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Nobar • Kontrol Tab",
+  "version": "1.0.0",
+  "description": "Izinkan kontrol pemutar pada satu tab yang sedang kamu bagikan ke ruang Nobar.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_title": "Aktifkan atau hentikan kontrol Nobar di tab ini" },
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

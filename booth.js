@@ -1,0 +1,783 @@
+// Photo booth: the chosen people count down together and each device composes its own card from the
+// video it already has, so no photo is ever uploaded.
+import { GIFEncoder, quantize, applyPalette } from 'gifenc'
+
+export const counts = [3, 4, 6]
+const timers = [3, 5, 10]
+const SHOT = [800, 600],
+  // frames for the moving picture: small, grabbed during the last second of each countdown
+  CLIP = [400, 300],
+  CLIP_FRAMES = 10,
+  PREVIEW = 900
+
+export function photoBooth({
+  send,
+  faces,
+  turnOnCamera,
+  setMirror,
+  backgrounds,
+  chooseBackdrop,
+  effect,
+  setEffect,
+  icon,
+  notify,
+}) {
+  const root = document.createElement('div')
+  root.id = 'booth'
+  root.hidden = true
+  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth">
+    <div class="boothStage"><canvas></canvas></div>
+    <div class="boothSide">
+      <h2>Photo booth</h2>
+      <p class="boothNote">Hasilnya cuma ada di perangkat masing-masing.</p>
+      <div class="boothTabs" role="tablist">
+        <button type="button" role="tab" data-tab="frame">Bingkai</button>
+        <button type="button" role="tab" data-tab="people">Isi kotak</button>
+        <button type="button" role="tab" data-tab="camera">Kamera</button>
+      </div>
+      <div class="boothPane">
+        <section data-pane="frame">
+          <div role="group"><span>Jumlah foto</span><div class="boothCounts"></div></div>
+          <div role="group"><span>Bingkai</span><div class="boothThemes"></div></div>
+        </section>
+        <section data-pane="people">
+          <div role="group" class="boothPresetRow"><span>Atur sekaligus</span><div class="boothPresets"></div></div>
+          <div role="group"><span>Pilih kotak (atau klik di gambar)</span><div class="boothSlots"></div></div>
+          <div role="group"><span class="boothAsk"></span><div class="boothPeople"></div></div>
+        </section>
+        <section data-pane="camera">
+          <video class="boothMe" muted autoplay playsinline hidden></video>
+          <div role="group"><span>Kameraku</span><div class="boothCam">
+            <button type="button" data-do="camera">Nyalakan kamera</button>
+            <button type="button" data-do="mirror">Cermin</button>
+          </div></div>
+          <div role="group"><span>Latar aku</span><div class="boothBacks"></div></div>
+          <p class="boothHint" aria-live="polite"></p>
+        </section>
+      </div>
+      <div class="boothFoot">
+        <p class="boothSummary" aria-live="polite"></p>
+        <div role="group" class="boothTimerRow"><span>Hitung mundur</span><div class="boothTimers"></div></div>
+        <button type="button" class="primary" data-do="start">Mulai foto</button>
+        <div class="boothDone">
+          <button type="button" class="secondary" data-do="retake">Ulang foto</button>
+          <button type="button" class="secondary" data-do="again">Sesi baru</button>
+          <button type="button" class="primary" data-do="save">Unduh foto</button>
+          <button type="button" class="primary" data-do="gif">Unduh GIF</button>
+        </div>
+        <button type="button" class="boothLink" data-do="previous" hidden>Unduh foto sebelumnya</button>
+      </div>
+    </div>
+    <button type="button" data-do="close" class="boothClose" title="Tutup photo booth" aria-label="Tutup photo booth"></button>
+    <div class="boothShoot" hidden>
+      <p class="boothStep" aria-live="polite"></p>
+      <div class="boothView"><div><canvas width="800" height="600"></canvas><span class="count"></span></div></div>
+      <div class="boothStrip"></div>
+      <div class="boothVerdict">
+        <button type="button" class="secondary" data-do="redo">Ulang foto ini</button>
+        <button type="button" class="primary" data-do="next">Oke, lanjut</button>
+      </div>
+      <button type="button" class="boothLink" data-do="abort">Batalkan sesi</button>
+      <button type="button" data-do="close" class="boothClose" title="Tutup photo booth" aria-label="Tutup photo booth"></button>
+    </div>
+  </div>`
+  document.body.append(root)
+  const q = (s) => root.querySelector(s),
+    canvas = q('.boothStage canvas'),
+    view = q('.boothView canvas'),
+    count = q('.count'),
+    art = new Map()
+  for (const b of root.querySelectorAll('.boothClose')) b.append(icon('x'))
+  // a little room behind the camera, for telling the backgrounds apart without reading
+  const person = '<svg viewBox="0 0 64 48"><circle cx="32" cy="19" r="10"/><path d="M12 48c2-14 9-19 20-19s18 5 20 19z"/></svg>'
+
+  let theme = localStorage.nobarBooth || 'love',
+    total = counts.includes(+localStorage.nobarBoothCount) ? +localStorage.nobarBoothCount : 3,
+    seconds = timers.includes(+localStorage.nobarBoothTimer) ? +localStorage.nobarBoothTimer : 3,
+    // who is in each photo box; an empty entry means "the first three in the room"
+    plan = [],
+    selected = null,
+    tab = 'frame',
+    layouts = {},
+    shots = [],
+    clips = [],
+    // the box on the shooting screen: counting down, or waiting for a yes or a redo
+    step = null,
+    session = null,
+    pace = 3,
+    applying = false,
+    busy = false,
+    making = false,
+    unsaved = false,
+    previous,
+    timer,
+    run = 0
+
+  const complete = () => !busy && shots.filter(Boolean).length === total
+  const missing = () => [...Array(total).keys()].find((i) => !shots[i])
+  const label = (f) => (f.self ? 'Aku' : f.name)
+
+  // one photo window fits three people
+  function boxPeople(i, all = faces()) {
+    const some = plan[i] ? all.filter((f) => plan[i].includes(f.id)) : []
+    return (some.length ? some : all).slice(0, 3)
+  }
+
+  // Only the two layers on screen are kept, rasterised at preview size: caching every frame at
+  // full size would cost about a gigabyte.
+  function layer(name) {
+    let entry = art.get(name)
+    if (!entry) {
+      entry = { img: new Image(), bitmap: null }
+      art.set(name, entry)
+      entry.img.onload = () => {
+        const { naturalWidth: w, naturalHeight: h } = entry.img,
+          scale = Math.min(1, PREVIEW / Math.max(w, h))
+        const c = Object.assign(document.createElement('canvas'), {
+          width: Math.round(w * scale),
+          height: Math.round(h * scale),
+        })
+        c.getContext('2d').drawImage(entry.img, 0, 0, c.width, c.height)
+        entry.bitmap = c
+        if (!root.hidden) paint()
+      }
+      entry.img.src = 'booth/booth-' + name + '.svg'
+    }
+    return entry
+  }
+
+  // Crop to fill the box without stretching anyone.
+  function cover(ctx, source, sw, sh, x, y, w, h, mirrored) {
+    const scale = Math.max(w / sw, h / sh),
+      cw = w / scale,
+      ch = h / scale
+    ctx.save()
+    ctx.translate(x + (mirrored ? w : 0), y)
+    if (mirrored) ctx.scale(-1, 1)
+    ctx.drawImage(source, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h)
+    ctx.restore()
+  }
+  function group(ctx, w, h, people) {
+    const cw = w / people.length
+    ctx.fillStyle = '#e9e4ff'
+    ctx.fillRect(0, 0, w, h)
+    people.forEach((person, i) => {
+      const x = i * cw,
+        v = person.video
+      if (person.on && v?.videoWidth) cover(ctx, v, v.videoWidth, v.videoHeight, x, 0, cw, h, person.mirrored)
+      else {
+        ctx.fillStyle = '#c9b8ff'
+        ctx.fillRect(x + 4, 4, cw - 8, h - 8)
+        ctx.fillStyle = '#35205e'
+        ctx.font = Math.round(h / 11) + 'px CherryBomb, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(person.name, x + cw / 2, h / 2 + h / 30, cw - 30)
+      }
+    })
+  }
+
+  const current = () => layouts[theme + '-' + total]
+
+  // Draws the whole card. `size` caps the long side; `picture(i)` overrides what a box shows;
+  // `guides` adds the box numbers and selection, which never end up in a download.
+  function compose(target, size, { picture, guides } = {}) {
+    const key = theme + '-' + total,
+      layout = layouts[key]
+    if (!layout) return false
+    // the saved picture is drawn from the vectors themselves, so it stays sharp
+    const part = (name) => {
+      const entry = layer(key + '-' + name)
+      if (size <= PREVIEW) return entry.bitmap
+      return entry.img.complete && entry.img.naturalWidth ? entry.img : null
+    }
+    const back = part('bg'),
+      front = part('fg'),
+      { card, date } = layout,
+      draw = target.getContext('2d', picture ? { willReadFrequently: true } : undefined)
+    const scale = Math.min(1, size / Math.max(layout.width, layout.height)),
+      width = Math.round(layout.width * scale),
+      height = Math.round(layout.height * scale)
+    if (target.width !== width) target.width = width
+    if (target.height !== height) target.height = height
+    draw.setTransform(scale, 0, 0, scale, 0, 0)
+    draw.clearRect(0, 0, layout.width, layout.height)
+    if (back) draw.drawImage(back, 0, 0, layout.width, layout.height)
+    const all = faces()
+    layout.slots.forEach((slot, i) => {
+      draw.save()
+      draw.translate(slot.x + slot.w / 2, slot.y + slot.h / 2)
+      draw.rotate((slot.r * Math.PI) / 180)
+      draw.translate(-slot.w / 2, -slot.h / 2)
+      if (card) {
+        draw.beginPath()
+        draw.roundRect(-card.pad, -card.pad, slot.w + card.pad * 2, slot.h + card.pad + card.bottom, card.radius)
+        // canvas shadows ignore the transform, so they are scaled by hand
+        draw.shadowColor = '#1b0c3355'
+        draw.shadowBlur = 26 * scale
+        draw.shadowOffsetY = 12 * scale
+        draw.fillStyle = card.color
+        draw.fill()
+        draw.shadowColor = 'transparent'
+        if (card.edge) {
+          draw.strokeStyle = card.edge
+          draw.lineWidth = 3
+          draw.stroke()
+        }
+      }
+      if (slot.radius) {
+        draw.beginPath()
+        draw.roundRect(0, 0, slot.w, slot.h, slot.radius)
+        draw.clip()
+      }
+      const taken = picture ? picture(i) : shots[i]
+      if (taken) draw.drawImage(taken, 0, 0, slot.w, slot.h)
+      else group(draw, slot.w, slot.h, boxPeople(i, all))
+      draw.restore()
+    })
+    if (front) draw.drawImage(front, 0, 0, layout.width, layout.height)
+    draw.save()
+    draw.translate(date.x, date.y)
+    draw.rotate((date.r * Math.PI) / 180)
+    draw.fillStyle = date.color
+    draw.font = date.size + 'px CherryBomb, sans-serif'
+    draw.textAlign = 'center'
+    draw.textBaseline = 'middle'
+    draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
+    draw.restore()
+    if (guides) layout.slots.forEach((slot, i) => guide(draw, slot, i, all))
+    return !!(back && front)
+  }
+
+  // box number, who is in it, and an outline on the picked one
+  function guide(draw, slot, i, all) {
+    draw.save()
+    draw.translate(slot.x + slot.w / 2, slot.y + slot.h / 2)
+    draw.rotate((slot.r * Math.PI) / 180)
+    draw.translate(-slot.w / 2, -slot.h / 2)
+    if (i === selected) {
+      draw.strokeStyle = '#7c3aed'
+      draw.lineWidth = slot.w / 30
+      draw.strokeRect(0, 0, slot.w, slot.h)
+    }
+    const text = i + 1 + (shots[i] ? '' : ' · ' + boxPeople(i, all).map(label).join(' + '))
+    const size = Math.round(slot.h / 11)
+    draw.font = size + 'px CherryBomb, sans-serif'
+    draw.textBaseline = 'middle'
+    const width = Math.min(draw.measureText(text).width, slot.w - size * 2)
+    draw.beginPath()
+    draw.roundRect(size * 0.4, size * 0.4, width + size, size * 1.5, size * 0.75)
+    draw.fillStyle = i === selected ? '#7c3aed' : '#241a3dcc'
+    draw.fill()
+    draw.fillStyle = 'white'
+    draw.textAlign = 'left'
+    draw.fillText(text, size * 0.9, size * 1.15, width)
+    draw.restore()
+  }
+
+  function paint() {
+    if (step !== null) {
+      const ctx = view.getContext('2d')
+      // live while counting, then the photo that was taken
+      if (busy) group(ctx, view.width, view.height, boxPeople(step))
+      else if (shots[step]) ctx.drawImage(shots[step], 0, 0, view.width, view.height)
+      return
+    }
+    const key = theme + '-' + total
+    for (const name of art.keys()) if (!name.startsWith(key + '-')) art.delete(name)
+    compose(canvas, PREVIEW, { guides: true })
+  }
+
+  // which box is under a click; the last drawn lies on top
+  function boxAt(x, y) {
+    const layout = current()
+    if (!layout) return null
+    for (let i = layout.slots.length - 1; i >= 0; i--) {
+      const s = layout.slots[i],
+        a = (-s.r * Math.PI) / 180,
+        dx = x - (s.x + s.w / 2),
+        dy = y - (s.y + s.h / 2)
+      if (
+        Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= s.w / 2 &&
+        Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= s.h / 2
+      )
+        return i
+    }
+    return null
+  }
+  canvas.onclick = (e) => {
+    const layout = current()
+    if (busy || !layout) return
+    const box = canvas.getBoundingClientRect()
+    const hit = boxAt(
+      ((e.clientX - box.left) / box.width) * layout.width,
+      ((e.clientY - box.top) / box.height) * layout.height,
+    )
+    if (hit === null) return
+    selected = hit
+    tab = 'people'
+    update()
+    reveal()
+  }
+  // on a phone the card scrolls and the footer covers its end: bring the settings into view
+  const reveal = () => tab === 'people' && q('.boothPeople').scrollIntoView({ block: 'nearest' })
+
+  function update() {
+    controls()
+    paint()
+  }
+  function choice(box, text, pressed, pick) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text })
+    b.setAttribute('aria-pressed', pressed)
+    b.disabled = busy
+    b.onclick = () => {
+      pick()
+      update()
+    }
+    box.append(b)
+    return b
+  }
+
+  // toggle one person in the picked box, or in every box at once
+  function toggle(id) {
+    const boxes = selected === null ? Array.from({ length: total }, (_, i) => i) : [selected]
+    const now = boxes.map((i) => boxPeople(i).map((f) => f.id))
+    const same = now.every((ids) => ids.join() === now[0].join())
+    let ids
+    if (!same) ids = [id]
+    else if (!now[0].includes(id)) ids = [...now[0], id]
+    else ids = now[0].filter((other) => other !== id)
+    if (!ids.length) return notify('Tiap kotak foto perlu minimal 1 orang.')
+    if (ids.length > 3) return notify('Satu kotak foto muat maksimal 3 orang.')
+    for (const i of boxes) plan[i] = ids
+  }
+
+  function presets(people) {
+    const each = (fill) => () => {
+      plan = []
+      for (let i = 0; i < total; i++) plan[i] = fill(i)
+      selected = null
+    }
+    const n = people.length
+    const list = [
+      ['Semua bareng', each(() => null)],
+      ['Aku saja', each(() => [people[0].id])],
+      ['Gantian', each((i) => [people[i % n].id])],
+      // me, then them, then together
+      ['Gantian + bareng', each((i) => (i % (n + 1) < n ? [people[i % (n + 1)].id] : null))],
+    ]
+    for (const [text, apply] of list) choice(q('.boothPresets'), text, false, apply).removeAttribute('aria-pressed')
+  }
+
+  function controls() {
+    const people = faces(),
+      me = people.find((f) => f.self),
+      done = complete() && step === null
+    if (selected !== null && selected >= total) selected = null
+    for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab)
+    for (const pane of root.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== tab
+    // rebuilt every time, so remember where the list was and what had the keyboard
+    const list = q('.boothPane'),
+      scrolled = list.scrollTop,
+      focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
+      spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
+    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Backs', 'Timers'])
+      q('.booth' + box).replaceChildren()
+
+    for (const n of counts) {
+      const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
+        total = n
+        localStorage.nobarBoothCount = n
+      })
+      // photos already taken belong to this count
+      b.disabled = busy || shots.length > 0
+    }
+    for (const [key, layout] of Object.entries(layouts)) {
+      if (!key.endsWith('-' + total)) continue
+      const name = key.slice(0, key.lastIndexOf('-'))
+      const b = choice(q('.boothThemes'), '', name === theme, () => {
+        theme = localStorage.nobarBooth = name
+      })
+      // a tiny picture of the frame, from the same files the card is drawn with
+      const thumb = document.createElement('span')
+      thumb.style.aspectRatio = layout.width + ' / ' + layout.height
+      for (const part of ['bg', 'fg'])
+        thumb.append(Object.assign(new Image(), { src: `booth/booth-${key}-${part}.svg`, alt: '', loading: 'lazy' }))
+      b.append(thumb, layout.title || name)
+    }
+
+    q('.boothPresetRow').hidden = people.length < 2
+    if (people.length > 1) presets(people)
+    const slot = (text, value) => {
+      const b = choice(q('.boothSlots'), text, selected === value, () => (selected = value))
+      b.addEventListener('click', reveal)
+    }
+    slot('Semua', null)
+    for (let i = 0; i < total; i++) slot(String(i + 1), i)
+    q('.boothAsk').textContent =
+      (selected === null ? 'Siapa di semua kotak?' : 'Siapa di kotak ' + (selected + 1) + '?') + ' (maks. 3)'
+    const boxes = selected === null ? Array.from({ length: total }, (_, i) => i) : [selected]
+    for (const person of people)
+      choice(
+        q('.boothPeople'),
+        label(person),
+        boxes.every((i) => boxPeople(i, people).some((f) => f.id === person.id)),
+        () => toggle(person.id),
+      )
+
+    const camera = q('[data-do=camera]'),
+      mirror = q('[data-do=mirror]')
+    camera.textContent = me?.on ? 'Kamera nyala' : 'Nyalakan kamera'
+    camera.setAttribute('aria-pressed', !!me?.on)
+    camera.disabled = busy || !!me?.on
+    mirror.setAttribute('aria-pressed', !!me?.mirrored)
+    mirror.textContent = me?.mirrored ? 'Cermin: ya' : 'Cermin: tidak'
+    for (const [mode, text] of backgrounds) {
+      const pressed = mode === effect()
+      const b = choice(q('.boothBacks'), '', pressed, async () => {
+        // the upload is asked for when there is none yet, or when tapped again to change it
+        if (mode === 'custom' && (pressed || !localStorage.nobarBackdrop) && !(await chooseBackdrop())) return
+        applying = !!mode && !!me?.on
+        const applied = setEffect(mode)
+        update()
+        await applied
+        applying = false
+        update()
+      })
+      b.className = 'boothSwatch'
+      const look = Object.assign(document.createElement('i'), { innerHTML: person, ariaHidden: 'true' })
+      look.dataset.back = mode.startsWith('#') ? 'color' : mode || 'none'
+      if (mode.startsWith('#')) look.style.background = mode
+      if (mode === 'custom' && localStorage.nobarBackdrop)
+        look.style.backgroundImage = 'url(' + localStorage.nobarBackdrop + ')'
+      else if (mode === 'custom') look.innerHTML = '+'
+      b.append(look, text)
+    }
+    // the own camera, so a background can be judged right where it is picked
+    const mine = q('.boothMe'),
+      stream = me?.on && tab === 'camera' ? me.video.srcObject : null
+    mine.hidden = !stream
+    if (mine.srcObject !== stream) mine.srcObject = stream
+    mine.style.transform = me?.mirrored ? 'scaleX(-1)' : ''
+    q('.boothHint').textContent = applying
+      ? 'Memuat efek…'
+      : me?.on
+      ? effect() === 'custom'
+        ? 'Tap "Foto sendiri" lagi buat ganti gambarnya.'
+        : 'Latar ikut kelihatan di video call kamu.'
+      : 'Pilihan latar dipakai begitu kamera nyala.'
+
+    for (const n of timers)
+      choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
+        seconds = n
+        localStorage.nobarBoothTimer = n
+      })
+    const inside = new Set()
+    for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)
+    const off = [...inside].filter((f) => !f.on).map(label)
+    q('.boothSummary').textContent = done
+        ? 'Tap foto yang mau diulang.'
+        : total +
+          ' foto · ' +
+          (current()?.title || theme) +
+          ' · ' +
+          seconds +
+          ' dtk' +
+          (off.length ? ' · Kamera mati: ' + off.join(', ') : '')
+    // on a finished card the countdown only matters once there is a box to retake
+    q('.boothTimerRow').hidden = done && selected === null
+    const start = q('[data-do=start]')
+    start.hidden = done
+    q('.boothDone').hidden = !done
+    const retake = q('[data-do=retake]')
+    retake.hidden = selected === null
+    retake.textContent = 'Ulang foto ' + (selected + 1)
+    const gif = q('[data-do=gif]')
+    gif.disabled = making
+    gif.textContent = making ? 'Membuat GIF…' : 'Unduh GIF'
+    q('[data-do=previous]').hidden = !previous || busy
+
+    shooting()
+
+    list.scrollTop = scrolled
+    if (spot) q('.' + spot[0])?.children[spot[1]]?.focus({ preventScroll: true })
+  }
+
+  // the full screen where photos are taken and approved one at a time
+  function shooting() {
+    q('.boothShoot').hidden = step === null
+    if (step === null) return
+    q('.boothStep').textContent =
+      'Foto ' + (step + 1) + ' dari ' + total + ' · ' + boxPeople(step).map(label).join(' + ')
+    q('.boothStrip').replaceChildren(
+      ...Array.from({ length: total }, (_, i) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', title: 'Foto ' + (i + 1) })
+        b.setAttribute('aria-pressed', i === step)
+        b.disabled = busy || !shots[i]
+        if (shots[i]) {
+          const small = Object.assign(document.createElement('canvas'), { width: 96, height: 72 })
+          small.getContext('2d').drawImage(shots[i], 0, 0, 96, 72)
+          b.append(small)
+        } else b.textContent = i + 1
+        b.onclick = () => {
+          step = i
+          update()
+        }
+        return b
+      }),
+    )
+    const next = missing()
+    q('.boothVerdict').hidden = busy
+    q('[data-do=next]').textContent = next === undefined ? 'Oke, lihat hasil' : 'Oke, lanjut foto ' + (next + 1)
+    q('[data-do=abort]').hidden = shots.filter(Boolean).length === total
+  }
+
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  function grab(i, [width, height]) {
+    const c = Object.assign(document.createElement('canvas'), { width, height })
+    group(c.getContext('2d'), width, height, boxPeople(i))
+    return c
+  }
+  // One countdown, one photo; what comes next is up to whoever is looking at it. A box keeps its
+  // old photo until the new one is taken.
+  async function shoot(i, delay) {
+    const mine = ++run
+    busy = true
+    step = i
+    pace = delay
+    selected = null
+    update()
+    const clip = []
+    for (let n = delay; n > 0; n--) {
+      count.textContent = n
+      const end = performance.now() + 1000
+      if (n === 1)
+        // by the clock, so a throttled background tab takes fewer frames, not more time
+        while (performance.now() < end - 150 && clip.length < CLIP_FRAMES - 1) {
+          clip.push(grab(i, CLIP))
+          await wait(100)
+          if (mine !== run) return
+        }
+      await wait(Math.max(0, end - performance.now()))
+      if (mine !== run) return
+    }
+    count.textContent = ''
+    shots[i] = grab(i, SHOT)
+    clips[i] = [...clip, grab(i, CLIP)]
+    busy = false
+    unsaved = true
+    root.classList.add('flash')
+    update()
+    q('[data-do=next]').focus({ preventScroll: true })
+    await wait(350)
+    if (mine === run) root.classList.remove('flash')
+  }
+  function stop() {
+    run++
+    busy = false
+    count.textContent = ''
+    root.classList.remove('flash')
+    // an unfinished card comes back to its last photo, to carry on from there
+    const last = shots.findLastIndex(Boolean)
+    step = last < 0 || shots.filter(Boolean).length === total ? null : last
+  }
+  function clear() {
+    shots = []
+    clips = []
+    session = null
+    step = null
+    unsaved = false
+  }
+
+  async function open() {
+    if (!root.hidden) return
+    root.hidden = false
+    controls()
+    if (!Object.keys(layouts).length)
+      layouts = await fetch('booth/layout.json')
+        .then((r) => r.json())
+        .catch(() => (notify('Bingkai gagal dimuat.'), {}))
+    if (root.hidden) return
+    if (!current()) theme = 'love'
+    update()
+    // live preview, only while the booth is on screen
+    let known = ''
+    clearInterval(timer)
+    timer = setInterval(() => {
+      const now = faces()
+        .map((f) => f.id + f.name + f.on + f.mirrored)
+        .join()
+      if (now !== known) {
+        // a box whose people all left would quietly fill with everyone else
+        const here = faces().map((f) => f.id)
+        const emptied = plan.some((ids) => ids && !ids.some((id) => here.includes(id)))
+        if (emptied) {
+          plan = plan.map((ids) => (ids?.some((id) => here.includes(id)) ? ids : null))
+          notify('Ada yang keluar, cek lagi isi tiap kotak.')
+        }
+        known = now
+        controls()
+        paint()
+      } else if (busy || (step === null && !complete())) paint()
+    }, 100)
+  }
+  function close() {
+    stop()
+    art.clear()
+    root.hidden = true
+    clearInterval(timer)
+  }
+
+  // the card as a file
+  async function render() {
+    // the booth may be closed, which lets go of the frame art
+    await Promise.all(['bg', 'fg'].map((n) => layer(theme + '-' + total + '-' + n).img.decode())).catch(() => {})
+    const out = document.createElement('canvas')
+    compose(out, Infinity)
+    return new Promise((done) =>
+      out.toBlob((blob) => done(blob && { blob, name: 'nobars-' + theme + '-' + Date.now() + '.png' }), 'image/png'),
+    )
+  }
+  // every box moves; drawn there and back so it loops without a jump
+  async function animate() {
+    const size = 900,
+      out = document.createElement('canvas'),
+      // a new session or retake while this runs must not mix into it
+      moving = clips.slice(),
+      name = 'nobars-' + theme + '-' + Date.now() + '.gif',
+      made = theme + '-' + total
+    const frame = (k) => {
+      if (made !== theme + '-' + total) throw Error('card changed')
+      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)] }))
+        throw Error('frame art not ready')
+      return out.getContext('2d').getImageData(0, 0, out.width, out.height).data
+    }
+    // one palette for every frame, so colours do not flicker; the last entry means "unchanged"
+    const samples = [0, 5, 9].map(frame),
+      mixed = new Uint8ClampedArray(samples[0].length)
+    for (let p = 0; p < mixed.length; p += 4) mixed.set(samples[(p / 4) % 3].subarray(p, p + 4), p)
+    const colours = quantize(mixed, 255),
+      palette = [...colours]
+    while (palette.length < 256) palette.push([0, 0, 0])
+    const gif = GIFEncoder(),
+      order = [...Array(CLIP_FRAMES).keys()]
+    order.push(...order.slice(1, -1).reverse())
+    let shown
+    for (const [at, k] of order.entries()) {
+      const index = applyPalette(frame(k), colours),
+        next = index.slice()
+      if (shown) for (let p = 0; p < index.length; p++) if (index[p] === shown[p]) index[p] = 255
+      shown = next
+      gif.writeFrame(index, out.width, out.height, {
+        palette: at ? undefined : palette,
+        delay: 110,
+        transparent: at > 0,
+        transparentIndex: 255,
+        // keep the previous frame underneath
+        dispose: 1,
+      })
+      // let the page breathe between frames
+      await wait(0)
+    }
+    gif.finish()
+    return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
+  }
+  function download(file) {
+    if (!file) return notify('Foto gagal disimpan.')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file.blob)
+    link.download = file.name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  }
+
+  for (const b of root.querySelectorAll('[data-tab]'))
+    b.onclick = () => {
+      tab = b.dataset.tab
+      controls()
+      q('.boothPane').scrollTop = 0
+      reveal()
+    }
+  for (const b of root.querySelectorAll('[data-do=close]')) b.onclick = close
+  q('[data-do=camera]').onclick = turnOnCamera
+  q('[data-do=mirror]').onclick = () => {
+    setMirror(!faces().find((f) => f.self).mirrored)
+    update()
+  }
+  const who = () => Array.from({ length: total }, (_, i) => boxPeople(i).map((f) => f.id))
+  q('[data-do=start]').onclick = () => send({ type: 'booth', template: theme, count: total, seconds, who: who() })
+  q('[data-do=retake]').onclick = () => shootBox(selected, seconds)
+  const shootBox = (only, delay) =>
+    send({ type: 'booth', template: theme, count: total, seconds: delay, who: who(), session, only })
+  q('[data-do=redo]').onclick = () => shootBox(step, pace)
+  q('[data-do=next]').onclick = () => {
+    const next = missing()
+    if (next !== undefined) return shootBox(next, pace)
+    step = null
+    update()
+  }
+  q('[data-do=abort]').onclick = () => {
+    // also ends a countdown that is under way
+    stop()
+    clear()
+    update()
+  }
+  q('[data-do=again]').onclick = async () => {
+    if (unsaved) previous = await render()
+    clear()
+    selected = null
+    update()
+  }
+  q('[data-do=save]').onclick = async () => {
+    unsaved = false
+    download(await render())
+  }
+  q('[data-do=gif]').onclick = async () => {
+    making = true
+    controls()
+    try {
+      download(await animate())
+    } catch (error) {
+      console.warn('gif', error)
+      notify('GIF gagal dibuat, coba lagi.')
+    }
+    making = false
+    controls()
+  }
+  q('[data-do=previous]').onclick = () => download(previous)
+
+  // the server tells everyone at once, so the countdowns line up
+  async function follow(message) {
+    const { template, count: n, only } = message
+    if (!counts.includes(n)) return
+    if (only !== undefined) {
+      // the next or repeated photo only makes sense on the card it was asked for
+      if (message.session !== session)
+        return notify((message.from || 'Teman') + ' lanjut foto dari kartu yang tidak ada di layarmu.')
+      plan[only] = message.who[only]
+      await open()
+      return shoot(only, message.seconds)
+    }
+    // someone else starting again must not wipe a card that was never saved
+    if (unsaved && complete()) previous = await render()
+    clear()
+    theme = template
+    total = n
+    plan = message.who.slice()
+    session = message.session
+    selected = null
+    await open()
+    await shoot(0, message.seconds)
+  }
+
+  // A slower device may still be counting down when the next photo is asked for, so requests
+  // wait their turn and none is lost.
+  let queue = Promise.resolve()
+  return {
+    open,
+    close,
+    start(message) {
+      if (message.wait) return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
+      queue = queue.then(() => follow(message)).catch((error) => console.warn('booth', error))
+    },
+  }
+}

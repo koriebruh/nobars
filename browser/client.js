@@ -1,0 +1,365 @@
+import { directSource } from '../media'
+const $ = (selector) => document.querySelector(selector)
+const supported = () => 'VideoDecoder' in window
+// Sound passes through the audio queue, so the picture waits this long to stay in sync with it.
+const PICTURE_DELAY = 60
+
+// The server sends one message per frame: [type][data], 0 = VP8 delta, 1 = VP8 key, 2 = Opus.
+// Frames are drawn as they arrive: no player buffer, no seeking.
+function liveView(canvas, notify, onAudio) {
+  const draw = canvas.getContext('2d', { alpha: false, desynchronized: true })
+  let video, audio, context, gain, output, speaker, nextAudio, needKey, stamp, active
+
+  function sound() {
+    if (context) return
+    context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
+    gain = context.createGain()
+    // Played through an <audio> element so the speaker picker can route it.
+    output = context.createMediaStreamDestination()
+    gain.connect(output)
+    speaker = new Audio()
+    speaker.id = 'webAudio'
+    speaker.srcObject = output.stream
+    document.body.append(speaker)
+    resume()
+  }
+  function resume() {
+    context?.resume().catch(() => {})
+    speaker?.play().then(
+      () => onAudio(false),
+      (e) => e.name === 'NotAllowedError' && onAudio(true),
+    )
+    // resume() stays pending when autoplay is blocked, so check the state instead.
+    setTimeout(() => context && context.state !== 'running' && onAudio(true), 800)
+  }
+  function play(data) {
+    if (context.state === 'running') {
+      const buffer = context.createBuffer(data.numberOfChannels, data.numberOfFrames, data.sampleRate)
+      for (let i = 0; i < data.numberOfChannels; i++)
+        data.copyTo(buffer.getChannelData(i), { planeIndex: i, format: 'f32-planar' })
+      const now = context.currentTime
+      if (nextAudio < now + 0.005) nextAudio = now + 0.025 // jitter cushion
+      // Drop when the queue grows, so sound never falls behind the picture.
+      if (nextAudio < now + 0.15) {
+        const source = context.createBufferSource()
+        source.buffer = buffer
+        source.connect(gain)
+        source.start(nextAudio)
+        nextAudio += buffer.duration
+      }
+    }
+    data.close()
+  }
+  function paint(frame) {
+    if (active) {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+        canvas.width = frame.displayWidth
+        canvas.height = frame.displayHeight
+      }
+      draw.drawImage(frame, 0, 0)
+      canvas.dataset.frames++
+      window.__onFrame?.()
+    }
+    frame.close()
+  }
+  function close() {
+    for (const decoder of [video, audio]) if (decoder && decoder.state !== 'closed') decoder.close()
+    video = audio = null
+  }
+  function reset() {
+    close()
+    active = true
+    needKey = true
+    stamp = nextAudio = 0
+    canvas.dataset.frames = 0
+    if (!supported()) return notify('Browser ini belum mendukung browser bersama. Pakai Chrome atau Firefox terbaru.')
+    video = new VideoDecoder({
+      output: (frame) => {
+        // Hidden tabs throttle timers, and held frames would stall the decoder.
+        if (document.hidden) return frame.close()
+        setTimeout(() => paint(frame), PICTURE_DELAY)
+      },
+      error: reset,
+    })
+    video.configure({ codec: 'vp8', optimizeForLatency: true })
+    if (window.AudioDecoder) {
+      sound()
+      audio = new AudioDecoder({ output: play, error: () => {} })
+      audio.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 })
+    } else notify('Browser ini belum bisa memutar suara browser bersama.')
+  }
+  function receive(message) {
+    if (!active) return
+    const type = new Uint8Array(message, 0, 1)[0],
+      data = new Uint8Array(message, 1),
+      timestamp = (stamp += 1000)
+    if (type === 2) {
+      if (audio?.state === 'configured')
+        audio.decode(new EncodedAudioChunk({ type: 'key', timestamp, data }))
+      return
+    }
+    if (video?.state !== 'configured') return
+    if (video.decodeQueueSize > 16) needKey = true // a slow device skips to the next key frame
+    if (needKey && type !== 1) return
+    needKey = false
+    video.decode(new EncodedVideoChunk({ type: type ? 'key' : 'delta', timestamp, data }))
+  }
+  function clear() {
+    active = false
+    close()
+    draw.clearRect(0, 0, canvas.width, canvas.height)
+    canvas.dataset.frames = 0
+  }
+  function mute(on) {
+    if (gain) gain.gain.value = on ? 0 : 1
+    if (!on) resume()
+  }
+  addEventListener('pointerdown', () => active && context && resume(), true)
+  return { receive, clear, reset, mute, sound }
+}
+
+export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect }) {
+  const web = $('#web'),
+    video = $('#webVideo'),
+    address = $('#address'),
+    search = $('#search')
+  let muted = false
+  function showMuted(on) {
+    $('#webMute').classList.toggle('silenced', on)
+    $('#webMute').replaceChildren(icon(on ? 'volumeX' : 'volume2'))
+  }
+  const view = liveView(video, notify, (blocked) => {
+    showMuted(blocked || muted)
+    if (blocked) notify('Klik halaman sekali untuk mengaktifkan suara.')
+  })
+  const command = (action, extra = {}) => send({ type: 'browser', action, ...extra })
+  let active = false,
+    current = '',
+    held = false,
+    lastMove = 0,
+    lastWheel = 0
+  function open(raw, forceWeb = false) {
+    if (!can()) return access()
+    if (!forceWeb && directSource(raw.trim())) return playDirect(directSource(raw.trim()))
+    if (!supported()) return notify('Untuk browser bersama gunakan Chrome atau Firefox terbaru.')
+    view.sound() // created on a click, so the browser allows sound
+    const value = raw.trim()
+    if (!value) return
+    let url
+    try {
+      url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value)
+      if (!url.hostname.includes('.')) throw Error()
+      if (url.username || url.password || url.port)
+        return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
+      url.protocol = 'https:'
+    } catch {
+      // Bing: Google shows robot checks, DuckDuckGo is DNS-blocked by Indonesian ISPs.
+      url = new URL('https://www.bing.com/search')
+      url.searchParams.set('q', value)
+    }
+    command('navigate', { url: url.href })
+  }
+  for (const input of [address, search]) {
+    input.form.onsubmit = (e) => {
+      e.preventDefault()
+      open(input.value)
+      input.blur()
+    }
+    input.onfocus = () => input.select()
+  }
+  address.onblur = (e) => {
+    if (!address.form.contains(e.relatedTarget)) address.value = current
+  }
+  $('#addressForm button').onmousedown = (e) => e.preventDefault()
+  for (const b of document.querySelectorAll('[data-site]')) b.onclick = () => open(b.dataset.site)
+  for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => command(b.dataset.nav)
+  $('#webFull').onclick = () => fullscreen(web)
+  $('#webMute').onclick = () => {
+    muted = !muted
+    view.mute(muted)
+    showMuted(muted)
+  }
+  // Local only: the session and its audio keep running.
+  const minimize = (on) => document.body.classList.toggle('webmin', on)
+  $('#webMin').onclick = () => minimize(true)
+  $('#webRestore').onclick = () => minimize(false)
+  $('#webSpeed').onchange = (e) => command('speed', { speed: +e.target.value })
+  function pointer(e, phase) {
+    if (!can()) return
+    const w = video.width,
+      h = video.height
+    const r = video.getBoundingClientRect(),
+      scale = Math.min(r.width / w, r.height / h)
+    const x = sync.relative(e.clientX - r.left, r.width, w * scale),
+      y = sync.relative(e.clientY - r.top, r.height, h * scale)
+    if (phase !== 'up' && (x < 0 || y < 0 || x > 1 || y > 1)) return
+    command('pointer', { phase, x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) })
+  }
+  let touch = null
+  video.onpointerdown = (e) => {
+    if (!can()) return access()
+    if (e.button !== 0) return
+    video.focus()
+    video.setPointerCapture(e.pointerId)
+    if (e.pointerType === 'touch') {
+      touch = { x: e.clientX, y: e.clientY, scrolling: false }
+      return
+    }
+    held = true
+    pointer(e, 'down')
+  }
+  video.onpointermove = (e) => {
+    if (performance.now() - lastMove < 35) return
+    lastMove = performance.now()
+    if (touch) {
+      const dy = touch.y - e.clientY
+      if (touch.scrolling || Math.abs(dy) > 6) {
+        touch.scrolling = true
+        touch.y = e.clientY
+        command('scroll', { dx: 0, dy: (dy * 720) / video.clientHeight })
+      }
+      return
+    }
+    pointer(e, 'move')
+  }
+  video.onpointerup = video.onpointercancel = (e) => {
+    if (touch && !touch.scrolling && e.type !== 'pointercancel') {
+      pointer(e, 'down')
+      pointer(e, 'up')
+    }
+    touch = null
+    if (held) pointer(e, 'up')
+    held = false
+  }
+  video.onwheel = (e) => {
+    if (!can()) return
+    e.preventDefault()
+    if (performance.now() - lastWheel < 28) return
+    lastWheel = performance.now()
+    command('scroll', { dx: e.deltaX, dy: e.deltaY })
+  }
+  video.oncontextmenu = (e) => e.preventDefault()
+  video.onkeydown = (e) => {
+    if (!can() || e.isComposing || e.altKey || e.key === 'Tab') return
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'a') {
+        e.preventDefault()
+        command('key', { key: 'Control+a' })
+      }
+      return
+    }
+    e.preventDefault()
+    if (e.key === ' ') command('key', { key: 'Space' })
+    else if (e.key.length === 1) command('text', { text: e.key })
+    else command('key', { key: e.key })
+  }
+  video.onpaste = (e) => {
+    if (can()) {
+      e.preventDefault()
+      command('text', { text: e.clipboardData.getData('text').slice(0, 2048) })
+    }
+  }
+  $('#webKeyboard').onclick = () => {
+    const text = prompt('Ketik teks untuk kolom yang dipilih di halaman')
+    if (text) {
+      command('text', { text: text.slice(0, 2048) })
+      command('key', { key: 'Enter' })
+    }
+  }
+  let tabsKey = '',
+    controller = false,
+    shield = true
+  $('#newTab').onclick = () => command('tabNew')
+  $('#shield').onclick = () => command('shield', { on: !shield })
+  function showTabs(m) {
+    shield = m.shield !== false
+    $('#shield').setAttribute('aria-pressed', String(shield))
+    $('#shield span').textContent = shield ? String(m.blocked || 0) : 'Off'
+    $('#shield').title = shield
+      ? 'Filter iklan aktif. Klik untuk menonaktifkan.'
+      : 'Aktifkan filter iklan'
+    const next = JSON.stringify([m.selected, m.tabs])
+    if (tabsKey === next) return
+    tabsKey = next
+    const bar = $('#tabs')
+    bar.replaceChildren()
+    for (const tab of m.tabs || []) {
+      const group = document.createElement('div')
+      group.className = 'webTab' + (tab.id === m.selected ? ' current' : '')
+      const button = document.createElement('button')
+      button.textContent = tab.title || (tab.url ? new URL(tab.url).hostname : 'Tab baru')
+      button.title = tab.url
+      button.disabled = !controller
+      button.onclick = () => command('tabSelect', { id: tab.id })
+      group.append(button)
+      if (m.tabs.length > 1) {
+        const close = document.createElement('button')
+        close.title = 'Tutup tab'
+        close.disabled = !controller
+        close.append(icon('x'))
+        close.onclick = () => command('tabClose', { id: tab.id })
+        group.append(close)
+      }
+      bar.append(group)
+    }
+    bar.querySelector('.current')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    $('#newTab').hidden = (m.tabs?.length || 0) >= 6
+  }
+  function permissions(roles) {
+    controller = roles.control
+    for (const el of document.querySelectorAll(
+      '#tabBar button,#web [data-nav],#web select,#webKeyboard,#address,#addressForm button',
+    ))
+      el.disabled = !roles.control
+    $('#webClose').disabled = !(roles.control || roles.host)
+    video.classList.toggle('readonly', !roles.control)
+    if (!roles.control) {
+      held = false
+      touch = null
+    }
+  }
+  function status(m) {
+    active = m.active
+    web.hidden = !active
+    if (active) {
+      current = m.url
+      showTabs(m)
+      if (document.activeElement !== address) address.value = current
+      $('#web').classList.toggle('loading', m.loading)
+      $('#webSpeed').value = String(m.speed || 1)
+    } else {
+      tabsKey = ''
+      minimize(false)
+      view.clear()
+      search.value = ''
+      current = ''
+    }
+    if (m.error) notify(m.error)
+  }
+  // Tell the server how much has arrived, so it never queues seconds of video on a slow link.
+  let received = 0,
+    confirmed = 0
+  // Sent from the receive path: background tabs slow timers down, not messages.
+  let ackedAt = 0
+  function acknowledge() {
+    const now = performance.now()
+    if (received - confirmed < 65536 && now - ackedAt < 50) return
+    ackedAt = now
+    send({ type: 'ack', bytes: (confirmed = received) })
+  }
+  return {
+    disconnected: () => (received = confirmed = 0),
+    status,
+    open,
+    permissions,
+    reset: view.reset,
+    receive: (data) => {
+      received += data.byteLength
+      acknowledge()
+      if (active) view.receive(data)
+    },
+    get active() {
+      return active
+    },
+  }
+}

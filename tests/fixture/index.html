@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Gecko QA</title>
+    <style>
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      video {
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        display: block;
+      }
+      input {
+        position: absolute;
+        inset: 35% 20%;
+        font: 60px sans-serif;
+        width: 60%;
+        background: #ffffffdb;
+        border: 6px solid #70c;
+      }
+    </style>
+  </head>
+  <body>
+    <video autoplay loop playsinline src="sample.webm"></video><input aria-label="Test input" />
+    <script>
+      const field = document.querySelector('input'),
+        video = document.querySelector('video')
+      function update() {
+        if (location.pathname === '/second') return
+        history.replaceState(
+          null,
+          '',
+          '/check?q=' + encodeURIComponent(field.value) + '&speed=' + video.playbackRate,
+        )
+      }
+      field.oninput = () => {
+        if (field.value === 'zzexit') console.log('TEST_WORKER_EXIT')
+        field.style.background = '#ff00ff'
+        update()
+      }
+      video.onratechange = update
+    </script>
+  </body>
+</html>

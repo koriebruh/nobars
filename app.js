@@ -1,0 +1,1187 @@
+import { directSource } from './media'
+import { enterRoom, randomId } from './lobby'
+import icons from './icons'
+import { photoBooth } from './booth'
+import { createRTC } from './rtc'
+import { setupDevices, backgrounds, chooseBackdrop } from './devices'
+import { browserUI } from './browser/client'
+const $ = (s) => document.querySelector(s),
+  all = (s) => document.querySelectorAll(s)
+const icon = (name) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  node.setAttribute('viewBox', '0 0 24 24')
+  node.setAttribute('aria-hidden', 'true')
+  node.classList.add('lucide', 'lucide-' + name)
+  node.innerHTML = icons[name] // static markup from icons.js
+  return node
+}
+all('[data-i]').forEach((i) => i.replaceWith(icon(i.dataset.i)))
+const dialog = $('dialog'),
+  content = $('#content'),
+  toast = $('#toast')
+let timer
+function notify(text) {
+  clearTimeout(timer)
+  toast.textContent = text
+  toast.hidden = false
+  timer = setTimeout(() => (toast.hidden = true), 4000)
+}
+function modal(title, html) {
+  $('h2').textContent = title
+  content.innerHTML = html
+  dialog.showModal()
+}
+$('#close').onclick = () => dialog.close()
+dialog.onclick = (e) => {
+  if (e.target === dialog) dialog.close()
+}
+function newRoom() {
+  history.replaceState(null, '', '/')
+  location.reload()
+}
+const key = await enterRoom()
+let invitation = location.href
+all('.invite').forEach(
+  (b) =>
+    (b.onclick = () => {
+      modal(
+        'Undang teman',
+        `<p>Siapa pun dengan link ini bisa masuk selama masih ada tempat. Maksimal ${maxUsers} orang.</p><input readonly><button class="primary">Salin link</button>`,
+      )
+      $('#content input').value = invitation
+      $('#content button').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(invitation)
+          dialog.close()
+          notify('Link disalin')
+        } catch {
+          $('#content input').select()
+          $('#content button').textContent = 'Salin manual dari kolom di atas'
+        }
+      }
+    }),
+)
+let name = localStorage.nobarName || 'Kamu',
+  peers = new Map(), // the other people in the room, by id
+  maxUsers = 4,
+  myId,
+  peerVolume = 1,
+  local = { cam: false, mic: false, screen: false },
+  remoteScreen = false,
+  ice,
+  ws,
+  done = false,
+  offset = 0
+const send = (m) => {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(m))
+}
+const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local })
+function edit(room) {
+  modal(
+    room ? 'Nama ruang' : 'Nama kamu',
+    '<form><input required><button class="primary">Simpan</button></form>',
+  )
+  const input = $('#content input')
+  input.maxLength = room ? 36 : 24
+  input.value = room ? $('#room span').textContent : name
+  input.select()
+  $('#content form').onsubmit = (e) => {
+    e.preventDefault()
+    const value = input.value.trim()
+    if (!value) return
+    if (room) send({ type: 'title', title: value })
+    else {
+      localStorage.nobarName = name = value
+      profile()
+      render()
+    }
+    dialog.close()
+  }
+}
+$('#room').onclick = () => edit(true)
+$('#me').onclick = () => edit(false)
+$('#people').onclick = () => {
+  modal('Peserta', '<div></div><button class="secondary">Undang teman</button>')
+  $('#content div').textContent = [name, ...[...peers.values()].map((p) => p.name)].join(' · ')
+  $('#content button').onclick = () => $('#add').click()
+}
+const tileOf = (id) => $('#peer-' + id)
+function addPeer(p) {
+  peers.set(p.id, p)
+  if (tileOf(p.id)) return
+  const tile = Object.assign(document.createElement('div'), { className: 'tile peer', id: 'peer-' + p.id })
+  tile.innerHTML =
+    '<video autoplay playsinline hidden></video><div class="peerIcon"></div><span class="tag"><i></i><span></span></span><button class="expand" title="Menu orang ini"></button>'
+  const video = tile.querySelector('video')
+  video.volume = peerVolume
+  tile.querySelector('.tag i').replaceWith(icon('micOff'))
+  wireMenu(tile)
+  $('#other').before(tile)
+  addPin(tile)
+  mountDevices.route(video)
+}
+function removePeer(id) {
+  if (document.body.dataset.pin === 'peer-' + id) pin('')
+  peers.delete(id)
+  if (tileOf(id)?.contains(accessButton)) $('#self').append(accessButton)
+  tileOf(id)?.remove()
+}
+function paint(tile, p) {
+  const tag = tile.querySelector('.tag')
+  tile.querySelector('video').hidden = !p.cam
+  tag.querySelector('span').textContent = p.name
+  tag.classList.toggle('live', p.mic)
+  tag.firstElementChild.replaceWith(icon(p.mic ? 'mic' : 'micOff'))
+}
+function render() {
+  paint($('#self'), { ...local, name })
+  for (const p of peers.values()) {
+    const tile = tileOf(p.id)
+    paint(tile, p)
+    const badge = tile.querySelector('.peerIcon')
+    badge.hidden = p.cam
+    badge.textContent = p.name[0]?.toUpperCase() || ''
+  }
+  $('#self .avatar').hidden = local.cam
+  $('#other').hidden = peers.size > 0 // later invites go through the people button
+  $('#people span').textContent = peers.size + 1
+  document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)
+  lounge?.()
+  for (const [id, on, off, label] of [
+    ['mic', 'mic', 'micOff', 'mikrofon'],
+    ['cam', 'video', 'videoOff', 'kamera'],
+    ['screen', 'monitorUp', 'monitorUp', 'berbagi layar'],
+  ]) {
+    const b = $(id === 'screen' ? '#share' : '#' + id)
+    b.classList.toggle('active', local[id])
+    b.replaceChildren(icon(local[id] ? on : off))
+    if (id === 'screen')
+      b.append(
+        Object.assign(document.createElement('span'), {
+          textContent: local.screen ? 'Stop share' : 'Share layar',
+        }),
+      )
+    b.title =
+      id === 'screen'
+        ? local.screen
+          ? 'Berhenti berbagi'
+          : 'Bagikan layar'
+        : (local[id] ? 'Matikan ' : 'Nyalakan ') + label
+  }
+  const sharing = local.screen || remoteScreen
+  $('#startPage').hidden = !!src || sharing || web.active
+  $('#screen').hidden = !sharing
+  $('#controls').hidden = sharing
+  $('#sync').hidden = sharing || !$('#status').classList.contains('connected')
+  $('#shareTools').hidden = !sharing
+  $('#shareStatus').textContent = roles.armed ? 'Kontrol tab aktif' : 'Berbagi layar'
+  $('#shareMute').hidden = !remoteScreen
+  $('#big').hidden = sharing || playing()
+  navigation()
+}
+const rtc = createRTC({
+  send,
+  localVideo: $('#local'),
+  videoFor: (id) => tileOf(id)?.querySelector('video'),
+  screenVideo: $('#screen'),
+  notify,
+  onSpeaking: (who, on) => (who === 'self' ? $('#self') : tileOf(who))?.classList.toggle('speaking', on),
+  onChange: (info) => {
+    if (local.screen && !info.screen) bridge('stop')
+    local = info
+    profile()
+    render()
+  },
+})
+document.addEventListener('click', () => {
+  for (const v of all('.peer video, #screen')) if (v.srcObject && v.paused) v.play().catch(() => {})
+})
+$('#mic').onclick = () => rtc.toggleMic()
+$('#cam').onclick = () => rtc.toggleCam()
+$('#share').onclick = () => {
+  if (web.active) return notify('Tutup sesi browser dengan tombol beranda sebelum berbagi layar.')
+  return local.screen || can() ? rtc.toggleScreen() : access()
+}
+function chat(open) {
+  document.body.classList.toggle('closed', !open)
+  $('#chat').classList.toggle('active', open)
+  if (open) {
+    $('#chat').classList.remove('unread')
+    $('#messages').scrollTop = 1e8
+  }
+}
+$('#chat').onclick = () => chat(document.body.classList.contains('closed'))
+$('#hide').onclick = () => chat(false)
+function message(text, mine, from) {
+  $('#welcome')?.remove()
+  const box = $('#messages'),
+    div = document.createElement('div')
+  div.className = 'msg'
+  div.innerHTML = '<strong><time></time></strong>'
+  div.firstChild.prepend(mine ? name : from || 'Teman')
+  div.querySelector('time').textContent = new Date().toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  div.append(text)
+  box.append(div)
+  if (box.childElementCount > 250) box.firstChild.remove()
+  box.scrollTop = box.scrollHeight
+  if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
+}
+function post(text) {
+  if (!text.trim()) return
+  if (ws.readyState !== 1) return notify('Menunggu koneksi…')
+  message(text, true)
+  send({ type: 'chat', text })
+  return true
+}
+$('#composer').onsubmit = (e) => {
+  e.preventDefault()
+  if (post($('#message').value)) $('#message').value = ''
+}
+function emojis(parent, list, fn) {
+  for (const symbol of list.split(' ')) {
+    const b = document.createElement('button')
+    b.textContent = symbol
+    b.onclick = () => fn(symbol)
+    parent.append(b)
+  }
+}
+emojis($('#reactions'), '❤️ 😂 😮 😢 😍 🔥', post)
+$('#emoji').onclick = () => {
+  if ($('#picker')) return $('#picker').remove()
+  const el = document.createElement('div')
+  el.id = 'picker'
+  $('aside').append(el)
+  emojis(el, '🥰 😘 🤗 🙈 😭 🤣 😴 😎 🫶 🍿 🎬 💜 👍 👀 😱 🥹 ✨ 💕', (s) => {
+    $('#message').value += s
+    el.remove()
+    $('#message').focus()
+  })
+}
+const mountDevices = setupDevices({ rtc, notify })
+$('#settings').onclick = () => {
+  modal(
+    'Pengaturan',
+    '<button class="secondary" id="rename">Ubah nama kamu</button><label>Volume suara teman</label><input type="range" min="0" max="1" step=".01"><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
+  )
+  const slot = document.createElement('div')
+  content.prepend(slot)
+  mountDevices(slot)
+  $('#low').checked = localStorage.nobarLow === '1'
+  $('#low').onchange = (e) => rtc.economy(e.target.checked)
+  $('#rename').onclick = () => edit(false)
+  const input = $('#content input[type=range]')
+  input.value = peerVolume
+  input.oninput = () => {
+    peerVolume = +input.value
+    for (const v of all('.peer video')) v.volume = peerVolume
+  }
+}
+const deviceMenu = $('#deviceMenu')
+for (const kind of ['mic', 'cam'])
+  $('#' + kind + 'Menu').onclick = async (e) => {
+    const anchor = e.currentTarget.getBoundingClientRect()
+    deviceMenu.replaceChildren()
+    deviceMenu.showPopover()
+    deviceMenu.style.top = 'auto'
+    deviceMenu.style.bottom = innerHeight - anchor.top + 8 + 'px'
+    await mountDevices.menu(deviceMenu, kind)
+    deviceMenu.style.left =
+      Math.max(8, Math.min(anchor.left - 60, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
+  }
+function exit(title) {
+  done = true
+  send({ type: 'exit' })
+  ws.close()
+  rtc.stop()
+  movie.pause()
+  yt?.pauseVideo?.()
+  modal(
+    title,
+    '<button class="primary">Buat ruang baru</button><button class="secondary">Gabung lagi</button>',
+  )
+  $('#content .primary').onclick = newRoom
+  $('#content .secondary').onclick = () => location.reload()
+  $('#close').hidden = true
+  dialog.onclick = null
+  dialog.oncancel = (e) => e.preventDefault()
+}
+$('#leave').onclick = () => {
+  modal('Keluar dari ruang?', '<button class="primary">Keluar</button>')
+  $('#content button').onclick = () => exit('Kamu sudah keluar')
+}
+const player = $('#player'),
+  movie = $('#movie'),
+  screen = $('#screen'),
+  timeline = $('#timeline')
+const {
+  instance: { exports: sync },
+} = await WebAssembly.instantiateStreaming(fetch('sync.wasm'))
+let yt,
+  ytReady = false,
+  src = null,
+  state,
+  blocked = false,
+  seeking = false,
+  roles = {},
+  loaded = false
+let lastWeb = '', // last shared browser page that is not itself a direct video
+  returnURL = '',
+  webClosed = 0
+const playDirect = (source) => {
+  if (can()) update(0, true, source)
+}
+const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon })
+for (const id of ['#webSpeed', '#speed']) {
+  for (const n of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
+    $(id).add(new Option(n + '×', String(n), n === 1, n === 1))
+}
+$('#speed').onchange = (e) => update(current(), state.play, src, +e.target.value)
+const youtube = () => src?.startsWith('yt:')
+const duration = () => (youtube() ? yt?.getDuration?.() || 0 : movie.duration || (!src ? 120 : 0))
+const current = () => (youtube() ? yt?.getCurrentTime?.() || 0 : movie.currentTime)
+const playing = () => state?.play && !blocked
+const target = () =>
+  sync.target(
+    state.pos,
+    Date.now() + offset - state.at,
+    state.play ? 1 : 0,
+    duration() || Infinity,
+    state.speed || 1,
+  )
+const can = () => roles.control && !roles.shared
+function update(pos, play, url = src, speed = url === src ? state.speed || 1 : 1) {
+  if (!can()) return notify('Kontrol dipegang temanmu')
+  send({ type: 'state', src: url, pos, play, speed })
+}
+
+function toggle() {
+  if (blocked && state.play) {
+    blocked = false
+    return apply(true)
+  }
+  if (!can()) return access()
+  update(current() >= duration() - 0.2 ? 0 : current(), !state.play)
+}
+function load(url) {
+  src = url
+  blocked = false
+  loaded = false
+  movie.pause()
+  movie.removeAttribute('src')
+  movie.load()
+  yt?.destroy?.()
+  yt = null
+  ytReady = false
+  player.classList.toggle('ambient', !src)
+  player.classList.toggle('demo', src === 'demo')
+  $('#startPage').hidden = !!src || !!roles.shared || web.active
+  movie.hidden = youtube() || !src || src === 'demo'
+  if (!src) return
+  if (!youtube()) {
+    movie.preload = src ? 'metadata' : 'none'
+    movie.src = src === 'demo' ? 'night.m4a' : src
+    return
+  }
+  const id = src.slice(3)
+  function create() {
+    if (src !== 'yt:' + id) return
+    if (!$('#youtube')) {
+      const node = document.createElement('div')
+      node.id = 'youtube'
+      player.prepend(node)
+    }
+    yt = new window.YT.Player('youtube', {
+      videoId: id,
+      host: 'https://www.youtube.com',
+      playerVars: { origin: location.origin, playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0 },
+      events: {
+        onReady: (event) => {
+          if (event.target !== yt) return
+          ytReady = true
+          volume()
+          apply(true)
+        },
+        onAutoplayBlocked: () => {
+          blocked = true
+          draw()
+        },
+        onError: (e) => {
+          if (src !== 'yt:' + id) return
+          if (!can()) return notify('YouTube gagal diputar (' + e.data + ').')
+          // Embed refused: open the watch page in the shared browser instead.
+          notify('Video ini tidak bisa diputar langsung. Membuka lewat browser bersama…')
+          send({ type: 'ytfail', src })
+          update(0, false, '')
+          web.open('https://www.youtube.com/watch?v=' + id, true)
+        },
+        onStateChange: (e) => {
+          if (e.target !== yt) return
+          if (e.data === 0 && can()) update(0, false)
+        },
+      },
+    })
+  }
+  if (window.YT?.Player) create()
+  else {
+    window.onYouTubeIframeAPIReady = create
+    const tag = document.createElement('script')
+    tag.src = 'https://www.youtube.com/iframe_api'
+    tag.onerror = () => notify('YouTube gagal dimuat')
+    document.head.append(tag)
+  }
+}
+function apply(force) {
+  if (!state || !src) {
+    draw()
+    return
+  }
+  const diff = target() - current(),
+    rate = sync.rate(diff)
+  if (youtube()) {
+    if (!ytReady) {
+      draw()
+      return
+    }
+    if (yt.getPlaybackRate() !== (state.speed || 1)) yt.setPlaybackRate(state.speed || 1)
+    if (Math.abs(diff) > (force ? 0.25 : 1.4)) yt.seekTo(target(), true)
+    if (!state.play) yt.pauseVideo()
+    else if (!blocked && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
+  } else {
+    if (!rate || (force && Math.abs(diff) > 0.08)) movie.currentTime = target()
+    movie.playbackRate = (state.speed || 1) * (rate || 1)
+    if (!state.play) movie.pause()
+    else if (movie.paused && !blocked)
+      movie.play().catch((e) => {
+        if (e.name === 'NotAllowedError') {
+          blocked = true
+          draw()
+        }
+      })
+  }
+  draw()
+}
+movie.onloadedmetadata = () => {
+  loaded = true
+  apply(true)
+}
+movie.onended = () => {
+  if (can()) update(0, false)
+}
+movie.onerror = () => {
+  if (src && !youtube()) notify('Video gagal dimuat. Cek link langsung MP4/WebM.')
+}
+function time(v) {
+  v = Math.floor(v) || 0
+  return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0')
+}
+function draw() {
+  const active = !!playing()
+  if (player.classList.contains('playing') !== active) {
+    player.classList.toggle('playing', active)
+    $('#play').replaceChildren(icon(active ? 'pause' : 'play'))
+    $('#play').title = active ? 'Jeda' : 'Putar'
+  }
+  $('#big').hidden = !!roles.shared || active
+  if (!seeking) {
+    timeline.max = duration() || 120
+    timeline.value = current()
+    timeline.style.setProperty('--v', (timeline.value / timeline.max) * 100 + '%')
+    $('#clock').innerHTML = time(current()) + ' <b>/</b> ' + time(duration())
+  }
+}
+setInterval(() => {
+  if (playing()) draw()
+}, 400)
+setInterval(() => {
+  if (playing() && !seeking && (youtube() || loaded) && !roles.shared) apply(false)
+}, 2500)
+timeline.oninput = () => {
+  seeking = true
+  timeline.style.setProperty('--v', (timeline.value / timeline.max) * 100 + '%')
+}
+timeline.onchange = () => {
+  seeking = false
+  update(+timeline.value, state.play)
+}
+for (const s of ['#big', '#play', '#movie']) $(s).onclick = toggle
+function volume() {
+  const v = +$('#volume').value
+  movie.volume = v
+  if (ytReady) yt.setVolume(v * 100)
+  if (!local.screen) screen.volume = v
+  $('#volume').style.setProperty('--v', v * 100 + '%')
+  $('#sound').replaceChildren(icon(v ? 'volume2' : 'volumeX'))
+}
+$('#volume').oninput = volume
+$('#sound').onclick = () => {
+  $('#volume').value = +$('#volume').value ? 0 : 0.8
+  volume()
+}
+volume()
+function fullscreen(el) {
+  if (document.fullscreenElement) return document.exitFullscreen()
+  if (el.requestFullscreen) return el.requestFullscreen().catch(() => notify('Layar penuh tidak tersedia'))
+  const video = el.querySelector('video')
+  if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen()
+  else notify('Layar penuh tidak tersedia di perangkat ini')
+}
+// One exit button that follows whatever element is fullscreen (player, browser, camera)
+const exitFull = document.createElement('button')
+exitFull.id = 'exitFull'
+exitFull.title = 'Keluar layar penuh'
+exitFull.append(icon('minimize'), 'Keluar layar penuh')
+exitFull.onclick = (e) => {
+  e.stopPropagation()
+  document.exitFullscreen()
+}
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) document.fullscreenElement.append(exitFull)
+  else exitFull.remove()
+  navigation()
+})
+function navigation() {
+  const full = document.fullscreenElement === player,
+    watching = !!src && !web.active && !roles.shared
+  $('#back').hidden = !watching || !(full || can())
+  lounge()
+}
+$('#back').onclick = async () => {
+  if (!can()) return document.exitFullscreen()
+  const url = returnURL,
+    video = src.startsWith('yt:')
+  if (document.fullscreenElement) await document.exitFullscreen()
+  stageOpen = true
+  update(0, false, '')
+  if (url) web.open(url, true)
+  else if (video) youtubeSearch()
+}
+$('#full').onclick = $('#shareFull').onclick = () => fullscreen(player)
+$('#shareStatus').onclick = () => access()
+$('#shareMute').onclick = () => {
+  screen.muted = !screen.muted
+  $('#shareMute').replaceChildren(icon(screen.muted ? 'volumeX' : 'volume2'))
+}
+$('#theater').onclick = () => {
+  chat(document.body.classList.contains('cinema'))
+  document.body.classList.toggle('cinema')
+}
+// YouTube search runs on the server: no shared browser needed to find a video.
+let ytQuery = '',
+  ytItems = [],
+  ytTimer
+const ytPage = () =>
+  'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQuery)
+function ytShow(error) {
+  clearTimeout(ytTimer)
+  const box = $('#ytResults')
+  if (!box) return
+  box.replaceChildren()
+  const note = (text) => box.append(Object.assign(document.createElement('p'), { textContent: text }))
+  for (const item of ytItems) {
+    if (!/^[\w-]{11}$/.test(item.id)) continue
+    const card = document.createElement('button'),
+      img = document.createElement('img'),
+      title = document.createElement('strong'),
+      info = document.createElement('small')
+    card.type = 'button'
+    img.src = 'https://i.ytimg.com/vi/' + item.id + '/mqdefault.jpg'
+    img.alt = ''
+    img.loading = 'lazy'
+    title.textContent = item.title
+    info.textContent = [item.channel, item.duration].filter(Boolean).join(' · ')
+    card.append(img, title, info)
+    card.onclick = () => {
+      dialog.close()
+      playDirect('yt:' + item.id)
+    }
+    box.append(card)
+  }
+  if (!error && box.childElementCount) return
+  note(error || 'Tidak ada hasil.')
+  const fallback = Object.assign(document.createElement('button'), {
+    type: 'button',
+    className: 'secondary',
+    textContent: 'Cari lewat browser bersama',
+  })
+  fallback.onclick = () => {
+    dialog.close()
+    web.open(ytPage(), true)
+  }
+  box.append(fallback)
+}
+function youtubeSearch() {
+  if (!can()) return access()
+  modal(
+    'YouTube',
+    `<form><input required maxlength="200" id="youtubeInput" placeholder="Cari judul atau tempel link YouTube" autocomplete="off"><button class="primary">Cari</button></form>
+ <div id="ytResults"></div>
+ <button class="secondary" id="browseYoutube">Jelajahi YouTube di browser bersama</button>`,
+  )
+  const input = $('#youtubeInput')
+  input.value = ytQuery
+  input.focus()
+  if (ytItems.length) ytShow()
+  $('#browseYoutube').onclick = () => {
+    dialog.close()
+    web.open('https://www.youtube.com/', true)
+  }
+  $('#content form').onsubmit = (e) => {
+    e.preventDefault()
+    const value = input.value.trim()
+    if (!value) return
+    const source = directSource(value)
+    if (source) {
+      dialog.close()
+      return playDirect(source)
+    }
+    ytQuery = value
+    ytItems = []
+    $('#ytResults').textContent = 'Mencari…'
+    clearTimeout(ytTimer)
+    ytTimer = setTimeout(() => ytShow('Pencarian belum dijawab server.'), 12000)
+    send({ type: 'ytsearch', q: value })
+  }
+}
+$('[data-site="https://www.youtube.com/"]').onclick = youtubeSearch
+$('#source').onclick = () => {
+  if (!can()) return access()
+  modal(
+    'Pilih tontonan',
+    `<form><input required maxlength="2048" placeholder="Cari atau tempel link video…"><button class="primary">Buka</button></form>
+ <p>Link YouTube, MP4, dan WebM bisa diputar langsung di kedua perangkat. Situs lain terbuka di browser bersama.</p>
+ <button id="searchYoutube" class="secondary">Cari di YouTube</button>
+ <button id="browse" class="secondary">Beranda browser</button>
+ <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
+ <button id="demo" class="secondary">Langit Senja · Piano 2 menit</button>
+ <p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>`,
+  )
+  $('#searchYoutube').onclick = () => {
+    dialog.close()
+    youtubeSearch()
+  }
+  $('#browse').onclick = () => {
+    dialog.close()
+    update(0, false, '')
+  }
+  $('#tab').onclick = () => {
+    dialog.close()
+    $('#share').click()
+  }
+  $('#demo').onclick = () => {
+    dialog.close()
+    update(0, false, 'demo')
+  }
+  $('#content form').onsubmit = (e) => {
+    e.preventDefault()
+    const val = $('#content input').value.trim()
+    dialog.close()
+    let u
+    try {
+      u = new URL(/^https?:\/\//i.test(val) ? val : 'https://' + val)
+    } catch {
+      return web.open(val)
+    }
+    if (u.username || u.password) return notify('Gunakan link tanpa nama pengguna atau kata sandi.')
+    let id
+    if (/(^|\.)youtube\.com$/.test(u.hostname))
+      id = u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)?.[1]
+    if (u.hostname === 'youtu.be') id = u.pathname.slice(1)
+    if (id && /^[\w-]{11}$/.test(id)) update(0, false, 'yt:' + id)
+    else if (/\.(mp4|webm)$/i.test(u.pathname)) update(0, false, u.href)
+    else web.open(val)
+  }
+}
+const accessButton = document.createElement('button')
+accessButton.id = 'access'
+accessButton.append(icon('game'), document.createElement('span'))
+$('#self').append(accessButton)
+function access() {
+  modal('Kontrol ruang', '<p></p>')
+  $('#content p').textContent =
+    (roles.control ? 'Kamu memegang kontrol. ' : 'Kontrol dipegang temanmu. ') +
+    (roles.host
+      ? 'Sebagai host, kamu bisa memberikan atau mengambil kembali kontrol kapan saja.'
+      : 'Hanya host yang bisa memindahkan kontrol.')
+  function action(text, fn) {
+    const b = document.createElement('button')
+    b.className = 'secondary'
+    b.textContent = text
+    b.onclick = () => {
+      fn()
+      dialog.close()
+    }
+    content.append(b)
+  }
+  if (roles.host) {
+    if (!roles.control) action('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
+    for (const p of peers.values())
+      if (p.id !== roles.holder)
+        action('Berikan kontrol ke ' + p.name, () => send({ type: 'grant', to: p.id }))
+  }
+  if (!peers.size) action('Undang teman', () => setTimeout(() => $('#add').click()))
+  if (roles.shared) {
+    const note = document.createElement('p')
+    note.textContent = roles.armed
+      ? 'Kontrol tab aktif. Pemegang kontrol bisa klik, gulir, dan mengetik di tab yang dibagikan.'
+      : 'Berbagi layar hanya untuk menonton. Untuk mengizinkan interaksi, pemilik layar perlu mengaktifkan ekstensi Nobar’s di tab yang dibagikan.'
+    content.append(note)
+    if (local.screen && roles.armed)
+      action('Cabut izin tab', () => {
+        bridge('stop')
+        send({ type: 'arm', on: false })
+      })
+    if (roles.host || local.screen) action('Hentikan berbagi', () => send({ type: 'stopShare' }))
+  }
+}
+accessButton.onclick = access
+function bridge(nobar, extra = {}) {
+  window.postMessage({ nobar, ...extra }, location.origin)
+}
+function capture() {
+  const track = local.screen && screen.srcObject?.getVideoTracks()[0]
+  bridge('capture', { handle: track?.getCaptureHandle?.()?.handle || '' })
+  if (track) track.oncapturehandlechange = capture
+}
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window || !local.screen) return
+  if (e.data?.nobar === 'verify') capture()
+  if (e.data?.nobar === 'status') send({ type: 'arm', on: e.data.active === true })
+})
+screen.tabIndex = 0
+function interactive() {
+  return roles.control && roles.shared === 'peer' && roles.armed
+}
+screen.onclick = (e) => {
+  if (!interactive()) return fullscreen(player)
+  const w = screen.videoWidth,
+    h = screen.videoHeight,
+    scale = Math.min(screen.clientWidth / w, screen.clientHeight / h)
+  const x = 0.5 + (e.offsetX - screen.clientWidth / 2) / (w * scale),
+    y = 0.5 + (e.offsetY - screen.clientHeight / 2) / (h * scale)
+  send({ type: 'input', event: { kind: 'click', x, y } })
+}
+let lastScroll = 0
+screen.onwheel = (e) => {
+  if (!interactive()) return
+  e.preventDefault()
+  if (Date.now() - lastScroll < 32) return
+  lastScroll = Date.now()
+  send({ type: 'input', event: { kind: 'scroll', dx: e.deltaX, dy: e.deltaY } })
+}
+screen.onkeydown = (e) => {
+  if (!interactive() || e.ctrlKey || e.altKey || e.metaKey || e.key === 'Tab' || e.key === 'Escape')
+    return
+  e.preventDefault()
+  send({ type: 'input', event: { kind: 'key', key: e.key } })
+}
+function permissions(m) {
+  roles = m
+  web.permissions(m)
+  $('#watchOnly').hidden = m.control
+  $('#speed').disabled = !m.control
+  remoteScreen = m.shared === 'peer'
+  accessButton.querySelector('span').textContent = m.control ? 'Kontrol' : m.host ? 'Host' : 'Penonton'
+  accessButton.title = 'Kontrol ruang'
+  ;((!m.control && tileOf(m.holder)) || $('#self')).append(accessButton)
+  if (!m.control && peers.size) accessButton.querySelector('span').textContent = 'Kontrol'
+  timeline.disabled = !m.control
+  $('#room').disabled = !m.host
+  $('#source').title = m.shared ? 'Kontrol layar' : m.control ? 'Pilih tontonan' : 'Kontrol ruang'
+  screen.style.cursor = interactive() ? 'pointer' : 'zoom-in'
+  render()
+}
+document.addEventListener('keydown', (e) => {
+  if (
+    e.target !== document.body ||
+    dialog.open ||
+    roles.shared ||
+    web.active ||
+    !src ||
+    !can() ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey
+  )
+    return
+  if (e.code === 'Space') {
+    e.preventDefault()
+    toggle()
+  }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault()
+    update(Math.max(0, Math.min(duration(), current() + (e.key === 'ArrowRight' ? 5 : -5))), state.play)
+  }
+})
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    ping()
+    if (state && playing()) apply(true)
+  }
+})
+function ping() {
+  send({ type: 'ping', time: Date.now() })
+}
+let previouslyConnected = false,
+  retryDelay = 1200
+function connect() {
+  const backend = NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
+  ws = new WebSocket(backend + '/room')
+  const id = 'seat-' + key
+  ws.onopen = () =>
+    send({
+      type: 'auth',
+      room: key,
+      create: sessionStorage['create-' + key] === '1',
+      creator: sessionStorage['create-' + key] === '1' ? sessionStorage.nobarCreator : undefined,
+      token: (sessionStorage[id] ??= randomId()),
+    })
+  ws.binaryType = 'arraybuffer'
+  ws.onmessage = (e) => {
+    if (typeof e.data !== 'string') return web.receive(e.data)
+    const m = JSON.parse(e.data)
+    switch (m.type) {
+      case 'init':
+        previouslyConnected = true
+        retryDelay = 1200
+        delete sessionStorage['create-' + key]
+        if (NOBAR_CLOUD) delete sessionStorage.nobarCreator
+        if (m.publicOrigin) invitation = m.publicOrigin + '/#' + key
+        offset = m.now - Date.now()
+        ice = m.iceServers
+        myId = m.id
+        maxUsers = m.max
+        for (const id of [...peers.keys()]) removePeer(id)
+        $('#status').classList.add('connected')
+        $('#status span').textContent = 'Terhubung'
+        for (const p of m.peers) {
+          addPeer(p)
+          rtc.connect(ice, false, p.id)
+        }
+        profile()
+        ping()
+        render()
+        break
+      case 'join':
+        addPeer(m.peer)
+        rtc.connect(ice, true, m.peer.id)
+        profile()
+        render()
+        notify('Teman bergabung')
+        break
+      case 'leave': {
+        const gone = peers.get(m.id)?.name || 'Teman'
+        rtc.disconnect(m.id)
+        removePeer(m.id)
+        if (peers.size) notify(gone + ' keluar.')
+        else {
+          bridge('stop')
+          rtc.stop()
+          notify('Teman keluar. Kamera, mikrofon, dan berbagi layar dihentikan.')
+        }
+        render()
+        break
+      }
+      case 'profile':
+        addPeer(m.peer)
+        render()
+        break
+      case 'roles':
+        permissions(m)
+        break
+      case 'streamReset':
+        web.reset()
+        break
+      case 'browser':
+        if (!m.active) webClosed = Date.now()
+        else if (m.url && !directSource(m.url)) lastWeb = m.url
+        web.status(m)
+        render()
+        break
+      case 'rtc':
+        rtc.signal(m)
+        break
+      case 'input':
+        if (local.screen && roles.armed && !roles.control) bridge('input', { event: m.event })
+        break
+      case 'stopShare':
+        if (local.screen) rtc.toggleScreen()
+        break
+      case 'ping':
+        offset = m.now - (Date.now() + m.time) / 2
+        $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
+        break
+      case 'booth':
+        booth.start(m)
+        break
+      case 'askControl':
+        modal('Minta kontrol', '<p></p><button class="primary">Kasih kontrol</button>')
+        $('#content p').textContent = m.name + ' mau ikut ngendaliin.'
+        $('#content button').onclick = () => {
+          send({ type: 'grant', to: m.id })
+          dialog.close()
+        }
+        break
+      case 'ytresults':
+        if (m.q !== ytQuery) break
+        ytItems = m.items || []
+        ytShow(m.error)
+        break
+      case 'chat':
+        message(m.text, false, m.name)
+        break
+    }
+    if (m.title) {
+      $('#room span').textContent = m.title
+      document.title = "Nobar's — " + m.title
+    }
+    if (m.state) {
+      state = m.state
+      // the server closes the shared browser right before it sends the new source,
+      // which may be the same video the player already had
+      if (m.type === 'state') {
+        returnURL = state.src && Date.now() - webClosed < 1500 ? lastWeb : ''
+        webClosed = 0
+      }
+      $('#speed').value = String(state.speed || 1)
+      if (state.src !== src) load(state.src)
+      if (!state.play) blocked = false
+      apply(true)
+      navigation()
+    }
+  }
+  ws.onclose = (e) => {
+    web.disconnected()
+    web.status({ active: false })
+    if (done) return
+    if (e.code === 4004) {
+      if (previouslyConnected) return setTimeout(connect, 2200)
+      delete sessionStorage[id]
+      return connect()
+    }
+    if (e.code === 4008) return exit('Terlalu banyak permintaan. Coba gabung lagi.')
+    if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
+    if (e.code === 4002 || e.code === 4003)
+      return exit(e.code === 4002 ? 'Ruang sudah penuh' : 'Akses ditolak')
+    rtc.stop()
+    for (const id of [...peers.keys()]) removePeer(id)
+    render()
+    $('#status').classList.remove('connected')
+    $('#status span').textContent = 'Menyambung ulang…'
+    setTimeout(connect, retryDelay)
+    retryDelay = Math.min(15000, retryDelay * 1.7)
+  }
+}
+setInterval(ping, 12000)
+connect()
+
+// Touch screens have no hover, so a tap shows the player controls for a moment.
+let revealTimer
+$('#player').addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'mouse') return
+  $('#player').classList.add('reveal')
+  clearTimeout(revealTimer)
+  revealTimer = setTimeout(() => $('#player').classList.remove('reveal'), 4000)
+})
+
+// Focus one person: they take the stage, the shared screen moves into the side. Only on this device.
+function pin(who) {
+  if (who && document.body.classList.contains('lounge')) {
+    stageOpen = true
+    lounge()
+  }
+  if (who) document.body.dataset.pin = who
+  else delete document.body.dataset.pin
+  $('#player').classList.toggle('stage', !who)
+  for (const tile of all('.tile')) {
+    const on = tile.id === who,
+      b = tile.querySelector('.pin')
+    tile.classList.toggle('stage', on)
+    if (!b) continue
+    b.setAttribute('aria-pressed', on)
+    b.title = on ? 'Lepas pin' : 'Pin ke layar utama'
+    b.replaceChildren(icon(on ? 'pinOff' : 'pin'))
+  }
+}
+function addPin(tile) {
+  const b = Object.assign(document.createElement('button'), { className: 'pin', type: 'button' })
+  b.append(icon('pin'))
+  b.title = 'Pin ke layar utama'
+  b.setAttribute('aria-pressed', false)
+  b.onclick = () => pin(document.body.dataset.pin === tile.id ? '' : tile.id)
+  tile.append(b)
+}
+addPin($('#self'))
+pin('')
+$('#player').addEventListener('click', (e) => {
+  if (!document.body.dataset.pin) return
+  e.stopPropagation()
+  pin('')
+}, true)
+
+// Nothing on the stage means the room is just the faces. The browser button pops the stage open
+// in the middle, and closes whatever is on it again.
+let stageOpen = false
+function lounge() {
+  const busy = !!src || web.active || !!roles.shared || local.screen || remoteScreen
+  const resting = !stageOpen && !busy
+  if (resting && document.body.dataset.pin) pin('')
+  document.body.classList.toggle('lounge', resting)
+  const button = $('#webPower')
+  button.classList.toggle('active', !resting)
+  button.title = resting ? 'Buka browser' : 'Tutup browser'
+  if (button.dataset.state !== String(resting)) {
+    button.dataset.state = resting
+    button.replaceChildren(icon(resting ? 'globe' : 'power'))
+  }
+}
+$('#webPower').onclick = () => {
+  if (document.body.classList.contains('lounge')) {
+    stageOpen = true
+    pin('')
+    return lounge()
+  }
+  if ((src || web.active || remoteScreen) && !can()) return access()
+  stageOpen = false
+  if (local.screen) rtc.toggleScreen()
+  if (web.active) $('#webClose').click()
+  if (src) update(0, false, '')
+  lounge()
+}
+$('#webClose').addEventListener('click', () => (stageOpen = false))
+// closed by anyone in the room, the stage goes away for everyone
+new MutationObserver(() => {
+  if (!web.active) stageOpen = false
+  lounge()
+}).observe($('#web'), { attributes: true, attributeFilter: ['hidden'] })
+
+// Right click (or the three dots, or a long press) on a person.
+const volumes = new Map()
+function menuButton(text, fn) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text })
+  b.onclick = () => {
+    deviceMenu.hidePopover()
+    fn()
+  }
+  deviceMenu.append(b)
+}
+function tileMenu(tile, x, y) {
+  const self = tile.id === 'self',
+    id = self ? myId : tile.id.slice(5),
+    who = self ? name : tile.querySelector('.tag span').textContent
+  deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
+  if (!self) {
+    const video = tile.querySelector('video')
+    const slider = Object.assign(document.createElement('input'), {
+      type: 'range',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: video.muted ? 0 : video.volume,
+    })
+    slider.setAttribute('aria-label', 'Volume ' + who)
+    slider.oninput = () => {
+      video.muted = false
+      video.volume = +slider.value
+      volumes.set(id, video.volume)
+    }
+    deviceMenu.append(slider)
+    menuButton(video.muted ? 'Suarakan lagi' : 'Bisukan untukku', () => {
+      video.muted = !video.muted
+      tile.classList.toggle('silenced', video.muted)
+    })
+  } else {
+    menuButton(local.mic ? 'Matikan mikrofon' : 'Nyalakan mikrofon', () => rtc.toggleMic())
+    menuButton(local.cam ? 'Matikan kamera' : 'Nyalakan kamera', () => rtc.toggleCam())
+    const mirrored = localStorage.nobarMirror !== '0'
+    menuButton(mirrored ? 'Jangan cerminkan videoku' : 'Cerminkan videoku', () => {
+      localStorage.nobarMirror = mirrored ? '0' : '1'
+      $('#local').style.transform = mirrored ? 'none' : 'scaleX(-1)'
+    })
+    menuButton('Ganti nama', () => edit(false))
+  }
+  if (self && !roles.control)
+    if (roles.host) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
+    else
+      menuButton('Minta kontrol', () => {
+        send({ type: 'askControl' })
+        notify('Permintaan kontrol dikirim ke pemilik ruang.')
+      })
+  if (!self && roles.host)
+    if (roles.holder === id) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
+    else
+      menuButton('Kasih kontrol', () => {
+        send({ type: 'grant', to: id })
+        notify(who + ' sekarang memegang kontrol.')
+      })
+  menuButton(document.body.dataset.pin === tile.id ? 'Lepas pin' : 'Pin ke layar utama', () => {
+    pin(document.body.dataset.pin === tile.id ? '' : tile.id)
+  })
+  menuButton('Layar penuh', () => fullscreen(tile))
+  deviceMenu.showPopover()
+  deviceMenu.style.bottom = 'auto'
+  deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
+  deviceMenu.style.top = Math.max(8, Math.min(y, innerHeight - deviceMenu.offsetHeight - 8)) + 'px'
+}
+function wireMenu(tile) {
+  const more = tile.querySelector('.expand')
+  more.title = 'Menu orang ini'
+  more.replaceChildren(icon('more'))
+  more.onclick = () => {
+    const r = more.getBoundingClientRect()
+    tileMenu(tile, r.left - 180, r.bottom + 4)
+  }
+  tile.oncontextmenu = (e) => {
+    e.preventDefault()
+    const show = () => tileMenu(tile, e.clientX, e.clientY)
+    // Linux fires this on press; opening before the release would let that release dismiss the menu.
+    if (e.buttons & 2) addEventListener('pointerup', () => setTimeout(show), { once: true })
+    else show()
+  }
+}
+wireMenu($('#self'))
+
+const booth = photoBooth({
+  send,
+  icon,
+  notify,
+  turnOnCamera: () => rtc.toggleCam(),
+  backgrounds,
+  chooseBackdrop: () => chooseBackdrop(notify),
+  setMirror: (on) => {
+    localStorage.nobarMirror = on ? '1' : '0'
+    $('#local').style.transform = on ? 'scaleX(-1)' : 'none'
+  },
+  effect: () => rtc.effect(),
+  setEffect: (mode) => rtc.setEffect(mode),
+  faces: () => [
+    { id: myId, self: true, video: $('#local'), name, on: local.cam, mirrored: localStorage.nobarMirror !== '0' },
+    ...[...peers.values()].map((p) => ({
+      id: p.id,
+      name: tileOf(p.id)?.querySelector('.tag span').textContent || p.name,
+      video: tileOf(p.id)?.querySelector('video'),
+      on: p.cam,
+    })),
+  ],
+})
+$('#boothOpen').onclick = booth.open
+lounge()
+
+// The floating dock comes back when the pointer nears the bottom edge or the handle is tapped.
+let dockTimer
+function showDock() {
+  document.body.classList.add('dockOpen')
+  clearTimeout(dockTimer)
+  dockTimer = setTimeout(() => {
+    if ($('footer').matches(':hover') || deviceMenu.matches(':popover-open')) return showDock()
+    document.body.classList.remove('dockOpen')
+  }, 4000)
+}
+$('#dockHandle').onclick = showDock
+addEventListener('pointermove', (e) => e.clientY > innerHeight - 70 && showDock(), { passive: true })
+
+// Short or narrow screens start with the chat closed only when there is no room for it.
+if (matchMedia('(max-height: 500px) and (orientation: landscape)').matches) chat(false)
+if (!navigator.mediaDevices?.getDisplayMedia) $('#share').hidden = true

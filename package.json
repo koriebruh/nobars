@@ -1,0 +1,40 @@
+{
+  "name": "nobars",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.mjs",
+  "type": "module",
+  "scripts": {
+    "test": "node --test roles.test.mjs tests/access.mjs tests/validation.mjs tests/yt.mjs && node test.mjs",
+    "start": "node server.mjs",
+    "dev": "npm run build && node server.mjs",
+    "build": "node scripts/build.mjs",
+    "test:extension": "xvfb-run -a node extension.test.mjs",
+    "wasm": "sh scripts/wasm.sh",
+    "browser": "docker build -f browser/Dockerfile -t nobar-gecko:local .",
+    "test:browser": "node tests/browser.mjs",
+    "test:devices": "node tests/devices.mjs",
+    "test:playback": "sh scripts/playback.sh",
+    "test:youtube": "node tests/youtube.mjs && node tests/browse-youtube.mjs && node tests/back.mjs",
+    "test:share": "node tests/share.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:layout": "node tests/layout.mjs",
+    "test:group": "node tests/group.mjs",
+    "test:booth": "node tests/booth.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "gifenc": "^1.0.3",
+    "ipaddr.js": "^2.5.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

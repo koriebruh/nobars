@@ -1,0 +1,14 @@
+.tools
+node_modules
+.env*
+.git
+sync
+rtc.test*
+extension
+tests
+*.test.mjs
+test.mjs
+server.mjs
+browser/*.mjs
+browser/Dockerfile*
+browser/start.sh

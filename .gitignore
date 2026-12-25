@@ -1,0 +1,13 @@
+node_modules/
+.tools/
+sync/target/
+tests/fixture/sample.webm
+
+.env*
+.vercel/
+
+# built by `npm run build`
+public/app.js
+public/vision/effects.js
+public/vision/worker.js
+public/vision/vision_wasm_internal.*

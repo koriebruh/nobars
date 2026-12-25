@@ -1,0 +1,578 @@
+/* One grid for every state: stage, two people, chat. Positions change, DOM does not. */
+body {
+  --gap: 12px;
+  --side: clamp(230px, 22vw, 340px);
+  --stage-bar: 0px;
+}
+body:has(#web:not([hidden])) {
+  --stage-bar: 76px;
+}
+/* stage on the left; people flow two to a row on the right, chat underneath */
+main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 2200px;
+  align-self: center;
+  display: grid;
+  gap: var(--gap);
+  padding: var(--gap);
+  grid-template-columns: minmax(0, 1fr) calc(var(--side) / 2) calc(var(--side) / 2);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-auto-rows: 0;
+}
+section,
+.cams {
+  display: contents;
+}
+#player,
+.tile {
+  min-width: 0;
+  min-height: 0;
+}
+.stage {
+  grid-column: 1;
+  grid-row: 1 / 4;
+}
+.tile:not(.stage),
+#player:not(.stage) {
+  grid-column: span 2;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  align-self: start;
+}
+/* three or four faces go two by two */
+body:is([data-count='3'], [data-count='4'], [data-count='5']) .tile:not(.stage),
+body:is([data-count='3'], [data-count='4'], [data-count='5']) #player:not(.stage) {
+  grid-column: span 1;
+  aspect-ratio: 4 / 3;
+}
+.tile.stage {
+  height: 100%;
+}
+aside {
+  grid-column: 2 / -1;
+  grid-row: 3;
+  min-height: 0;
+}
+
+/* chat closed: faces stay beside the stage, centred */
+.closed main {
+  --side: clamp(170px, 19vw, 320px);
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+}
+.closed main::before {
+  content: '';
+  grid-column: 2 / -1;
+  grid-row: 1;
+}
+.closed .stage {
+  grid-row: 1 / -1;
+}
+.closed:is([data-count='3'], [data-count='4'], [data-count='5']) main {
+  --side: clamp(250px, 28vw, 520px);
+}
+.closed aside {
+  display: none;
+}
+.cinema main {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.cinema main::before,
+.cinema aside,
+.cinema .tile {
+  display: none;
+}
+.cinema .stage {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+/* minimised browser: a slim bar, faces get the room */
+.webmin main {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--side);
+  grid-template-rows: 52px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.webmin #player.stage {
+  grid-column: 1 / 3;
+  grid-row: 1;
+}
+body.webmin .tile:not(.stage) {
+  grid-column: span 1;
+  aspect-ratio: auto;
+  height: 100%;
+}
+.webmin aside {
+  grid-column: 3;
+  grid-row: 1 / span 3;
+}
+.webmin.closed main {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.webmin.closed main::before {
+  display: none;
+}
+
+/* a pinned person holds the stage, the screen joins the side as a thumbnail */
+body[data-pin] #player {
+  cursor: pointer;
+  position: relative;
+}
+body[data-pin] #player::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+body[data-pin] #player :is(#tabBar, .toolbar, #controls, #playerNav, #sync, #big, #shareTools, #watchOnly),
+body[data-pin] #player #startPage > * {
+  display: none;
+}
+body[data-pin] .tile.stage video {
+  object-fit: contain;
+}
+.pin {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #0a0a12a6;
+  color: white;
+}
+.pin svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.pin[aria-pressed='true'] {
+  background: var(--accent);
+}
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within) .pin[aria-pressed='false'] {
+    opacity: 0;
+  }
+}
+.empty .pin {
+  display: none;
+}
+
+/* dock */
+footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  align-self: center;
+  margin: 0 8px 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+footer .row {
+  gap: 8px;
+}
+footer button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+footer svg.lucide {
+  width: 21px;
+  height: 21px;
+}
+footer .active {
+  background: var(--chip);
+  color: var(--chip-ink);
+  border-color: var(--focus);
+}
+.split {
+  display: flex;
+  gap: 1px;
+}
+footer .split button:first-child {
+  border-radius: 22px 6px 6px 22px;
+}
+footer .split .caret {
+  width: 24px;
+  border-radius: 6px 22px 22px 6px;
+}
+footer .caret svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+footer #share {
+  width: 44px;
+}
+#leave {
+  color: white;
+  background: #e74959;
+  border: none;
+  width: 60px;
+  border-radius: 999px;
+}
+.divider {
+  width: 1px;
+  height: 26px;
+  background: var(--line);
+}
+#status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* while watching with chat closed the dock floats and tucks itself away */
+#dockHandle {
+  display: none;
+}
+body.closed:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])) footer {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  translate: -50% calc(100% + 20px);
+  z-index: 30;
+  margin: 0 0 8px;
+  visibility: hidden;
+  transition:
+    translate 0.2s,
+    visibility 0.2s;
+}
+body.closed.dockOpen:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])) footer,
+body.closed:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])) footer:focus-within {
+  translate: -50% 0;
+  visibility: visible;
+}
+body.closed:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])) main {
+  padding-bottom: 24px;
+}
+body.closed:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])) #dockHandle {
+  display: flex;
+  position: fixed;
+  bottom: 2px;
+  left: 50%;
+  translate: -50%;
+  z-index: 29;
+  width: 72px;
+  height: 20px;
+  border-radius: 12px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+#dockHandle svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+body:has(#chat.unread) #dockHandle::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* chat header carries the room name now */
+#room {
+  font-size: 15px;
+  font-weight: 750;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 0;
+}
+#room span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chatHead {
+  height: 52px;
+}
+#toast {
+  bottom: 80px;
+}
+
+/* phone held upright: stage, faces two by two, chat */
+@media (max-width: 850px) and (orientation: portrait), (max-width: 639px) {
+  body {
+    --gap: 8px;
+    min-height: 480px;
+    --stage-h: min(calc((100vw - 16px) * 0.5625 + var(--stage-bar)), 46dvh);
+  }
+  body:is([data-count]) main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: var(--stage-h) auto minmax(0, 1fr);
+    grid-auto-rows: auto;
+    align-content: stretch;
+  }
+  body:is([data-count='3'], [data-count='4'], [data-count='5']):not(.closed) main {
+    grid-template-rows: var(--stage-h) auto auto minmax(0, 1fr);
+  }
+  body:is([data-count]) main .stage {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: auto;
+  }
+  body:is([data-count]) main .tile:not(.stage),
+  body:is([data-count]) main #player:not(.stage) {
+    grid-column: span 1;
+    aspect-ratio: 16 / 9;
+    max-height: 16dvh;
+  }
+  body:is([data-count]) main aside {
+    grid-column: 1 / -1;
+    grid-row: -2;
+  }
+  /* chat closed: faces share all the height that is left; one or two get the full width */
+  body.closed:is([data-count]) main {
+    grid-template-rows: var(--stage-h);
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  body.closed:is([data-count]) main .tile:not(.stage) {
+    aspect-ratio: auto;
+    max-height: none;
+    height: 100%;
+    align-self: stretch;
+  }
+  body.closed:is([data-count='1'], [data-count='2']) main .tile:not(.stage) {
+    grid-column: 1 / -1;
+  }
+  body.cinema:is([data-count]) main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.webmin:is([data-count]) main {
+    grid-template-rows: 44px;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  body.webmin:is([data-count]):not(.closed) main {
+    grid-template-rows: 44px minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  body.webmin:is([data-count]) main .tile:not(.stage) {
+    max-height: none;
+    aspect-ratio: auto;
+    height: 100%;
+  }
+  footer {
+    gap: 4px;
+    padding: 5px 6px;
+    margin-bottom: 6px;
+  }
+  footer .row {
+    gap: 4px;
+  }
+  footer button,
+  footer #share {
+    width: 40px;
+    height: 40px;
+  }
+  footer .split .caret {
+    width: 20px;
+  }
+  #leave {
+    width: 44px;
+  }
+  #status,
+  .divider,
+  footer .themeToggle {
+    display: none;
+  }
+}
+
+/* phone on its side */
+@media (max-height: 500px) and (orientation: landscape) {
+  body {
+    --gap: 6px;
+    --side: 190px;
+    min-height: 300px;
+  }
+  .closed main,
+  .closed:is([data-count]) main {
+    --side: 160px;
+  }
+  footer {
+    margin-bottom: 4px;
+    padding: 3px 8px;
+  }
+  footer button,
+  footer #share {
+    width: 36px;
+    height: 36px;
+  }
+  .chatHead {
+    height: 36px;
+  }
+  #status {
+    display: none;
+  }
+}
+
+/* dock buttons are icon-only; the title says what each one does */
+footer #share span {
+  display: none;
+}
+footer #share {
+  padding: 0;
+}
+
+/* narrow phones: all dock buttons stay on screen, shrinking with the width */
+@media (max-width: 420px) {
+  footer,
+  footer .row {
+    gap: 2px;
+  }
+  footer {
+    padding: 4px 2px;
+  }
+  footer button,
+  footer #share,
+  #leave {
+    flex: none;
+    width: min(36px, calc((100vw - 52px) / 9.2));
+    min-width: 0;
+    padding: 0;
+    height: 36px;
+  }
+  footer .split .caret {
+    width: 15px;
+  }
+  footer button svg.lucide {
+    max-width: 82%;
+  }
+}
+
+/* the sticker icons need a little more room than line icons did */
+svg.lucide {
+  width: 22px;
+  height: 22px;
+}
+footer svg.lucide {
+  width: 28px;
+  height: 28px;
+}
+footer .caret svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.toolbar svg.lucide {
+  width: 20px;
+  height: 20px;
+}
+.tag svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+#leave {
+  --i-pop: #fff;
+}
+@media (max-width: 850px) {
+  footer svg.lucide {
+    width: 25px;
+    height: 25px;
+  }
+  #web .toolbar svg.lucide {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* nothing on the stage: the people are the show */
+body.lounge #player {
+  display: none;
+}
+body.lounge main {
+  grid-template-rows: minmax(0, 1fr);
+}
+body.lounge main .cams {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: var(--gap);
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+body.lounge.closed main .cams {
+  grid-column: 1 / -1;
+}
+body.lounge aside {
+  grid-row: 1 / -1;
+}
+body.lounge main .cams > div.tile.tile {
+  --card-width: min(calc(50cqw - var(--gap)), 133cqh);
+  flex: none;
+  width: var(--card-width);
+  height: calc(var(--card-width) * 0.75);
+  max-height: none;
+  aspect-ratio: auto;
+}
+body.lounge:is([data-count='3'], [data-count='4']) main .cams > div.tile.tile {
+  --card-width: min(calc(50cqw - var(--gap)), calc(66cqh - var(--gap)));
+}
+body.lounge .avatar,
+body.lounge .peerIcon {
+  max-height: 170px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 639px) {
+  body.lounge:is([data-count]) main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  body.lounge.closed:is([data-count]) main {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.lounge:is([data-count]) main .cams {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  body.lounge:is([data-count]) main aside {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  /* a phone is tall: the cards stretch to use all of it */
+  body.lounge:is([data-count]) main .cams {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+    align-content: stretch;
+  }
+  body.lounge:is([data-count='3'], [data-count='4']) main .cams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.lounge main .cams > div.tile.tile {
+    width: auto;
+    height: auto;
+  }
+}
+
+/* three dots open the person menu; it stays reachable on small tiles */
+.tile .expand {
+  display: flex;
+}
+.tile.empty .expand {
+  display: none;
+}
+.tile.silenced .tag::before {
+  content: '🔇';
+}
+#deviceMenu input[type='range'] {
+  width: calc(100% - 16px);
+  margin: 4px 8px 8px;
+  --v: 100%;
+}

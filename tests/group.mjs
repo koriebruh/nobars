@@ -1,0 +1,108 @@
+// A full room: four people see each other, a fifth is refused, and leaving frees the seat.
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const base = process.env.BASE_URL || 'http://localhost:3000'
+const shots = process.env.SHOTS || '/tmp'
+const browser = await chromium.launch({
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--auto-select-desktop-capture-source=Entire screen'],
+})
+const errors = []
+const open = async (url, viewport = { width: 1366, height: 768 }) => {
+  const page = await (await browser.newContext({ viewport, permissions: ['camera', 'microphone'] })).newPage()
+  page.setDefaultTimeout(30000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(url)
+  if (await page.locator('#createRoom:visible').count()) await page.click('#createRoom')
+  return page
+}
+const inside = (p) => p.waitForSelector('.connected', { state: 'attached' })
+const videos = (p, n) =>
+  p.waitForFunction((n) => [...document.querySelectorAll('.peer video')].filter((v) => v.videoWidth > 0 && v.currentTime > 0.5).length === n, n)
+try {
+  const a = await open(base)
+  await inside(a)
+  const people = [a]
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+    const p = await open(a.url(), viewport)
+    await inside(p)
+    people.push(p)
+  }
+  await a.waitForTimeout(800)
+  // Everyone starts with the camera off: initials and distinct names must show.
+  assert.deepEqual((await a.locator('.peer .tag span').allTextContents()).sort(), ['Teman 2', 'Teman 3', 'Teman 4'])
+  assert.equal(await a.locator('.peer .peerIcon:visible').count(), 3)
+  await a.screenshot({ path: shots + '/group-camoff.png' })
+  await people[2].screenshot({ path: shots + '/group-camoff-phone.png' })
+  await people[2].click('#hide')
+  for (const count of [4]) {
+    const gap = await people[2].evaluate(() => innerHeight - Math.max(...[...document.querySelectorAll('.tile')].filter((t) => t.checkVisibility()).map((t) => t.getBoundingClientRect().bottom)))
+    assert.ok(gap < 90, count + ' people, phone chat closed leaves ' + gap + 'px empty')
+  }
+  await people[2].screenshot({ path: shots + '/group-phone-closed.png' })
+  if (await people[2].locator('#dockHandle:visible').count()) await people[2].click('#dockHandle')
+  await people[2].click('#chat')
+  for (const p of people) await p.click('#cam')
+  for (const p of people) await videos(p, 3)
+  console.log('four people, every camera reaches everyone')
+  assert.equal(await a.locator('#other').isVisible(), false)
+  assert.equal(await a.locator('#people span').textContent(), '4')
+
+  const fifth = await open(a.url())
+  await fifth.getByText('Ruang sudah penuh').waitFor()
+  await fifth.close()
+  console.log('fifth person refused')
+
+  await people[2].fill('#message', 'halo semua')
+  await people[2].press('#message', 'Enter')
+  for (const p of [a, people[1], people[3]]) await p.getByText('halo semua').waitFor()
+  await a.screenshot({ path: shots + '/group-desktop.png' })
+  await people[2].screenshot({ path: shots + '/group-phone.png' })
+  await a.locator('.peer .pin').nth(1).click({ force: true })
+  await a.waitForTimeout(500)
+  await a.screenshot({ path: shots + '/group-pinned.png' })
+  await a.locator('.peer.stage .pin').click()
+  await a.click('#hide')
+  await a.waitForTimeout(500)
+  await a.screenshot({ path: shots + '/group-closed.png' })
+  if (await a.locator('#dockHandle:visible').count()) await a.click('#dockHandle')
+  await a.click('#chat')
+
+  // Host hands the controls to one chosen person, who can then share their screen to all.
+  await a.click('#access')
+  await a.getByText(/Berikan kontrol/).first().click()
+  await people[1].waitForSelector('#self #access')
+  await a.screenshot({ path: shots + '/group-handover.png' })
+  await people[2].waitForSelector('.peer #access')
+  await people[1].click('#share')
+  for (const p of [a, people[2], people[3]])
+    await p.waitForFunction(() => document.querySelector('#screen').videoWidth > 0)
+  // A running share survives losing the controls and someone new joining.
+  await a.click('#access')
+  await a.getByRole('button', { name: 'Ambil kembali kontrol' }).click()
+  await people[3].close()
+  const late = await open(a.url())
+  await inside(late)
+  await late.waitForFunction(() => document.querySelector('#screen').videoWidth > 0)
+  await a.waitForTimeout(1500)
+  assert.ok(await people[2].locator('#screen').isVisible(), 'share stopped when someone joined')
+  people[3] = late
+  await late.click('#cam')
+  console.log('share survives a newcomer')
+  await people[1].click('#share')
+  for (const p of [a, people[2], people[3]]) await p.waitForSelector('#screen[hidden]', { state: 'attached' })
+  console.log('control handover and screen share reach all')
+
+  await people[1].close()
+  for (const p of [a, people[2], people[3]]) await videos(p, 2)
+  await a.waitForFunction(() => document.querySelector('#people span').textContent === '3')
+  await a.waitForSelector('#self #access')
+  console.log('leaving frees the seat, the others stay connected')
+  const again = await open(a.url())
+  await inside(again)
+  await again.click('#cam')
+  await videos(again, 3)
+  assert.deepEqual(errors, [])
+  console.log('Group passed')
+} finally {
+  await browser.close()
+}

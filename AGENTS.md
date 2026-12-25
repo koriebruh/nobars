@@ -1,0 +1,44 @@
+# Nobar's
+
+Watch-together rooms for up to 4 people: shared Firefox (in Docker), direct YouTube/file player,
+screen share, WebRTC camera and mic, chat, camera backgrounds and a photo booth. User-facing text
+is Indonesian; code and comments are English. `README.md` is the human guide.
+
+## Commands
+
+```sh
+npm ci
+npm run browser        # build the Firefox image (nobar-gecko:local)
+npm run build          # bundles app.js and public/vision/*
+node server.mjs        # http://localhost:3000, localhost only unless public mode
+npm test               # unit and protocol tests, no server needed
+```
+
+Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser}`.
+`npm run test:playback` needs `sh tests/fixture/build.sh`.
+
+## Map
+
+- `server.mjs` rooms, roles, message validation, static files. `browser/` shared Firefox
+  (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
+- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `booth.js` photo booth,
+  `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
+- `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
+  The server reads `layout.json` at startup, so restart after adding a theme.
+
+## Rules
+
+- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker}.js`,
+  `public/vision/vision_wasm_internal.*`.
+- Every client message is validated in `server.mjs`. Keep it that way for new message types.
+- Keep it light: no framework, few dependencies, no Chromium for the shared browser.
+- Test what you change in a real browser before reporting it done. Run tests headless, with
+  `env -u WAYLAND_DISPLAY`, so no window or screen picker opens on the owner's desktop.
+- Photo booth art is original. No real group names, logos, or likenesses.
+- Deploying, opening a tunnel and publishing need the owner's explicit OK.
+
+## Deploy
+
+Vercel serves `public/` only and needs `NOBAR_WS_ORIGIN=wss://...` at build time. The room server
+and Firefox run on a Linux machine with `NOBAR_PUBLIC_ORIGIN` and `NOBAR_HOST_KEY` (64 hex, never
+committed). Steps are in `README.md`.

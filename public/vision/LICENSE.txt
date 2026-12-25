@@ -1,0 +1,3 @@
+vision_wasm_internal.*, selfie_segmenter.tflite and the code bundled into effects.js come from
+MediaPipe (https://github.com/google-ai-edge/mediapipe), licensed under the Apache License 2.0.
+https://www.apache.org/licenses/LICENSE-2.0

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preload" href="text.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Nobar's — Movie Night</title>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="browser.css" />
+    <link rel="stylesheet" href="layout.css" />
+    <link rel="stylesheet" href="booth.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="landing">
+    <div id="lobby">
+      <button type="button" class="themeToggle"><i data-i="sun"></i><i data-i="moon"></i></button>
+      <div class="welcomeCard">
+        <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
+          <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
+          <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
+          <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
+        ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
+        <h1>Nonton berdua,<br />dari mana aja.</h1>
+        <p id="intro">Buat ruang privat dan bagikan link ke temanmu. Muat sampai 4 orang.</p>
+        <button class="primary" id="createRoom"><i data-i="plus"></i>Buat ruang</button>
+        <form id="joinRoom">
+          <input
+            id="inviteURL"
+            required
+            maxlength="500"
+            autocomplete="off"
+            placeholder="Tempel link undangan"
+            aria-label="Link undangan"
+          />
+          <button class="secondary">Gabung</button>
+        </form>
+      </div>
+    </div>
+    
+    <main>
+      <section>
+        <div id="player" class="ambient">
+          <div id="startPage">
+            <h1>Mau nonton apa?</h1>
+            <form id="searchForm">
+              <i data-i="search"></i
+              ><input
+                id="search"
+                aria-label="Cari atau masukkan alamat situs"
+                placeholder="Cari di Bing atau masukkan alamat situs"
+                maxlength="2048"
+                autocomplete="off"
+                required
+              /><button title="Buka di browser bersama"><i data-i="arrowRight"></i></button>
+            </form>
+            <div class="row sites">
+              <button data-site="https://www.bing.com/"><i data-i="search"></i>Bing</button>
+              <button data-site="https://www.youtube.com/">
+                <svg width="20" height="16" viewBox="0 0 20 16">
+                  <rect y="1" width="20" height="14" rx="4" fill="#ff1634" />
+                  <path fill="white" d="M8 5L14 8 8 11Z" /></svg
+                >YouTube
+              </button>
+              <button data-site="https://www.netflix.com/">
+                <svg width="14" height="18" viewBox="0 0 14 18">
+                  <path fill="#ff1d36" d="M1 18V0H5L9 10V0H13V18L9 17.5 5 8V17.5Z" /></svg
+                >Netflix
+              </button>
+            </div>
+            <span id="watchOnly" hidden>Temanmu memegang kontrol</span>
+          </div>
+          <div id="web" hidden>
+            <div id="tabBar">
+              <div id="tabs"></div>
+              <button id="newTab" title="Tab baru"><i data-i="plus"></i></button>
+              <button id="shield" title="Blokir domain iklan dan pelacak" aria-pressed="true">
+                <i data-i="shield"></i><span>0</span>
+              </button>
+            </div>
+            <div class="toolbar">
+              <button data-nav="close" id="webClose" title="Matikan browser">
+                <i data-i="power"></i>
+              </button>
+              <button data-nav="back" title="Kembali"><i data-i="arrowLeft"></i></button>
+              <button data-nav="forward" title="Maju"><i data-i="arrowRight"></i></button>
+              <button data-nav="reload" title="Muat ulang"><i data-i="refreshCw"></i></button>
+              <form id="addressForm">
+                <input
+                  id="address"
+                  aria-label="Alamat situs"
+                  maxlength="4096"
+                  autocomplete="off"
+                /><button title="Buka"><i data-i="arrowRight"></i></button>
+              </form>
+              <button id="webKeyboard" title="Masukkan teks"><i data-i="keyboard"></i></button>
+              <select title="Kecepatan video halaman" id="webSpeed"></select>
+              <button id="webMute" title="Suara browser"><i data-i="volume2"></i></button>
+              <button id="webMin" title="Kecilkan browser (suara tetap jalan)">
+                <i data-i="minimize"></i>
+              </button>
+              <button id="webFull" title="Layar penuh"><i data-i="maximize"></i></button>
+            </div>
+            <button id="webRestore" title="Tampilkan browser lagi">
+              <i data-i="expand"></i>Tampilkan browser · sesi dan suara tetap jalan
+            </button>
+            <div class="viewport">
+              <span>Menyiapkan Firefox…</span
+              ><canvas id="webVideo" width="1280" height="720" tabindex="0" aria-label="Halaman interaktif"></canvas>
+            </div>
+          </div>
+
+          <video id="movie" preload="none" playsinline></video>
+          <div id="youtube"></div>
+          <video id="screen" autoplay playsinline hidden></video>
+          <div id="shareTools" class="row" hidden>
+            <button id="shareStatus"></button
+            ><button id="shareMute" title="Audio layar"><i data-i="volume2"></i></button
+            ><button id="shareFull" title="Layar penuh"><i data-i="maximize"></i></button>
+          </div>
+          <div id="playerNav">
+            <button id="back" title="Kembali" hidden><i data-i="arrowLeft"></i>Kembali</button>
+          </div>
+          <span id="sync"><i data-i="refreshCw"></i>Sinkron</span>
+          <button id="big" title="Putar"><i data-i="play"></i></button>
+          <div id="controls">
+            <input
+              id="timeline"
+              type="range"
+              aria-label="Posisi"
+              min="0"
+              max="120"
+              step=".1"
+              value="0"
+            />
+            <div class="row">
+              <button id="play" title="Putar"><i data-i="play"></i></button
+              ><button id="sound" title="Suara"><i data-i="volume2"></i></button
+              ><input
+                id="volume"
+                type="range"
+                aria-label="Volume"
+                min="0"
+                max="1"
+                step=".01"
+                value=".8"
+              />
+              <span id="clock">0:00 <b>/</b> 2:00</span>
+              <div class="push"></div>
+              <select title="Kecepatan video" id="speed"></select
+              ><button id="theater" title="Mode bioskop"><i data-i="rectangleHorizontal"></i></button
+              ><button id="full" title="Layar penuh"><i data-i="maximize"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="cams">
+          <div class="tile" id="self">
+            <video id="local" autoplay playsinline muted hidden></video>
+            <img class="avatar" src="avatar-1.webp" alt="" />
+            <button class="tag" id="me">
+              <i data-i="micOff"></i><span>Kamu</span><i data-i="pencil"></i></button
+            ><button class="expand" title="Perbesar kamera"><i data-i="expand"></i></button>
+          </div>
+          <div class="tile empty" id="other">
+            <button class="invite" id="add"><i data-i="plus"></i>Undang teman</button>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div class="chatHead">
+          <button id="room" title="Ganti nama ruang"><span>Movie Night</span><i data-i="pencil"></i></button>
+          <div class="push"></div>
+          <button id="people" title="Peserta"><i data-i="users"></i><span>1</span></button
+          ><button id="hide" title="Tutup chat"><i data-i="panelRightClose"></i></button>
+        </div>
+        <div id="messages">
+          <div id="welcome">
+            <svg viewBox="0 0 132 94" width="128">
+              <defs>
+                <linearGradient id="a" x2=".3" y2="1">
+                  <stop stop-color="#b6a0ff" />
+                  <stop offset="1" stop-color="#7654ee" />
+                </linearGradient>
+              </defs>
+              <g transform="rotate(11 84 49)">
+                <rect x="60" y="31" width="55" height="42" rx="16" fill="#514287" />
+                <path fill="#514287" d="M90 69l15 12-3-16" />
+              </g>
+              <g transform="rotate(-10 52 42)">
+                <rect x="21" y="17" width="68" height="51" rx="19" fill="url(#a)" />
+                <path fill="#7654ee" d="M34 65l-2 12q0 3 4 1l16-12" />
+                <g fill="white">
+                  <circle cx="40" cy="43" r="4" />
+                  <circle cx="55" cy="43" r="4" />
+                  <circle cx="70" cy="43" r="4" />
+                </g>
+              </g>
+              <path
+                fill="#b7a1ff"
+                d="M101 3q1 10 10 11-9 1-10 11-2-10-11-11 9-1 11-11M9 56q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8"
+              />
+              <circle cx="122" cy="36" r="2" fill="#8065cc" />
+              <circle cx="15" cy="17" r="2" fill="#8065cc" />
+            </svg>
+            <strong>Belum ada pesan</strong>
+            <p>Mulai obrolan sambil nonton bareng!</p>
+          </div>
+        </div>
+        <div id="reactions"></div>
+        <form id="composer">
+          <input id="message" autocomplete="off" placeholder="Ketik pesan..." maxlength="800" /><button
+            type="button"
+            id="emoji"
+            title="Emoji"
+          >
+            <i data-i="smile"></i></button
+          ><button class="primary" title="Kirim"><i data-i="sendHorizontal"></i></button>
+        </form>
+      </aside>
+    </main>
+    <footer>
+      <div id="status"><i data-i="signal"></i><span>Menyambung…</span></div>
+      <div class="row dock">
+        <span class="split"
+          ><button id="mic" title="Nyalakan mikrofon"><i data-i="micOff"></i></button
+          ><button class="caret" id="micMenu" title="Pilih mikrofon dan speaker">
+            <i data-i="chevronUp"></i></button></span
+        ><span class="split"
+          ><button id="cam" title="Nyalakan kamera"><i data-i="videoOff"></i></button
+          ><button class="caret" id="camMenu" title="Pilih kamera"><i data-i="chevronUp"></i></button></span
+        ><button id="share" title="Bagikan layar"><i data-i="monitorUp"></i></button
+        ><button id="webPower" title="Buka browser bersama"><i data-i="globe"></i></button
+        ><button id="source" title="Pilih tontonan"><i data-i="switchSource"></i></button
+        ><button id="boothOpen" title="Photo booth"><i data-i="booth"></i></button>
+        <div class="divider"></div>
+        <button id="leave" title="Keluar ruang"><i data-i="phoneOff"></i></button>
+        <div class="divider"></div>
+        <button type="button" class="themeToggle"><i data-i="sun"></i><i data-i="moon"></i></button
+        ><button id="settings" title="Pengaturan"><i data-i="settings"></i></button
+        ><button id="chat" class="active" title="Chat"><i data-i="messageSquare"></i></button>
+      </div>
+    </footer>
+    <button id="dockHandle" title="Tampilkan kontrol"><i data-i="chevronUp"></i></button>
+    <div id="deviceMenu" popover></div>
+    <dialog>
+      <button id="close" title="Tutup"><i data-i="x"></i></button>
+      <h2></h2>
+      <div id="content"></div>
+    </dialog>
+    <div id="toast" hidden></div>
+  </body>
+</html>

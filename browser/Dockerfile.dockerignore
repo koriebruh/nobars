@@ -1,0 +1,6 @@
+**
+!node_modules/playwright-core/**
+!browser/worker.mjs
+!browser/start.sh
+!browser/tabs.mjs
+!browser/filter.mjs
