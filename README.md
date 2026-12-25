@@ -78,7 +78,16 @@ Tes tampilan dan ruang penuh: `npm run test:layout`, `npm run test:share`, `npm 
 
 ## Catatan: mau dihosting di mana
 
-Belum diputuskan. Vercel Hobby (gratis) hanya bisa menampung tampilan (folder `public/`). Server ruang (chat, sinkron, kontrol) dan Firefox harus jalan di komputer Linux yang menyala terus.
+Sekarang: tampilan di https://nobars.vercel.app, server di laptop lewat tunnel Cloudflare gratis.
+
+```sh
+sh scripts/live.sh        # nyalakan, sekaligus deploy ulang karena alamat tunnel selalu baru
+sh scripts/live.sh stop   # matikan sesudah nobar
+```
+
+Link host (rahasia) ada di `~/.config/nobars/link.txt`. Laptop harus tetap menyala dan tidak sleep. Belum ada TURN, jadi video call antarjaringan tertentu (misalnya data seluler) bisa gagal tersambung.
+
+Vercel Hobby (gratis) hanya bisa menampung tampilan (folder `public/`). Server ruang (chat, sinkron, kontrol) dan Firefox harus jalan di komputer Linux yang menyala terus.
 
 | Pilihan | Biaya | Konsekuensi |
 |---|---|---|

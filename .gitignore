@@ -11,3 +11,4 @@ public/app.js
 public/vision/effects.js
 public/vision/worker.js
 public/vision/vision_wasm_internal.*
+.vercel
