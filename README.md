@@ -166,7 +166,11 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB.
+Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### 🎀 Face add-ons (Hiasan)
+
+In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -297,6 +301,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `scenes.js` | the booth's shared backgrounds, also checked by the server |
 | `effects.js`, `effects-worker.js` | camera backgrounds |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
@@ -317,6 +322,7 @@ These need a running server on port 3000 and a shared browser that is not in use
 
 ```sh
 npm run test:e2e
+npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser

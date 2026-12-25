@@ -194,6 +194,7 @@ const rtc = createRTC({
   audioFor: (id) => tileOf(id)?.querySelector('.voice'),
   screenVideo: $('#screen'),
   notify,
+  askWithoutEffect,
   onSpeaking: (who, on) => (who === 'self' ? $('#self') : tileOf(who))?.classList.toggle('speaking', on),
   onChange: (info) => {
     if (local.screen && !info.screen) bridge('stop')
@@ -202,6 +203,23 @@ const rtc = createRTC({
     render()
   },
 })
+// The camera is off because its background failed. Showing the room is the user's own decision.
+function askWithoutEffect() {
+  modal(
+    'Latar belakang gagal',
+    '<p>Kameramu dimatikan supaya ruanganmu tidak terlihat teman. Mau coba lagi, atau nyalakan kamera tanpa latar?</p><button class="primary">Coba lagi</button><button class="secondary">Tampilkan kamera asli</button>',
+  )
+  const [retry, bare] = content.querySelectorAll('button')
+  retry.onclick = () => {
+    dialog.close()
+    if (!local.cam) rtc.toggleCam()
+  }
+  bare.onclick = async () => {
+    dialog.close()
+    await rtc.setEffect('')
+    if (!local.cam) rtc.toggleCam()
+  }
+}
 $('#mic').onclick = () => rtc.toggleMic()
 $('#cam').onclick = () => rtc.toggleCam()
 $('#share').onclick = () => {

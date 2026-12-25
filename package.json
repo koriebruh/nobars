@@ -15,6 +15,7 @@
     "browser": "docker build -f browser/Dockerfile -t nobar-gecko:local .",
     "test:browser": "node tests/browser.mjs",
     "test:devices": "node tests/devices.mjs",
+    "test:effects": "node tests/effects.mjs",
     "test:sound": "node tests/sound.mjs",
     "test:mobile": "node tests/mobile.mjs",
     "test:people": "node tests/people.mjs",

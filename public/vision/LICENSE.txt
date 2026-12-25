@@ -1,3 +1,9 @@
-vision_wasm_internal.*, selfie_segmenter.tflite and the code bundled into effects.js come from
-MediaPipe (https://github.com/google-ai-edge/mediapipe), licensed under the Apache License 2.0.
+vision_wasm_internal.*, selfie_segmenter.tflite, blaze_face_short_range.tflite and the code bundled
+into effects.js, worker.js and face.js come from MediaPipe
+(https://github.com/google-ai-edge/mediapipe), licensed under the Apache License 2.0.
 https://www.apache.org/licenses/LICENSE-2.0
+
+blaze_face_short_range.tflite (229 KB, float16, version 1) is the unchanged file from
+https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
+
+sticker-*.svg were drawn for this project.

@@ -1,14 +1,18 @@
-// Camera background effects. Runs on the sender, so friends and the photo booth see the result.
+// Camera backgrounds and face add-ons. Runs on the sender, so friends and the photo booth see the result.
 // Loaded only when an effect is switched on (MediaPipe is several megabytes).
 //
 // Finding the person runs in a worker, and each mask is laid on the frame it was made from. A
 // slow machine draws the live camera with the newest mask instead, trading a trailing outline
 // for a picture that does not stutter.
 
+import { createStickers } from './stickers.js'
+
 const base = new URL('.', import.meta.url).href
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height })
 
-export async function createEffect(track, mode) {
+// mode: the background, '' for none (it cannot be switched between none and some while running)
+// onFail: the background stopped working after it had started. Nothing more is drawn by then.
+export async function createEffect(track, { mode, sticker, onFail, onStickerFail }) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
   video.srcObject = new MediaStream([track])
   await video.play()
@@ -29,7 +33,8 @@ export async function createEffect(track, mode) {
   }
   backdrop()
 
-  const worker = new Worker(base + 'worker.js')
+  const stickers = createStickers(video, onStickerFail)
+  const worker = mode ? new Worker(base + 'worker.js') : null
   // the frame the worker is looking at, kept so the mask can be laid on exactly that picture
   const held = canvas(out.width, out.height),
     heldCtx = held.getContext('2d')
@@ -38,6 +43,7 @@ export async function createEffect(track, mode) {
     slow = false,
     asked = 0,
     seen = -1,
+    late = 0, // clock ticks since a mask was due
     ready
   const first = new Promise((resolve, reject) => (ready = { resolve, reject }))
   async function ask() {
@@ -52,15 +58,14 @@ export async function createEffect(track, mode) {
       worker.postMessage(frame, [frame])
     } catch {
       waiting = false // the next tick tries again
+      seen = -1
     }
   }
-  worker.onmessage = ({ data }) => {
-    if (data.error) {
-      waiting = false
-      return ready.reject(Error(data.error))
-    }
+  if (worker) worker.onmessage = ({ data }) => {
+    if (data.error) return fail(data.error)
     if (data.ready) return ask()
     waiting = false
+    late = 0
     maskCtx.putImageData(new ImageData(data.mask, data.width, data.height), 0, 0)
     // Quick masks are drawn on their own frame, so nothing trails behind a moving head. A slow
     // machine draws the live camera instead: a trailing edge beats a stuttering picture.
@@ -69,7 +74,7 @@ export async function createEffect(track, mode) {
     masked = true
     ready.resolve()
   }
-  worker.onerror = (e) => ready.reject(Error(e.message || 'worker'))
+  if (worker) worker.onerror = (e) => fail(e.message || 'worker')
 
   function background() {
     if (mode === 'blur') {
@@ -102,15 +107,27 @@ export async function createEffect(track, mode) {
     ctx.globalCompositeOperation = 'destination-over'
     background()
     ctx.globalCompositeOperation = 'source-over'
+    stickers.draw(ctx)
   }
   let shown = -1
   function draw() {
     // phones pause this hidden video after an interruption, which would freeze or blacken the camera
     if (video.paused) video.play().catch(() => {})
+    if (video.readyState >= 2) stickers.look()
+    if (!mode) {
+      if (video.readyState < 2 || video.currentTime === shown) return
+      shown = video.currentTime
+      ctx.drawImage(video, 0, 0, out.width, out.height)
+      return stickers.draw(ctx)
+    }
     // nothing is sent before the first mask, so the real room never flashes up
     if (!masked || video.readyState < 2) return
+    // Counted in ticks, not time, so a phone waking up is not taken for a broken worker.
+    if (waiting || video.currentTime !== seen) late++
+    if (late > 400) return fail('no mask')
     if (video.currentTime !== seen) ask()
-    if (slow && video.currentTime !== shown) {
+    // an old mask would uncover the room as the person moves: hold the picture instead
+    if (slow && late < 40 && video.currentTime !== shown) {
       shown = video.currentTime
       compose(video)
     }
@@ -118,27 +135,41 @@ export async function createEffect(track, mode) {
   const output = out.captureStream().getVideoTracks()[0]
   // a worker clock keeps the frames coming while the tab is hidden
   const clock = new Worker(base + 'tick.js')
+  let started = false
   const stop = () => {
     clock.terminate()
-    worker.terminate()
+    worker?.terminate()
+    stickers.stop()
     video.srcObject = null
+  }
+  function fail(reason) {
+    ready.reject(Error(reason))
+    if (!started) return
+    started = false
+    stop()
+    onFail()
   }
   const timeout = setTimeout(() => ready.reject(Error('model timeout')), 60000)
   try {
-    await first
+    if (mode) await first
   } catch (error) {
     stop()
     throw error
   } finally {
     clearTimeout(timeout)
   }
-  compose(held)
+  if (mode) compose(held)
+  else draw()
+  stickers.set(sticker)
   clock.onmessage = draw
+  started = true
   return {
     track: output,
-    setMode(next) {
-      mode = next
+    hidesRoom: !!mode,
+    change(background, sticker) {
+      mode = background
       backdrop()
+      stickers.set(sticker)
     },
     stop,
   }
