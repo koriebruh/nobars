@@ -161,7 +161,8 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. When finished, you can retake a single photo. Download the result as PNG or GIF.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Whoever starts picks it for the whole card. It happens on each device right after the photo is taken; if someone cannot be found, that photo stays normal and the app says so.
+5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
 ### 🪄 Camera backgrounds
 
@@ -294,6 +295,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
+| `scenes.js` | the booth's shared backgrounds, also checked by the server |
 | `effects.js`, `effects-worker.js` | camera backgrounds |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |

@@ -2,6 +2,7 @@
 // your own, and by cloudflare/worker.js, which has no shared browser.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
+import { scenes } from './scenes.js'
 
 export function createRooms({
   frames,
@@ -307,6 +308,7 @@ function join(s, key, token) {
           )
         const valid =
           boxes &&
+          (m.scene === undefined || scenes.some(([key]) => key === m.scene)) &&
           [3, 5, 10].includes(m.seconds) &&
           (!retake ||
             (Number.isInteger(m.only) &&
@@ -329,6 +331,7 @@ function join(s, key, token) {
                 count: m.count,
                 seconds: m.seconds,
                 who: m.who,
+                scene: m.scene,
                 session,
                 only: retake ? m.only : undefined,
                 from: s.info.name,

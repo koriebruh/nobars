@@ -117,6 +117,14 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
     a.inbox.some((m) => ['title', 'input'].includes(m.type)),
     false,
   )
+  // the shared background of a photo booth reaches the friend; anything unknown is refused
+  const card = { template: 'love', count: 3, seconds: 3, who: Array(3).fill([a.id, b.id]) }
+  for (const scene of ['custom', 'blur', '#123456', 'https://example.com/a.webp', 1, null, ['day'], {}])
+    a.send('booth', { ...card, scene })
+  a.send('booth', { ...card, scene: 'day' })
+  assert.equal((await b.wait('booth')).scene, 'day')
+  assert.equal((await a.wait('booth')).scene, 'day')
+  assert.equal(b.inbox.some((m) => m.type === 'booth'), false)
   await a.close()
   await b.wait('leave')
   assert.equal((await b.wait('roles')).control, false)

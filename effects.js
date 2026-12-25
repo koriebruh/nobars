@@ -143,3 +143,55 @@ export async function createEffect(track, mode) {
     stop,
   }
 }
+
+// Cuts people out of single pictures, for the shared background of the photo booth.
+export function createCutter() {
+  const worker = new Worker(base + 'worker.js?still'),
+    jobs = []
+  let dead
+  function stop(error = Error('stopped')) {
+    dead = error
+    worker.terminate()
+    for (const job of jobs.splice(0)) job.reject(error)
+  }
+  worker.onerror = (e) => stop(Error(e.message || 'worker'))
+  // answers come back in the order of the questions
+  worker.onmessage = ({ data }) => {
+    if (data.error) stop(Error(data.error))
+    else if (!data.ready) jobs.shift().resolve(data)
+  }
+  return {
+    stop,
+    // The person in a canvas, with where the top and the middle of them are (0 to 1); null when
+    // nobody is found. The canvas itself is left alone.
+    async cut(source) {
+      // larger than for the live camera: a finer mask leaves no steps along the edge
+      const small = canvas(512, Math.round((512 * source.height) / source.width))
+      small.getContext('2d').drawImage(source, 0, 0, small.width, small.height)
+      const frame = await createImageBitmap(small)
+      if (dead) throw dead
+      const { mask, width, height } = await new Promise((resolve, reject) => {
+        jobs.push({ resolve, reject })
+        worker.postMessage(frame, [frame])
+      })
+      let count = 0,
+        sum = 0,
+        top = 0
+      for (let i = 0; i < width * height; i++)
+        if (mask[i * 4 + 3] > 127) {
+          if (!count) top = Math.floor(i / width) / height
+          count++
+          sum += i % width
+        }
+      if (count < width * height * 0.02) return null
+      small.getContext('2d').putImageData(new ImageData(mask, width, height), 0, 0)
+      const picture = canvas(source.width, source.height),
+        ctx = picture.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(small, 0, 0, picture.width, picture.height)
+      ctx.globalCompositeOperation = 'source-in'
+      ctx.drawImage(source, 0, 0)
+      return { picture, top, middle: sum / count / width }
+    },
+  }
+}

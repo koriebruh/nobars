@@ -26,7 +26,7 @@ tests the Cloudflare server and needs nothing running.
   without the shared browser, with `public/admin.*` as its admin page. Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
-- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
+- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth (`scenes.js` shared backgrounds, also the server's allowlist),
   `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
