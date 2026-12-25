@@ -210,3 +210,19 @@ test('every number the admin page saves is obeyed from then on', async () => {
     assert.equal(socket.code, 4012, name)
   }
 })
+
+test('removing someone who is no longer there is not reported as done', async () => {
+  const { object } = await hub()
+  await object.fetch(from('10.0.0.1'))
+  last.hear({ type: 'auth', room: hex(1), token: hex(1), create: true })
+  const admin = (path, body) =>
+    object.fetch(
+      from('10.0.0.2', path, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer k', Origin: 'https://site.example', 'CF-Connecting-IP': '10.0.0.2' },
+        body: body && JSON.stringify(body),
+      }),
+    )
+  const { rooms } = JSON.parse((await admin('/admin/state')).body)
+  assert.equal((await admin('/admin/close', { room: rooms[0].id, person: 'sudah-pergi' })).status, 404)
+})

@@ -90,7 +90,10 @@ const close = (body, done) =>
       toast(done)
       refresh()
     },
-    problem((text) => toast(text, true)),
+    problem((text) => {
+      toast(text, true)
+      refresh()
+    }),
   )
 // Joining is never hidden: everybody in the room sees "Admin" arrive.
 function join(room) {
@@ -262,7 +265,9 @@ $('#config').onsubmit = (e) => {
   e.preventDefault()
   const config = changes()
   if (!Object.keys(config).length) return
-  $('#save').disabled = true
+  // a field changed while its old value is on the way would be overwritten by the answer
+  const lock = (on) => [...fields(), $('#save'), $('#undo')].forEach((i) => (i.disabled = on))
+  lock(true)
   $('#save').textContent = 'Menyimpan…'
   failure = ''
   toast('')
@@ -280,7 +285,7 @@ $('#config').onsubmit = (e) => {
       }),
     )
     .finally(() => {
-      $('#save').disabled = false
+      lock(false)
       $('#save').textContent = 'Simpan'
     })
 }
