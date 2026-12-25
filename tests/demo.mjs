@@ -224,6 +224,9 @@ try {
   assert.equal(refused.status, 401)
   for (const res of [preflight, refused]) assert.equal(res.headers.get('access-control-allow-origin'), site)
   assert.equal(await raw({}, 'https://evil.example'), 404)
+  const missing = await fetch(local + '/nope')
+  assert.equal(missing.status, 404)
+  assert.match(missing.headers.get('content-type'), /text\/html/)
   step('the server answers this site only, and the admin API needs the key')
 
   // ---- lobby and invitation
