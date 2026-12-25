@@ -225,6 +225,9 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
     view.sound() // created on a click, so the browser allows sound
     const value = raw.trim()
     if (!value) return
+    // anything shaped like "name:password@host" goes nowhere: not to the room, not to a search
+    if (/^([a-z][a-z\d+.-]*:\/\/)?[^\s/?#]*:[^\s/?#]*@/i.test(value))
+      return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
     let url
     try {
       url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value)
