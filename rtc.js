@@ -5,7 +5,7 @@ const presets = {
   low: { cam: [426, 240, 12, 180000], screen: [854, 480, 18, 850000] },
 }
 
-export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, onChange, onSpeaking, notify }) {
+export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, onChange, onSpeaking, notify, askWithoutEffect }) {
   const local = {},
     busy = {}
   let preset = localStorage.nobarLow === '1' ? presets.low : presets.normal
@@ -174,8 +174,9 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
         changed()
         ok = true
       }
-    } catch {
-      notify(error)
+    } catch (e) {
+      if (e.effectFailed) withoutEffect()
+      else notify(error)
     }
     busy[key] = false
     return ok
@@ -183,12 +184,27 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   // Background effects replace the camera track with a processed one that stops with it.
   const effect = () => localStorage.nobarEffect || ''
   let fx
+  // The chosen background does not work: the room behind the person must not be sent until they
+  // say so themselves. A camera whose background still runs (switching device failed) stays on.
+  function withoutEffect() {
+    if (local.cam && (fx?.track !== local.cam || local.cam.raw.readyState !== 'live')) {
+      set('cam', null)
+      changed()
+    }
+    if (local.cam) notify('Latar gagal dimuat untuk kamera itu. Kamera lama tetap dipakai.')
+    else askWithoutEffect()
+  }
   async function dressed(media) {
     const raw = media.getVideoTracks()[0]
     if (!raw || !effect()) return media
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
-      const made = await createEffect(raw, effect())
+      const made = await createEffect(raw, effect(), () => {
+        if (local.cam !== made.track) return
+        set('cam', null)
+        changed()
+        askWithoutEffect()
+      })
       const out = made.track,
         stop = out.stop.bind(out)
       out.stop = () => {
@@ -204,8 +220,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       return new MediaStream([out])
     } catch (error) {
       console.warn('background effect', error)
-      notify('Efek latar gagal dimuat, kamera dipakai apa adanya.')
-      return media
+      raw.stop()
+      throw Object.assign(Error('background effect'), { effectFailed: true })
     }
   }
   const open = async (name, id) => {

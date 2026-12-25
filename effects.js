@@ -8,7 +8,8 @@
 const base = new URL('.', import.meta.url).href
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height })
 
-export async function createEffect(track, mode) {
+// onFail: the background stopped working after it had started. Nothing more is drawn by then.
+export async function createEffect(track, mode, onFail) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
   video.srcObject = new MediaStream([track])
   await video.play()
@@ -38,6 +39,7 @@ export async function createEffect(track, mode) {
     slow = false,
     asked = 0,
     seen = -1,
+    late = 0, // clock ticks since a mask was due
     ready
   const first = new Promise((resolve, reject) => (ready = { resolve, reject }))
   async function ask() {
@@ -52,15 +54,14 @@ export async function createEffect(track, mode) {
       worker.postMessage(frame, [frame])
     } catch {
       waiting = false // the next tick tries again
+      seen = -1
     }
   }
   worker.onmessage = ({ data }) => {
-    if (data.error) {
-      waiting = false
-      return ready.reject(Error(data.error))
-    }
+    if (data.error) return fail(data.error)
     if (data.ready) return ask()
     waiting = false
+    late = 0
     maskCtx.putImageData(new ImageData(data.mask, data.width, data.height), 0, 0)
     // Quick masks are drawn on their own frame, so nothing trails behind a moving head. A slow
     // machine draws the live camera instead: a trailing edge beats a stuttering picture.
@@ -69,7 +70,7 @@ export async function createEffect(track, mode) {
     masked = true
     ready.resolve()
   }
-  worker.onerror = (e) => ready.reject(Error(e.message || 'worker'))
+  worker.onerror = (e) => fail(e.message || 'worker')
 
   function background() {
     if (mode === 'blur') {
@@ -109,8 +110,12 @@ export async function createEffect(track, mode) {
     if (video.paused) video.play().catch(() => {})
     // nothing is sent before the first mask, so the real room never flashes up
     if (!masked || video.readyState < 2) return
+    // Counted in ticks, not time, so a phone waking up is not taken for a broken worker.
+    if (waiting || video.currentTime !== seen) late++
+    if (late > 400) return fail('no mask')
     if (video.currentTime !== seen) ask()
-    if (slow && video.currentTime !== shown) {
+    // an old mask would uncover the room as the person moves: hold the picture instead
+    if (slow && late < 40 && video.currentTime !== shown) {
       shown = video.currentTime
       compose(video)
     }
@@ -118,10 +123,18 @@ export async function createEffect(track, mode) {
   const output = out.captureStream().getVideoTracks()[0]
   // a worker clock keeps the frames coming while the tab is hidden
   const clock = new Worker(base + 'tick.js')
+  let started = false
   const stop = () => {
     clock.terminate()
     worker.terminate()
     video.srcObject = null
+  }
+  function fail(reason) {
+    ready.reject(Error(reason))
+    if (!started) return
+    started = false
+    stop()
+    onFail()
   }
   const timeout = setTimeout(() => ready.reject(Error('model timeout')), 60000)
   try {
@@ -134,6 +147,7 @@ export async function createEffect(track, mode) {
   }
   compose(held)
   clock.onmessage = draw
+  started = true
   return {
     track: output,
     setMode(next) {
