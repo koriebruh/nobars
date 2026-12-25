@@ -225,17 +225,16 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
     view.sound() // created on a click, so the browser allows sound
     const value = raw.trim()
     if (!value) return
-    // anything shaped like "name:password@host" goes nowhere: not to the room, not to a search
-    if (/^([a-z][a-z\d+.-]*:\/\/)?[^\s/?#]*:[^\s/?#]*@/i.test(value))
-      return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
     let url
     try {
       url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value)
+      if (url.username || url.password) return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
       if (!url.hostname.includes('.')) throw Error()
-      if (url.username || url.password || url.port)
-        return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
+      if (url.port) return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
       url.protocol = 'https:'
     } catch {
+      // not an address we can read, but shaped like "name:password@host": it is not a search
+      if (/^[^\s@]*:.*@/.test(value)) return notify('Gunakan alamat publik tanpa sandi atau port khusus.')
       // Bing: Google shows robot checks, DuckDuckGo is DNS-blocked by Indonesian ISPs.
       url = new URL('https://www.bing.com/search')
       url.searchParams.set('q', value)
