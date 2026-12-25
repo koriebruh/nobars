@@ -31,3 +31,14 @@ test('control comes back to the guest who lost the connection', (t) => {
   host.say({ type: 'grant', to: host.id })
   assert.equal(join(rooms, 'c').control(), false)
 })
+
+test('control does not come back to a screen shared while they were away', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const rooms = createRooms({ frames: {}, iceServers: [], speeds: [1], creator: () => true, limits: { users: 4, rooms: 8 } })
+  const host = join(rooms, 'b', true)
+  const guest = join(rooms, 'c')
+  host.say({ type: 'grant', to: guest.id })
+  guest.leave()
+  host.say({ type: 'share', on: true })
+  assert.equal(join(rooms, 'c').control(), false)
+})

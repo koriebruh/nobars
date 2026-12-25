@@ -342,6 +342,7 @@ function join(s, key, token) {
           return
         }
         if (!control || room.owner) return
+        room.lent = null
         if (room.browser) return room.browser.command(m)
         if (m.action !== 'navigate') return
         // the owner pays for the machine: nobody starts the browser while the owner is away
@@ -383,6 +384,7 @@ function join(s, key, token) {
         if (room.owner !== s && (!control || room.browser || room.owner))
           return send(s, { type: 'stopShare' })
         room.owner = s
+        room.lent = null // a screen shared since then was never theirs to control
         if (room.state.play) {
           const now = Date.now()
           room.state.pos += (Math.max(0, now - room.state.at) / 1000) * (room.state.speed || 1)
