@@ -15,5 +15,10 @@ await build({
   bundle: true,
   format: 'esm',
   minify: true,
-  define: { NOBAR_BACKEND: JSON.stringify(backend), NOBAR_CLOUD: JSON.stringify(Boolean(backend)) },
+  define: {
+    NOBAR_BACKEND: JSON.stringify(backend),
+    NOBAR_CLOUD: JSON.stringify(Boolean(backend)),
+    // the default backend lets anyone create a room (the Cloudflare one)
+    NOBAR_OPEN: JSON.stringify(process.env.NOBAR_OPEN === '1'),
+  },
 })

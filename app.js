@@ -651,7 +651,7 @@ function ytShow(error) {
   note(error || 'Tidak ada hasil.')
   const fallback = Object.assign(document.createElement('button'), {
     type: 'button',
-    className: 'secondary',
+    className: 'secondary browseSearch',
     textContent: 'Cari lewat browser bersama',
   })
   fallback.onclick = () => {
@@ -914,7 +914,8 @@ function connect() {
       create: sessionStorage['create-' + key] === '1',
       creator: sessionStorage['create-' + key] === '1' ? sessionStorage[creatorKey] : undefined,
       // one seat per person and browser, so a new or reloaded tab never shows up twice
-      token: (localStorage[id] ??= randomId()),
+      // the admin page leaves a seat of its own in the tab it opens (demo server only)
+      token: (!server && sessionStorage['admin-' + key]) || (localStorage[id] ??= randomId()),
       tab: tabId,
       vp8: needsVp8(),
       // an automatic retry takes over its own dead socket, but never the seat of a newer tab,
@@ -943,6 +944,7 @@ function connect() {
         myId = m.id
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
+        document.body.classList.toggle('nobrowser', m.noBrowser === true)
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -960,7 +962,7 @@ function connect() {
         rtc.connect(ice, true, m.peer.id)
         profile()
         render()
-        notify('Teman bergabung')
+        notify(m.peer.name + ' bergabung')
         break
       case 'leave': {
         const gone = peers.get(m.id)?.name || 'Teman'
@@ -1046,6 +1048,9 @@ function connect() {
     if (done) return
     if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
     if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')
+    if (e.code === 4011) return exit('Server demo sedang tidak menerima ruang baru')
+    if (e.code === 4012) return exit('Jatah harian server demo habis. Coba lagi besok.')
+    if (e.code === 4013) return exit('Dikeluarkan oleh admin')
     if (e.code === 4008) return exit('Terlalu banyak permintaan. Coba gabung lagi.')
     if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
     if (e.code === 4002 || e.code === 4003)

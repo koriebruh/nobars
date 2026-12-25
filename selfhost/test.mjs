@@ -52,7 +52,7 @@ try {
   socket.send(JSON.stringify({ type: 'browser', action: 'navigate', url: 'https://example.com/' }))
   const answer = await until('browser')
   assert.equal(answer.active, false)
-  assert.match(answer.error, /laptop atau VPS/)
+  assert.match(answer.error, /dinonaktifkan/)
   const stranger = new WebSocket('ws://localhost:3200/room', { origin: 'https://wrong.invalid' })
   await once(stranger, 'error')
 

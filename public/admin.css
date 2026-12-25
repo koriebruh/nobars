@@ -1,0 +1,34 @@
+body {
+  font: 16px/1.5 system-ui, sans-serif;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px;
+  color-scheme: light dark;
+}
+form,
+.room {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.room {
+  border: 1px solid #8886;
+  border-radius: 10px;
+  padding: 12px;
+}
+.person {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+input:not([type='checkbox']),
+button {
+  font: inherit;
+  padding: 8px 12px;
+}
+#error {
+  color: #d33;
+}
+[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Admin Nobar’s</title>
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <h1>Admin server demo</h1>
+    <form id="login">
+      <input id="key" type="password" placeholder="Kunci admin" autocomplete="current-password" required />
+      <button>Masuk</button>
+    </form>
+    <main hidden>
+      <p id="usage"></p>
+      <form id="config">
+        <label><input type="checkbox" id="open" /> Terima ruang baru</label>
+        <label>Maks. ruang <input type="number" id="maxRooms" min="1" max="50" required /></label>
+        <label>Maks. orang per ruang <input type="number" id="maxUsers" min="2" max="4" required /></label>
+        <button>Simpan</button>
+      </form>
+      <h2>Ruang</h2>
+      <div id="rooms"></div>
+      <button id="logout" type="button">Keluar</button>
+    </main>
+    <p id="error" role="alert"></p>
+    <script src="admin.js"></script>
+  </body>
+</html>

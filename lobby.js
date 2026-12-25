@@ -36,7 +36,9 @@ export function enterRoom() {
   }
   field.oninput = () => field.setCustomValidity('')
   const create = document.querySelector('#createRoom')
-  if (NOBAR_CLOUD && !sessionStorage[creatorKey]) {
+  const open = NOBAR_OPEN && !server
+  if (open) document.querySelector('#demoNote').hidden = false
+  if (NOBAR_CLOUD && !open && !sessionStorage[creatorKey]) {
     create.hidden = true
     document.querySelector('#intro').textContent = 'Masukkan link undangan dari pembuat ruang.'
   }

@@ -16,11 +16,13 @@ npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
 Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
-`npm run test:playback` needs `sh tests/fixture/build.sh`.
+`npm run test:playback` needs `sh tests/fixture/build.sh`. `npm run test:demo` tests the Cloudflare server.
 
 ## Map
 
-- `server.mjs` rooms, roles, message validation, static files. `browser/` shared Firefox
+- `rooms.mjs` rooms, roles, message validation (used by both servers). `server.mjs` static files and
+  shared browser on your own machine. `cloudflare/worker.js` (+ `wrangler.toml`) free demo server
+  without the shared browser, with `public/admin.*` as its admin page. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
   `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
@@ -33,7 +35,7 @@ Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layou
 
 - Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker}.js`,
   `public/vision/vision_wasm_internal.*`.
-- Every client message is validated in `server.mjs`. Keep it that way for new message types.
+- Every client message is validated in `rooms.mjs`. Keep it that way for new message types.
 - Keep it light: no framework, few dependencies, no Chromium for the shared browser.
 - Test what you change in a real browser before reporting it done. Run tests headless, with
   `env -u WAYLAND_DISPLAY`, so no window or screen picker opens on the owner's desktop.
@@ -46,5 +48,8 @@ Vercel serves `public/` only and needs `NOBAR_WS_ORIGIN=wss://...` at build time
 and Firefox run on a Linux machine with `NOBAR_PUBLIC_ORIGIN` and `NOBAR_HOST_KEY` (64 hex, never
 committed). Steps are in `README.md`.
 `sh scripts/live.sh` does it with a temporary Cloudflare tunnel and a `&server=` host link, without
-redeploying the site; `sh scripts/live.sh stop` closes it. `render.yaml` runs the same server without
-the shared browser on Render (`NOBAR_LISTEN=0.0.0.0`).
+redeploying the site; `sh scripts/live.sh stop` closes it.
+
+The site's default server is the Cloudflare demo: `npx wrangler@4 deploy` (first `npx wrangler@4 login`,
+and once `npx wrangler@4 secret put ADMIN_KEY`); Vercel then needs
+`NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`.

@@ -1,0 +1,17 @@
+# The free demo server: rooms without the shared browser. Deploy: npx wrangler@4 deploy
+# Admin key, once: npx wrangler@4 secret put ADMIN_KEY
+name = "nobars"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+WEB_ORIGIN = "https://nobars.vercel.app"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

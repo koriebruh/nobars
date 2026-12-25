@@ -25,7 +25,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "test:layout": "node tests/layout.mjs",
     "test:group": "node tests/group.mjs",
-    "test:booth": "node tests/booth.mjs"
+    "test:booth": "node tests/booth.mjs",
+    "test:demo": "node tests/demo.mjs"
   },
   "keywords": [],
   "author": "",

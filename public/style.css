@@ -977,3 +977,7 @@ legend {
     pointer-events: none;
   }
 }
+#demoNote {
+  font-size: 13px;
+  opacity: 0.75;
+}

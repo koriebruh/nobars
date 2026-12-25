@@ -13,4 +13,8 @@ browser/Dockerfile*
 browser/start.sh
 dist
 selfhost
-render.yaml
+rooms.mjs
+cloudflare
+wrangler.toml
+.wrangler
+.dev.vars

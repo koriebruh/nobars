@@ -13,3 +13,5 @@ public/vision/worker.js
 public/vision/vision_wasm_internal.*
 .vercel
 dist/
+.wrangler/
+.dev.vars*
