@@ -31,7 +31,8 @@ because the server lacks them or its admin switched them off).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
-- `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
+- `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
+  one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
 - `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel.

@@ -159,9 +159,10 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 ### 📸 Photo booth
 
 1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+   Some frames come with 3, 4 and 6 photos; the picture frames (Hollywood, Memories and others) each have either 3 or 4, so they show under that count.
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Whoever starts picks it for the whole card. It happens on each device right after the photo is taken; if someone cannot be found, that photo stays normal and the app says so.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. It happens on each device right after the photo is taken; if someone cannot be found, that photo stays normal and the app says so.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
 ### 🪄 Camera backgrounds

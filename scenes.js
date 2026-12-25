@@ -4,6 +4,12 @@ export const scenes = [
   ['', 'Masing-masing'],
   ['day', 'Langit'],
   ['night', 'Malam'],
+  ['tirai-merah', 'Tirai merah'],
+  ['tirai-biru', 'Tirai biru'],
+  ['studio', 'Studio'],
+  ['lift', 'Lift'],
+  ['tinsel', 'Tinsel'],
+  ['ubin', 'Ubin retro'],
   ['#ffd1e3', 'Pink'],
   ['#c9b8ff', 'Ungu'],
 ]
