@@ -1,3 +1,5 @@
+import { stickers } from './devices'
+
 // Fixed transceiver order, identical on both peers
 const slots = ['mic', 'cam', 'screen', 'screenAudio']
 const presets = {
@@ -176,18 +178,24 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       }
     } catch (e) {
       if (e.effectFailed) withoutEffect()
-      else notify(error)
+      else {
+        console.warn(key, e)
+        notify(error)
+      }
     }
     busy[key] = false
     return ok
   }
-  // Background effects replace the camera track with a processed one that stops with it.
+  // Backgrounds and face add-ons replace the camera track with a processed one that stops with it.
   const effect = () => localStorage.nobarEffect || ''
+  const sticker = () => stickers.find(([id]) => id === localStorage.nobarSticker)?.[0] || ''
   let fx
   // The chosen background does not work: the room behind the person must not be sent until they
   // say so themselves. A camera whose background still runs (switching device failed) stays on.
+  const roomShown = () =>
+    local.cam && (fx?.track !== local.cam || !fx.hidesRoom || local.cam.raw.readyState !== 'live')
   function withoutEffect() {
-    if (local.cam && (fx?.track !== local.cam || local.cam.raw.readyState !== 'live')) {
+    if (roomShown()) {
       set('cam', null)
       changed()
     }
@@ -195,15 +203,22 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     else askWithoutEffect()
   }
   async function dressed(media) {
-    const raw = media.getVideoTracks()[0]
-    if (!raw || !effect()) return media
+    const raw = media.getVideoTracks()[0],
+      mode = effect(),
+      stickerFailed = () => notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
+    if (!raw || (!mode && !sticker())) return media
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
-      const made = await createEffect(raw, effect(), () => {
-        if (local.cam !== made.track) return
-        set('cam', null)
-        changed()
-        askWithoutEffect()
+      const made = await createEffect(raw, {
+        mode,
+        sticker: sticker(),
+        onStickerFail: stickerFailed,
+        onFail() {
+          if (local.cam !== made.track) return
+          set('cam', null)
+          changed()
+          askWithoutEffect()
+        },
       })
       const out = made.track,
         stop = out.stop.bind(out)
@@ -219,7 +234,12 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       fx = made
       return new MediaStream([out])
     } catch (error) {
-      console.warn('background effect', error)
+      console.warn('camera effect', error)
+      // without a background there is no room to hide
+      if (!mode) {
+        stickerFailed()
+        return media
+      }
       raw.stop()
       throw Object.assign(Error('background effect'), { effectFailed: true })
     }
@@ -228,17 +248,20 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     const media = await acquire(name, id)
     return name === 'cam' ? dressed(media) : media
   }
-  async function setEffect(mode) {
-    localStorage.nobarEffect = mode
+  // key: nobarEffect or nobarSticker
+  async function decorate(key, value) {
+    localStorage[key] = value
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
-    if (!local.cam || effect() !== mode) return
-    // switching between effects keeps the same track; on or off needs a new one
-    const running = fx?.track === local.cam
-    if (running && mode) return fx.setMode(mode)
-    if (!running && !mode) return
+    if (!local.cam) return
+    // the same track is kept unless a background or all processing is switched on or off
+    const running = fx?.track === local.cam,
+      wanted = effect() || sticker()
+    if (running && wanted && fx.hidesRoom === !!effect()) return fx.change(effect(), sticker())
+    if (!running && !wanted) return
     const id = local.cam.getSettings().deviceId
-    await replace('cam', () => open('cam', id), 'Kamera gagal dibuka ulang.')
+    const ok = await replace('cam', () => open('cam', id), 'Kamera gagal dibuka ulang.')
+    if (!ok && effect() && roomShown()) withoutEffect()
   }
 
   async function toggle(name, error) {
@@ -575,7 +598,9 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     setDevice,
     setAudioProcessing,
     deviceState,
-    setEffect,
+    setEffect: (mode) => decorate('nobarEffect', mode),
     effect,
+    setSticker: (id) => decorate('nobarSticker', id),
+    sticker,
   }
 }

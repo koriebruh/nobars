@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running.
 
@@ -26,7 +26,8 @@ tests the Cloudflare server and needs nothing running.
   without the shared browser, with `public/admin.*` as its admin page. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
-  `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
+  `effects.js` + `effects-worker.js` camera backgrounds,
+  `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
@@ -35,7 +36,7 @@ tests the Cloudflare server and needs nothing running.
 
 ## Rules
 
-- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker}.js`,
+- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker,face}.js`,
   `public/vision/vision_wasm_internal.*`.
 - Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`).
   Keep it that way for new message types.

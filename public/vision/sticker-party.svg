@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="560" viewBox="0 0 500 560">
+<defs><clipPath id="c"><path d="M250 26L344 226C290 250 210 250 156 226Z"/></clipPath></defs>
+<g clip-path="url(#c)">
+<path d="M150 20H350V250H150Z" fill="#7d6bf2"/>
+<path d="M150 116L350 60V94L150 150ZM150 192L350 136V170L150 226Z" fill="#ffd34f"/>
+<g fill="#ff7eb0"><circle cx="246" cy="78" r="8"/><circle cx="222" cy="152" r="10"/><circle cx="290" cy="184" r="10"/><circle cx="206" cy="226" r="10"/></g>
+</g>
+<path d="M250 26L344 226C290 250 210 250 156 226Z" fill="none" stroke="#3d3187" stroke-width="6" stroke-linejoin="round"/>
+<path d="M250 2L258 20L278 14L268 32L284 44L264 48L262 68L250 52L238 68L236 48L216 44L232 32L222 14L242 20Z" fill="#ff7eb0" stroke="#b53a70" stroke-width="4" stroke-linejoin="round"/>
+</svg>
