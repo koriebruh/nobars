@@ -1,253 +1,267 @@
 # 🍿 Nobar’s
 
 ![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-diperlukan-2496ED?logo=docker&logoColor=white)
-![Firefox](https://img.shields.io/badge/browser_bersama-Firefox-FF7139?logo=firefoxbrowser&logoColor=white)
-![WebRTC](https://img.shields.io/badge/kamera_%26_mik-WebRTC-333333?logo=webrtc&logoColor=white)
-![Vercel](https://img.shields.io/badge/tampilan-Vercel-000000?logo=vercel&logoColor=white)
-![Maksimal 4 orang](https://img.shields.io/badge/ruang-maks._4_orang-8A63D2)
+![Docker](https://img.shields.io/badge/Docker-required-2496ED?logo=docker&logoColor=white)
+![Firefox](https://img.shields.io/badge/shared_browser-Firefox-FF7139?logo=firefoxbrowser&logoColor=white)
+![WebRTC](https://img.shields.io/badge/camera_%26_mic-WebRTC-333333?logo=webrtc&logoColor=white)
+![Vercel](https://img.shields.io/badge/frontend-Vercel-000000?logo=vercel&logoColor=white)
+![Up to 4 people](https://img.shields.io/badge/room-max_4_people-8A63D2)
 
-Ruang nonton bareng lewat link. Satu browser dipakai bersama, lengkap dengan video call, chat, dan photo booth. Teman **tidak perlu memasang apa pun**, cukup membuka link undangan.
+Watch-together rooms you join with a link. One shared browser, plus video calls, chat and a photo booth. Friends **install nothing**; they just open the invitation link. The app's interface is in Indonesian, so button names below appear as shown on screen.
 
-**Daftar isi:** [Fitur](#-fitur) · [Arsitektur](#-arsitektur) · [Cara nobar](#-cara-nobar) · [Menggunakan ruang](#-menggunakan-ruang) · [Performa dan batasan](#-performa-dan-batasan) · [Hosting](#-hosting) · [Pengembangan](#-pengembangan)
+**Contents:** [Features](#-features) · [Architecture](#-architecture) · [Hosting a watch party](#-hosting-a-watch-party) · [Using the room](#-using-the-room) · [Performance and limits](#-performance-and-limits) · [Hosting](#%EF%B8%8F-hosting) · [Development](#%EF%B8%8F-development)
 
-## ✨ Fitur
+## ✨ Features
 
-| | Fitur | Singkatnya |
+| | Feature | In short |
 |---|---|---|
-| 🌐 | Browser bersama | Firefox di container, gambar dan suaranya terkirim ke semua orang |
-| ▶️ | Pemutar langsung | YouTube dan file MP4/WebM, waktu putar tersinkron |
-| 🖥️ | Berbagi layar | Layar atau tab milik sendiri |
-| 📹 | Video call dan chat | Kamera, mikrofon, pesan |
-| 🪄 | Latar kamera | Buram, warna, green screen, pemandangan, gambar sendiri |
-| 📸 | Photo booth | Bingkai lucu, foto satu per satu, unduh PNG atau GIF |
+| 🌐 | Shared browser | Firefox in a container, its picture and sound sent to everyone |
+| ▶️ | Direct player | YouTube and MP4/WebM files with synchronised playback |
+| 🖥️ | Screen sharing | Your own screen or tab |
+| 📹 | Video call and chat | Camera, microphone, messages |
+| 🪄 | Camera backgrounds | Blur, colour, green screen, scenery, your own picture |
+| 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
 
-## 🧱 Arsitektur
+## 🧱 Architecture
 
 ```text
                     ┌──────────────────────────┐
-                    │  Vercel (berkas statis)  │
+                    │  Vercel (static files)   │
                     └────────────┬─────────────┘
-                                 │ memuat halaman
+                                 │ loads the page
                   ┌──────────────┴──────────────┐
                   ▼                             ▼
           ┌──────────────┐   WebRTC     ┌───────────────┐
-          │ Browser host │◄────────────►│ Browser teman │
-          └──────┬───────┘ kamera, mik, └───────┬───────┘
-                 │         layar                │
+          │ Host browser │◄────────────►│ Friend browser│
+          └──────┬───────┘ camera, mic, └───────┬───────┘
+                 │         screen               │
                  └──────────────┬───────────────┘
-                                │ WebSocket: ruang, chat, kontrol,
-                                │ gambar dan suara browser bersama
+                                │ WebSocket: rooms, chat, control,
+                                │ shared browser picture and sound
                                 ▼
                     ┌──────────────────────────┐
-                    │    Tunnel Cloudflare     │
+                    │    Cloudflare tunnel     │
                     └────────────┬─────────────┘
                                  ▼
-  ┌─────────────────── Komputer server (Linux) ────────────────────┐
+  ┌───────────────────── Server computer (Linux) ──────────────────┐
   │                                                                │
-  │   server.mjs        ruang, peran, validasi pesan               │
+  │   server.mjs        rooms, roles, message validation           │
   │        │                                                       │
   │        ▼                                                       │
-  │   ┌──────────── Container Docker (tanpa jaringan) ─────────┐   │
+  │   ┌──────────── Docker container (no network) ─────────────┐   │
   │   │  Firefox ─► Xvfb + PulseAudio ─► FFmpeg (H.264 / VP8)  │   │
   │   └────┬───────────────────────────────────────────────────┘   │
   │        ▼                                                       │
-  │   relay.mjs         satu-satunya jalan keluar (HTTPS publik)   │
+  │   relay.mjs         the only way out (public HTTPS)            │
   └────────┬───────────────────────────────────────────────────────┘
            ▼
         Internet
 ```
 
-- **Kamera, mikrofon, dan layar** mengalir langsung antarperangkat (WebRTC, dibantu STUN).
-- **Browser bersama** selalu lewat komputer server. Gambar hanya dikirim saat layar berubah. Formatnya H.264 (dibantu chip video di HP); penonton yang memakai Firefox mendapat VP8, karena Firefox menahan beberapa frame H.264. Kamera dan share screen juga memakai H.264, kecuali ke arah Firefox (VP8, karena gambar H.264-nya membeku saat latar kamera diganti).
-- **Pemutar langsung** membuat tiap perangkat mengambil videonya sendiri. Server hanya menyamakan waktu, kecepatan, dan play/pause.
-- **Photo booth dan latar kamera** diproses di perangkat masing-masing. Foto tidak diunggah ke mana pun.
+- **Camera, microphone and screen** flow directly between devices (WebRTC, helped by STUN).
+- **The shared browser** always goes through the server computer. A picture is sent only when the screen changes. The format is H.264 (helped by the video chip on phones); Firefox viewers get VP8, because Firefox holds back a few H.264 frames. Camera and screen share also use H.264, except towards Firefox (VP8, because its H.264 picture freezes when the camera background is changed). If the server computer has an Intel graphics chip, the shared browser's H.264 is encoded on it (VAAPI), otherwise on the CPU.
+- **The direct player** has each device fetch the video itself. The server only synchronises time, speed and play/pause.
+- **Photo booth and camera backgrounds** are processed on each device. Photos are not uploaded anywhere.
 
-## 🚀 Cara nobar
+## 🚀 Hosting a watch party
 
-Satu komputer Linux menjadi server. Hanya komputer itu yang menjalankan perintah di bawah.
+One Linux computer is the server. Only that computer runs the commands below.
 
-### Persiapan, sekali saja
+### One-time setup
 
-Butuh Node.js 22, Docker (bisa dipakai tanpa `sudo`), dan akun [Vercel](https://vercel.com) gratis.
+You need Node.js 22, Docker (usable without `sudo`) and a free [Vercel](https://vercel.com) account.
 
 ```sh
 npm ci
-npm run browser            # buat image Firefox
+npm run browser            # build the Firefox image
 npm i -g vercel
 vercel login
-vercel link                # pilih atau buat project
+vercel link                # pick or create a project
 mkdir -p .tools/cloudflared
 curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x .tools/cloudflared/cloudflared
 ```
 
-### Setiap mau nobar
+### Every watch party
 
-**1. Jalankan server**
+**1. Start the server**
 
 ```sh
-cd ~/dev/nobars            # folder project
+cd ~/dev/nobars            # project folder
 sh scripts/live.sh
 ```
 
-Tunggu sampai muncul `Situs : https://...`.
+Wait until `Situs : https://...` (the site address) appears.
 
-**2. Buka link host**
+**2. Open the host link**
 
 ```sh
 xdg-open "$(cat ~/.config/nobars/link.txt)"
 ```
 
-Mau dari HP? Jalankan `cat ~/.config/nobars/link.txt`, lalu kirim ke HP sendiri.
+To use a phone, run `cat ~/.config/nobars/link.txt` and send the link to your own phone.
 
-> 🔒 Link host itu rahasia. Siapa pun yang memegangnya bisa membuat ruang di komputermu.
+> 🔒 The host link is secret. Anyone who has it can create rooms on your computer.
 
-**3. Buat ruang** bila tombolnya muncul.
+**3. Click Buat ruang** (Create room) when the button appears.
 
-**4. Undang teman.** Klik **Undang**, link tersalin, kirim ke teman. Mereka tinggal membukanya.
+**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They just open it.
 
-**5. Pakai**
+**5. Use it**
 
-| Tombol | Fungsi |
+| Button | What it does |
 |---|---|
-| Ikon globe di bawah | Browser bersama |
-| Ikon kamera dan mik | Video call |
-| Ikon kamera berwajah | Photo booth |
-| Lencana **Kontrol** | Memberi kendali browser ke orang lain |
+| Globe icon at the bottom | Shared browser |
+| Camera and mic icons | Video call |
+| Photo booth icon | Photo booth |
+| **Kontrol** (Control) badge | Hand control of the browser to someone else |
 
-**6. Selesai nobar**
+**6. When you are done**
 
 ```sh
 sh scripts/live.sh stop
 ```
 
-> Setiap menjalankan `live.sh` lagi, link host dan link undangan lama hangus. Komputer server harus tetap menyala dan tidak sleep.
+> Running `live.sh` again invalidates the old host and invitation links. The server computer must stay on and awake.
 
-### Coba sendiri, tanpa internet untuk orang lain
+### Try it alone, without exposing it to the internet
 
 ```sh
-npm run dev                # bangun lalu jalankan di http://localhost:3000
+npm run dev                # build, then run at http://localhost:3000
 ```
 
-Matikan dengan `Ctrl+C`, atau `fuser -k 3000/tcp` bila berjalan di latar belakang. Server lokal (port 3000) dan server tunnel (port 3100) terpisah. Cek yang masih menyala dengan `pgrep -af "server.mjs|cloudflared"`.
+Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The local server (port 3000) and the tunnel server (port 3100) are separate. Check what is still running with `pgrep -af "server.mjs|cloudflared"`.
 
-## 🎮 Menggunakan ruang
+### Single-file app
 
-### Menonton
+The app also comes as one downloadable Linux x86_64 binary that needs no Node.js or Vercel account: see [selfhost/README.md](selfhost/README.md).
 
-- **Pilih tontonan:** link file MP4/WebM, link YouTube, atau judul YouTube. Jalur ini paling ringan. Seek pada file memerlukan server asal yang mendukung Range.
-- **Browser bersama:** ketik kata pencarian (Bing) atau alamat HTTPS. Firefox baru menyala saat dibutuhkan. Halaman video YouTube otomatis pindah ke pemutar langsung, kecuali videonya menolak embed. Tombol **Jelajahi YouTube** dan **Putar ringan** untuk berpindah di antara keduanya.
-- **Tab:** sampai enam, disimpan sebagai riwayat alamat. Pindah tab memuat ulang halaman, jadi isian formulir bisa hilang.
-- **Layar sentuh:** geser untuk menggulir, ikon keyboard untuk mengetik. Tombol **minimize** menyembunyikan panel hanya di perangkatmu.
-- **Berbagi layar** terpisah dari browser bersama. [Ekstensi lama](extension/README.md) bersifat opsional, hanya untuk mengontrol tab Chrome yang dibagikan.
+## 🎮 Using the room
 
-> ⚠️ Semua orang di ruang melihat halaman, alamat, dan isian di browser bersama. Jangan login ke akun pribadi atau mengisi data pembayaran.
+### Watching
 
-### Orang dan kontrol
+- **Pick something to watch:** an MP4/WebM file link, a YouTube link or a YouTube title. This is the lightest path. Seeking in a file requires an origin server that supports Range requests.
+- **Shared browser:** type search words (Bing) or an HTTPS address. Firefox starts only when needed. YouTube video pages switch to the direct player automatically, unless the video refuses embedding. **Jelajahi YouTube di browser bersama** (Browse YouTube in the shared browser) opens YouTube in the shared browser.
+- **Tabs:** up to six, kept as address history. Switching tabs reloads the page, so form input may be lost.
+- **Touch screens:** swipe to scroll, use the keyboard icon to type. The minimise button hides the panel on your device only.
+- **Screen sharing** is separate from the shared browser. The [old extension](extension/README.md) is optional, only for controlling a shared Chrome tab.
 
-- Klik kanan atau tombol tiga titik pada seseorang: volume, bisukan, beri atau ambil kontrol, pin, layar penuh. Tamu tanpa kontrol bisa **Minta kontrol**.
-- Bila tamu terputus, kontrol kembali ke host. Bila host terputus, browser bersama ditahan 30 detik.
-- Ruang kosong dihapus setelah 60 detik. Chat tidak disimpan.
-- **Pengaturan:** kamera, mikrofon, speaker, cermin, peredam gema dan bising, volume teman, mode hemat.
-- Tema terang/gelap dipilih per perangkat.
+> ⚠️ Everyone in the room sees the pages, addresses and input in the shared browser. Do not sign in to personal accounts or enter payment details.
+
+### People and control
+
+- Right-click a person or use their three-dot button: volume 0–200% (your device only), mute, give or take control, pin, full screen. The host can also remove someone from the room; they cannot rejoin from the same browser, but still can from another browser or a private window. The host keeps control even after giving it to someone else. Guests without control can use **Minta kontrol** (Request control).
+- One browser gets one seat per room: opening the room in a new tab removes the old tab from it.
+- If a guest disconnects, control returns to the host. If the host disconnects, the shared browser is kept for 30 seconds.
+- In an empty room the shared browser shuts down after 60 seconds and the room is deleted after 30 minutes. Chat is not saved.
+- **Pengaturan** (Settings): camera, microphone, speaker, mirroring, echo and noise suppression, data saver mode.
+- Light or dark theme is chosen per device.
 
 ### 📸 Photo booth
 
-1. Pilih **Bingkai** (3, 4, atau 6 foto), **Isi kotak** (1 sampai 3 orang per kotak), dan **Kamera** (cermin dan latar).
-2. Pilih hitung mundur 3, 5, atau 10 detik, lalu mulai.
-3. Setelah tiap foto pilih **Ulang foto ini** atau **Oke, lanjut**. Tidak ada yang lanjut sendiri.
-4. Setelah selesai, satu foto bisa diulang. Hasil diunduh sebagai PNG atau GIF.
+1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+2. Choose a 3, 5 or 10 second countdown, then start.
+3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
+4. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
-### 🪄 Latar kamera
+### 🪄 Camera backgrounds
 
-Ada di menu panah kamera dan di photo booth. Diproses di perangkat pengirim dengan MediaPipe (Apache 2.0), sehingga teman melihat hasil yang sama. Pemakaian pertama mengunduh sekitar 13 MB.
+Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB.
 
-## 📊 Performa dan batasan
+## 📊 Performance and limits
 
-### Biar tidak panas
+### Keeping the load low
 
-- **Halaman diam hampir gratis.** Gambar dikirim hanya saat layar berubah (minimal 2 per detik).
-- **Pakai Chrome atau Safari bila bisa.** Semua penonton mendapat H.264 dan server hanya menjalankan satu encoder.
-- **Ada penonton Firefox bersama Chrome atau Safari:** server menjalankan dua encoder, sehingga komputer server bekerja sekitar dua kali lebih berat saat memutar video.
-- **Latar kamera** (buram, green screen) diproses di perangkat sendiri. Matikan bila perangkat terasa panas.
+- **A still page costs almost nothing.** A picture is sent only when the screen changes (at least 2 per second).
+- **Use Chrome or Safari if you can.** Every viewer gets H.264 and the server runs a single encoder.
+- **A Firefox viewer alongside Chrome or Safari** makes the server run two encoders, so it works harder while playing video (about 1.4 times).
+- **Camera backgrounds** (blur, green screen) are processed on your own device. Turn them off if it gets hot.
 
-Diukur di satu laptop dengan trailer film 24 fps di browser bersama: container memakai sekitar 115% satu core bila semua penonton memakai Chrome, dan 260% bila campur dengan Firefox. RAM container sekitar 0,6 GB. Animasi 60 fps jauh lebih berat daripada film. Tutup aplikasi berat sebelum nobar.
+Measured with a film in the shared browser on an i7-12700H laptop with an Intel iGPU, two runs of about 100 seconds each, as a share of one CPU core:
 
-### Kualitas yang dikirim
-
-| Sumber | Normal | Mode hemat |
+| Viewers | GPU encoder | Without (`NOBAR_GPU=off`) |
 |---|---|---|
-| Kamera | 360p, 24 fps, 600 kbps | 240p, 12 fps, 180 kbps |
-| Berbagi layar | 720p, 24 fps, 2 Mbps | 480p, 18 fps, 850 kbps |
-| Browser bersama | 720p, 60 fps, sekitar 5 Mbps per penonton | tidak ada |
+| All Chrome or Safari | about 59% | 72% |
+| With a Firefox viewer | about 83% | 90% |
 
-Komputer server butuh upload sekitar 5 Mbps untuk **setiap** penonton browser bersama, termasuk host yang menonton lewat tunnel.
+Container RAM was about 0.55 GB and the server process about 85 MB. The temperature difference between GPU on and off was too small to claim the laptop runs cooler. 60 fps animation is far heavier than film. Close heavy applications before a watch party.
 
-### Batasan
+### Quality sent
 
-- **Satu sesi browser aktif per server.** Container dibatasi 3 GiB RAM, dan ditutup setelah dua jam tanpa interaksi.
-- **Belum ada TURN.** Video call antarjaringan tertentu, misalnya data seluler, bisa gagal tersambung.
-- **Situs tertentu tidak jalan:** DRM (misalnya Netflix), CAPTCHA, unduhan, dan jaringan lokal.
-- **Perangkat:** Chrome atau Firefox desktop terbaru dan Chrome Android. Firefox Android belum didukung, iPhone belum diuji.
+| Source | Normal | Data saver |
+|---|---|---|
+| Camera | 360p, 24 fps, 600 kbps | 240p, 12 fps, 180 kbps |
+| Screen share | 720p, 24 fps, 2 Mbps | 480p, 18 fps, 850 kbps |
+| Shared browser | 720p, 60 fps, about 5 Mbps per viewer | none |
+
+The server computer needs about 5 Mbps of upload for **each** shared browser viewer, including a host watching through the tunnel.
+
+### Limits
+
+- **One active browser session per server.** The container is limited to 3 GiB of RAM and closes after two hours without interaction.
+- **No TURN server yet.** Video calls across some networks, such as mobile data, may fail to connect.
+- **Some sites do not work:** DRM (for example Netflix), CAPTCHAs, downloads and local network addresses.
+- **Devices:** current desktop Chrome or Firefox, and Chrome on Android. Firefox on Android is not supported yet; iPhone is untested.
 
 ## ☁️ Hosting
 
-Saat ini tampilan ada di Vercel dan server berjalan di komputer sendiri lewat tunnel Cloudflare gratis (`scripts/live.sh`).
+The frontend is currently on Vercel and the server runs on a personal computer behind a free Cloudflare tunnel (`scripts/live.sh`).
 
 <details>
-<summary><b>Memasang di server sendiri (VPS) dengan alamat tetap</b></summary>
+<summary><b>Installing on your own server (VPS) with a fixed address</b></summary>
 
-1. Tentukan dua alamat, misalnya tampilan `https://nobar-kamu.vercel.app` dan server `wss://relay.example.org`.
-2. Di Vercel, set `NOBAR_WS_ORIGIN=wss://relay.example.org`, lalu deploy.
-3. Di server, set variabel berikut lalu jalankan `npm start`:
+1. Decide on two addresses, for example the frontend `https://your-nobar.vercel.app` and the server `wss://relay.example.org`.
+2. In Vercel, set `NOBAR_WS_ORIGIN=wss://relay.example.org`, then deploy.
+3. On the server, set these variables and run `npm start`:
 
-   | Variabel | Isi |
+   | Variable | Value |
    |---|---|
-   | `NOBAR_PUBLIC_ORIGIN` | alamat tampilan, tanpa `/` di akhir |
-   | `NOBAR_HOST_KEY` | hasil `openssl rand -hex 32`, simpan rahasia |
-   | `NOBAR_BROWSER` | `enabled` untuk menyalakan browser bersama |
-   | `TURN_URL`, `TURN_USER`, `TURN_PASSWORD` | opsional, pakai kredensial terbatas karena dikirim ke peserta |
-   | `NOBAR_MAX_USERS` | opsional, bawaan 4 |
+   | `NOBAR_PUBLIC_ORIGIN` | frontend address, without a trailing `/` |
+   | `NOBAR_HOST_KEY` | output of `openssl rand -hex 32`, keep it secret |
+   | `NOBAR_BROWSER` | `enabled` to turn on the shared browser |
+   | `NOBAR_GPU` | optional, `off` to keep the Intel graphics chip out of the container |
+   | `TURN_URL`, `TURN_USER`, `TURN_PASSWORD` | optional, use restricted credentials because they are sent to participants |
+   | `NOBAR_MAX_USERS` | optional, default 4 |
 
-4. Pasang reverse proxy TLS di mesin yang sama. Teruskan hanya koneksi upgrade path `/room` ke `127.0.0.1:3000`, pertahankan header `Origin`, dan batasi laju per IP. Jangan buka port 3000 atau Docker ke publik.
-5. Buka `https://nobar-kamu.vercel.app/#host=KUNCI` untuk membuat ruang. Ganti kuncinya bila bocor.
+4. Put a TLS reverse proxy on the same machine. Forward only upgrade connections on the path `/room` to `127.0.0.1:3000`, keep the `Origin` header and rate-limit per IP. Do not expose port 3000 or Docker publicly.
+5. Open `https://your-nobar.vercel.app/#host=KEY` to create a room. Replace the key if it leaks.
 
 </details>
 
-Sudah dipertimbangkan dan belum dipakai: GitHub Codespaces (ketentuannya melarang dipakai sebagai server aplikasi) dan Oracle Always Free (meminta kartu kredit).
+Considered and not used: GitHub Codespaces (its terms forbid use as an application server) and Oracle Always Free (requires a credit card).
 
-## 🛠️ Pengembangan
+## 🛠️ Development
 
-### Peta kode
+### Code map
 
-| Berkas | Isi |
+| File | Contents |
 |---|---|
-| `server.mjs` | ruang, peran, validasi pesan |
-| `browser/` | browser bersama: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
-| `app.js`, `rtc.js`, `devices.js` | antarmuka ruang, panggilan, menu perangkat |
-| `booth.js`, `public/booth/` | photo booth dan bingkainya |
-| `effects.js`, `effects-worker.js` | latar kamera |
-| `sync/` | Rust ke `public/sync.wasm` |
+| `server.mjs` | rooms, roles, message validation |
+| `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
+| `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
+| `booth.js`, `public/booth/` | photo booth and its frames |
+| `effects.js`, `effects-worker.js` | camera backgrounds |
+| `sync/` | Rust compiled to `public/sync.wasm` |
+| `selfhost/` | single-file app (`npm run selfhost`) |
 
-- Sesudah mengubah JavaScript tampilan, jalankan `npm run build`.
-- Sesudah mengubah worker, Dockerfile, atau versi Playwright, jalankan `npm run browser`.
-- Bingkai baru cukup ditambahkan di `public/booth/`, lalu restart server.
-- `npm run wasm` membangun ulang modul Rust (butuh Rust stable dan target `wasm32-unknown-unknown`).
+- After changing frontend JavaScript, run `npm run build`.
+- After changing the worker, the Dockerfile or the Playwright version, run `npm run browser`.
+- A new frame only needs to be added to `public/booth/`, followed by a server restart.
+- `npm run wasm` rebuilds the Rust module (needs stable Rust and the `wasm32-unknown-unknown` target).
 
-### Tes
+### Tests
 
 ```sh
 npx playwright install firefox chromium
-npm test                   # tanpa server
+npm test                   # the last step (test.mjs) needs a server on port 3000
 ```
 
-Tes berikut memerlukan server aktif di port 3000 dan browser bersama yang sedang tidak dipakai:
+These need a running server on port 3000 and a shared browser that is not in use:
 
 ```sh
 npm run test:e2e
 npm run test:booth
-npm run test:layout        # juga: test:share, test:group, test:devices
-npm run test:youtube       # juga: test:browser, test:crossbrowser
-npm run test:playback      # memakai server sementara sendiri
+npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
+npm run test:youtube       # also: test:browser, test:crossbrowser
+npm run test:playback      # uses its own temporary server
 ```

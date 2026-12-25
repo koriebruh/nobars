@@ -771,13 +771,19 @@ export function photoBooth({
 
   // A slower device may still be counting down when the next photo is asked for, so requests
   // wait their turn and none is lost.
-  let queue = Promise.resolve()
+  let queue = Promise.resolve(),
+    generation = 0
   return {
     open,
-    close,
+    // leaving the room: requests still waiting must not bring the booth back
+    close() {
+      generation++
+      close()
+    },
     start(message) {
       if (message.wait) return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
-      queue = queue.then(() => follow(message)).catch((error) => console.warn('booth', error))
+      const asked = generation
+      queue = queue.then(() => asked === generation && follow(message)).catch((error) => console.warn('booth', error))
     },
   }
 }

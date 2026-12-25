@@ -152,6 +152,52 @@
 #webMute.silenced {
   color: #ff8592;
 }
+/* An icon may be swapped while it is pressed. If the svg were the target, the click would be lost. */
+button svg {
+  pointer-events: none;
+}
+/* volume sliders: big enough for a finger, and iPhone only drags from the thumb itself */
+#volume,
+#shareVolume,
+#webVolume {
+  display: block;
+  flex: 0 1 84px;
+  width: 84px;
+  height: 28px;
+  touch-action: none;
+}
+#shareVolume {
+  --accent: white;
+}
+#webVolume {
+  margin: 0 4px 0 2px;
+  background: linear-gradient(to right, var(--accent) var(--v), var(--line) var(--v)) center/100% 5px no-repeat;
+}
+:is(#volume, #shareVolume, #webVolume)::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+}
+#webVolume::-webkit-slider-thumb {
+  background: var(--accent);
+}
+#webVolume::-moz-range-thumb {
+  border: 0;
+  background: var(--accent);
+}
+@media (pointer: coarse) {
+  :is(#volume, #shareVolume, #webVolume)::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+  :is(#volume, #shareVolume, #webVolume)::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
+/* iPhone: only muting works for these two */
+.fixedVolume :is(#volume, #shareVolume) {
+  display: none;
+}
 .loading .toolbar:after {
   content: '';
   position: absolute;
@@ -282,6 +328,16 @@ dialog:has(fieldset) {
   #speed {
     font-size: 10px;
     padding: 3px;
+  }
+  #controls .row {
+    gap: 8px;
+  }
+  #sound,
+  #shareMute {
+    min-width: 36px;
+  }
+  #clock {
+    white-space: nowrap;
   }
 }
 @media (max-height: 500px) {
@@ -424,6 +480,15 @@ body.landing {
 #tabBar svg.lucide {
   width: 15px;
   height: 15px;
+}
+#tabBar #webMute {
+  width: 36px;
+  height: 30px;
+  padding: 0;
+}
+#tabBar #webMute svg {
+  width: 20px;
+  height: 20px;
 }
 #shield {
   margin-left: auto;

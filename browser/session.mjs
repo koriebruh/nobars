@@ -2,9 +2,26 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { BLOCKED } from './filter.mjs'
 import { relay } from './relay.mjs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 
 let active = 0
 const bitrates = [5000, 3000, 1800, 1000]
+// An Intel graphics chip encodes the shared browser's video far more cheaply than the processor.
+// NOBAR_GPU=off keeps it away from the container, which runs pages from the internet.
+function videoChip() {
+  try {
+    if (process.env.NOBAR_GPU === 'off') return []
+    const name = readdirSync('/sys/class/drm').find(
+      (n) => /^renderD\d+$/.test(n) && readFileSync(`/sys/class/drm/${n}/device/vendor`, 'utf8').trim() === '0x8086',
+    )
+    if (!name) return []
+    const node = '/dev/dri/' + name
+    return ['--device=' + node, '--group-add=' + statSync(node).gid]
+  } catch {
+    return []
+  }
+}
+
 export const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 export function webURL(value) {
   if (typeof value !== 'string' || value.length > 4096) return
@@ -69,7 +86,11 @@ export function openBrowser(room, url, send, onURL) {
     closed = false,
     timeout,
     debounce,
-    lastReset = 0
+    lastReset = 0,
+    running = '',
+    name
+  // viewers who only need their decoder reset, when the encoders can stay as they are
+  const fresh = new Set()
   const info = {
     type: 'browser',
     active: true,
@@ -99,7 +120,10 @@ export function openBrowser(room, url, send, onURL) {
     proc?.stdin.end()
     if (proc && proc.exitCode === null)
       setTimeout(() => {
-        if (proc.exitCode === null) proc.kill('SIGKILL')
+        if (proc.exitCode !== null) return
+        // killing the docker client alone would leave the container running
+        spawn('docker', ['kill', name], { stdio: 'ignore' }).on('error', () => {})
+        proc.kill('SIGKILL')
       }, 2500).unref()
     proxy?.close()
     proxy = null
@@ -125,15 +149,21 @@ export function openBrowser(room, url, send, onURL) {
     rate++
     stream()
   }
-  function stream() {
+  function stream(viewer) {
     if (!proc) return
+    if (viewer) fresh.add(viewer)
     if (debounce) return
     debounce = setTimeout(
       () => {
         debounce = null
         lastReset = Date.now()
         const codecs = [...new Set([...room.members].map((s) => (s.vp8 ? 'vp8' : 'h264')))]
-        write({ action: 'stream', bitrate: bitrates[rate], codecs })
+        const wanted = codecs.sort().join() + bitrates[rate]
+        // a restart makes everybody's picture blink, so a newcomer joins the running encoders
+        if (wanted === running) for (const s of fresh) send(s, { type: 'streamReset' })
+        else write({ action: 'stream', bitrate: bitrates[rate], codecs })
+        running = wanted
+        fresh.clear()
       },
       Math.max(0, lastReset + 1400 - Date.now()),
     )
@@ -177,6 +207,7 @@ export function openBrowser(room, url, send, onURL) {
   broadcast(info)
   async function start() {
     let counterTimer
+    running = ''
     proxy = await relay((host) => {
       if (!info.shield || !BLOCKED.test('https://' + host + '/')) return false
       info.blocked++
@@ -191,6 +222,7 @@ export function openBrowser(room, url, send, onURL) {
     proc = spawn('docker', [
       'run',
       '--rm',
+      '--name=' + (name = 'nobar-' + process.pid + '-' + Date.now()),
       '-i',
       '--init',
       '--pull=never',
@@ -203,6 +235,7 @@ export function openBrowser(room, url, send, onURL) {
       '--memory=3072m',
       '--memory-swap=3072m',
       '--shm-size=512m',
+      ...videoChip(),
       '--tmpfs=/tmp:rw,nosuid,nodev,size=384m,mode=1777',
       '-v',
       proxy.dir + ':/relay:ro,Z',
@@ -277,6 +310,10 @@ export function openBrowser(room, url, send, onURL) {
       const key = data[0] === 1 || data[0] === 4
       for (const s of room.members) {
         if (s.readyState !== 1) continue
+        if (s.bufferedAmount > 8e6) {
+          s.terminate()
+          continue
+        }
         // types 0 and 1 are VP8, 3 and 4 are H.264: each viewer gets only the one it asked for
         if (data[0] !== 2 && data[0] < 2 !== !!s.vp8) continue
         // A slow viewer skips video (never sound) until the next key frame, so delay cannot pile up.

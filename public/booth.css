@@ -195,7 +195,7 @@
   opacity: 0.85;
 }
 /* on a phone the whole card scrolls and the footer stays in reach */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 560px) {
   .boothCard {
     flex-direction: column;
     align-items: center;
@@ -257,7 +257,7 @@
     min-height: 36px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 560px) {
   .boothPeople {
     scroll-margin-bottom: 240px;
   }
@@ -413,4 +413,9 @@
 .boothView .count {
   inset: auto 12px 8px auto;
   font-size: 72px;
+}
+
+/* above the booth, or its messages are never seen */
+#toast {
+  z-index: 60;
 }

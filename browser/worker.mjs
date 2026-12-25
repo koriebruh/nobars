@@ -3,6 +3,7 @@ import { firefox } from 'playwright-core'
 import { spawn, execFileSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
+import { readdirSync } from 'node:fs'
 
 const status = (data) => process.stderr.write('NOBAR ' + JSON.stringify(data) + '\n')
 const width = 1280,
@@ -145,34 +146,60 @@ function ogg(buffered, state) {
   }
   return buffered
 }
-function encode(args, parse) {
-  const proc = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', ...args, '-flush_packets', '1', 'pipe:1'], {
-    stdio: ['ignore', 'pipe', 'inherit'],
+// One parser per output: the first on stdout, a second one on file descriptor 3.
+function encode(args, parsers, failed) {
+  const proc = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', ...args], {
+    stdio: ['ignore', 'pipe', 'inherit', ...(parsers.length > 1 ? ['pipe'] : [])],
   })
-  const state = { packets: 0 }
-  let pending = Buffer.alloc(0)
-  proc.stdout.on('data', (data) => {
-    if (!encoders.includes(proc)) return
-    pending = parse(pending.length ? Buffer.concat([pending, data]) : data, state)
+  parsers.forEach((parse, i) => {
+    const state = { packets: 0 }
+    let pending = Buffer.alloc(0)
+    proc.stdio[i ? 3 : 1].on('data', (data) => {
+      if (!encoders.includes(proc)) return
+      pending = parse(pending.length ? Buffer.concat([pending, data]) : data, state)
+    })
   })
   proc.on('exit', () => {
-    if (encoders.includes(proc)) process.exit(1)
+    if (encoders.includes(proc)) failed ? failed() : process.exit(1)
   })
   return proc
 }
 // Only changed pictures are encoded (at least two a second): a still page or a 24 fps film must not
 // make every viewer decode 60 frames a second. A key frame still comes every second.
-const changed = 'mpdecimate=max=30:hi=0:lo=0:frac=1,format=yuv420p'
+// The machine's video chip, when the server passed one in, takes H.264 off the processor. It is
+// tried once at start: without a chip, or when it refuses, the processor encodes as before.
+let chip = (() => {
+  try {
+    const node = '/dev/dri/' + readdirSync('/dev/dri').find((n) => n.startsWith('renderD'))
+    // recent Intel chips only have the low power encoder, older ones only the other
+    for (const lowPower of ['1', '0'])
+      try {
+        execFileSync(
+          'ffmpeg',
+          [
+            ...['-loglevel', 'quiet', '-vaapi_device', node, '-f', 'lavfi', '-i', 'color=s=1280x720'],
+            ...['-frames:v', '5', '-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi'],
+            ...['-low_power', lowPower, '-rc_mode', 'CBR', '-b:v', '5000k', '-f', 'null', '-'],
+          ],
+          { timeout: 8000 },
+        )
+        return { node, lowPower }
+      } catch {}
+  } catch {}
+})()
+const changed = 'mpdecimate=max=30:hi=0:lo=0:frac=1,format='
 const colour = ['-color_primaries', 'smpte170m', '-color_trc', 'smpte170m', '-colorspace', 'smpte170m']
 // H.264 is decoded by hardware on phones; VP8 is for a viewer whose browser cannot play H.264
 const codecs = {
   h264: (rate) => [
-    ...['-c:v', 'libx264', '-preset', 'superfast', '-tune', 'zerolatency', '-profile:v', 'high', '-coder', '0'],
-    ...['-level', '3.2', '-threads', '4', ...colour, '-b:v', rate, '-maxrate', rate, '-bufsize', rate],
+    ...(chip
+      ? ['-c:v', 'h264_vaapi', '-low_power', chip.lowPower, '-rc_mode', 'CBR', '-bf', '0', '-level', '32']
+      : ['-c:v', 'libx264', '-preset', 'superfast', '-tune', 'zerolatency', '-coder', '0', '-level', '3.2']),
+    ...['-profile:v', 'high', '-threads', '4', ...colour, '-b:v', rate, '-maxrate', rate, '-bufsize', rate],
     ...['-f', 'flv'],
   ],
   vp8: (rate) => [
-    ...['-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-threads', '8'],
+    ...['-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '8', '-threads', '2'],
     ...['-lag-in-frames', '0', '-auto-alt-ref', '0', '-error-resilient', '1', '-b:v', rate, '-f', 'ivf'],
   ],
 }
@@ -182,8 +209,9 @@ async function stream(bitrate = 5000, wanted = []) {
   if (!formats.length) formats.push('h264')
   const old = encoders
   encoders = []
+  // one that already ended will not say 'close' again, and waiting for it would hang the queue
   await Promise.all(
-    old.map((proc) => {
+    old.filter((proc) => proc.exitCode === null && proc.signalCode === null).map((proc) => {
       const stopped = once(proc, 'close')
       proc.kill('SIGKILL')
       return stopped
@@ -191,18 +219,41 @@ async function stream(bitrate = 5000, wanted = []) {
   )
   process.stdout.write(Buffer.alloc(4)) // empty message: viewers reset their decoders
   const input = ['-probesize', '32', '-analyzeduration', '0', '-thread_queue_size', '8']
+  const hardware = chip && formats.includes('h264')
+  // The screen is grabbed and compared once, however many formats are encoded from it.
+  const graph =
+    // converted once: straight to what the chip reads when it is the only output
+    '[0:v]' + changed + (hardware && formats.length === 1 ? 'nv12' : 'yuv420p') +
+    (formats.length > 1 ? ',split=2' : ',null') +
+    formats.map((codec) => '[' + codec + 'in]').join('') +
+    formats
+      .map((codec) => ';[' + codec + 'in]' + (hardware && codec === 'h264' ? 'format=nv12,hwupload' : 'null') + '[' + codec + ']')
+      .join('')
   encoders = [
-    ...formats.map((codec) =>
-      encode(
-        [
-          ...input,
-          ...['-f', 'x11grab', '-video_size', '1280x720', '-framerate', '60', '-draw_mouse', '0'],
-          ...['-i', ':99', '-vf', changed, '-fps_mode', 'passthrough', '-g', '60'],
+    encode(
+      [
+        ...(hardware ? ['-vaapi_device', chip.node] : []),
+        // one filter thread: split over every core they mostly wait on each other, at 3x the CPU
+        ...['-filter_complex_threads', '1'],
+        ...input,
+        ...['-f', 'x11grab', '-video_size', '1280x720', '-framerate', '60', '-draw_mouse', '0', '-i', ':99'],
+        ...['-filter_complex', graph],
+        ...formats.flatMap((codec, i) => [
+          ...['-map', '[' + codec + ']', '-fps_mode', 'passthrough', '-g', '60'],
           ...['-force_key_frames', 'expr:gte(t,n_forced*1)'],
           ...codecs[codec](bitrate + 'k'),
-        ],
-        codec === 'h264' ? flv : ivf,
-      ),
+          ...['-flush_packets', '1', i ? 'pipe:3' : 'pipe:1'],
+        ]),
+      ],
+      formats.map((codec) => (codec === 'h264' ? flv : ivf)),
+      // a chip that passed the trial can still refuse the real stream: carry on without it
+      hardware &&
+        (() => {
+          console.error('video chip failed, encoding on the processor')
+          chip = undefined
+          enqueue({ action: 'stream', bitrate, codecs: wanted })
+          drain()
+        }),
     ),
     encode(
       [
@@ -210,8 +261,9 @@ async function stream(bitrate = 5000, wanted = []) {
         ...['-f', 'pulse', '-fragment_size', '1920', '-i', 'watch.monitor'],
         ...['-c:a', 'libopus', '-b:a', '96k', '-ac', '2', '-ar', '48000'],
         ...['-application', 'lowdelay', '-frame_duration', '20', '-page_duration', '20000', '-f', 'ogg'],
+        ...['-flush_packets', '1', 'pipe:1'],
       ],
-      ogg,
+      [ogg],
     ),
   ]
 }

@@ -5,7 +5,7 @@ const presets = {
   low: { cam: [426, 240, 12, 180000], screen: [854, 480, 18, 850000] },
 }
 
-export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, onSpeaking, notify }) {
+export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, onChange, onSpeaking, notify }) {
   const local = {},
     busy = {}
   let preset = localStorage.nobarLow === '1' ? presets.low : presets.normal
@@ -57,11 +57,15 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   // the server says who may show a screen; a peer's own claim is not enough
   let sharerId
   const remoteSharer = () => links.get(sharerId)
+  // a phone in the background mutes its camera: tell friends it is off instead of sending black
+  const on = (name) => !!local[name] && !(name === 'cam' && (local.cam.raw ?? local.cam).muted)
   // which slots are live, sent over 'rtc' because receiver.track.muted is unreliable
-  const active = () => Object.fromEntries(slots.map((n) => [n, !!local[n]]))
+  const active = () => Object.fromEntries(slots.map((n) => [n, on(n)]))
+  // short fixed words for the server log, to tell network trouble from camera trouble
+  const report = (what) => send({ type: 'diag', what })
 
   const changed = () => {
-    onChange({ mic: !!local.mic, cam: !!local.cam, screen: !!local.screen })
+    onChange({ mic: !!local.mic, cam: on('cam'), screen: !!local.screen })
     globalThis.dispatchEvent?.(new Event('nobar:devices'))
   }
   const rtc = (to, data) => send({ type: 'rtc', to, ...data })
@@ -70,6 +74,9 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   function showLocal() {
     localVideo.srcObject = stream(local.cam ? [local.cam] : [])
     showRemote()
+  }
+  function tell() {
+    for (const id of links.keys()) rtc(id, { active: active() })
   }
   // Only tracks the person is sending: a video track without frames can stall audio playback
   function live(link, ...ids) {
@@ -91,7 +98,11 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
     }
   }
   function showRemote() {
-    for (const [id, link] of links) assign(videoFor(id), live(link, 0, 1))
+    // sound and picture have their own elements, so a stalled or swapped camera never cuts the voice
+    for (const [id, link] of links) {
+      assign(audioFor(id), live(link, 0))
+      assign(videoFor(id), link.lost ? [] : live(link, 1))
+    }
     const sharer = remoteSharer()?.flags.screen && remoteSharer()
     // Own screen is previewed without audio, to avoid echo
     assign(screenVideo, local.screen ? [local.screen] : sharer ? live(sharer, 2, 3) : [])
@@ -129,8 +140,17 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
           notify(name === 'mic' ? 'Mikrofon terputus.' : 'Kamera terputus.')
         }
       }
+    if (track && name === 'cam') {
+      const raw = track.raw ?? track
+      raw.onmute = raw.onunmute = () => {
+        if (local.cam !== track) return
+        if (raw.muted) report('camera-muted')
+        tell()
+        changed()
+      }
+    }
     attach(name)
-    for (const id of links.keys()) rtc(id, { active: active() })
+    tell()
     showLocal()
   }
   function stopScreen() {
@@ -176,6 +196,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
         raw.stop()
         stop()
       }
+      out.raw = raw
       out.getSettings = () => raw.getSettings()
       out.applyConstraints = (c) => raw.applyConstraints(c)
       raw.onended = () => out.onended?.()
@@ -299,6 +320,47 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
     )
   }
 
+  // Packets keep coming but no new picture: this device cannot decode them, so ask for VP8
+  async function watch(link) {
+    const receiver = link.pc.getTransceivers()[1]?.receiver
+    if (!receiver || !link.flags.cam || link.vp8 || link.pc.connectionState !== 'connected') return
+    let now
+    for (const r of (await receiver.getStats()).values()) if (r.type === 'inbound-rtp') now = r
+    if (!now) return
+    const before = link.seen
+    link.seen = { bytes: now.bytesReceived, frames: now.framesDecoded }
+    link.stalls = before && now.bytesReceived > before.bytes && now.framesDecoded === before.frames ? link.stalls + 1 : 0
+    if (link.stalls < 2) return
+    link.vp8 = true
+    console.warn('camera stalled, asking for VP8')
+    report('camera-stalled')
+    restart(link)
+  }
+  setInterval(() => {
+    for (const link of links.values()) watch(link).catch(() => {})
+  }, 2000)
+
+  // A phone that was in the background may hand back a dead camera or mic: open it again
+  addEventListener('visibilitychange', () => {
+    if (document.hidden) return
+    setTimeout(async () => {
+      for (const name of ['mic', 'cam']) {
+        const old = local[name],
+          track = old?.raw ?? old
+        if (!track || busy[name] || (!track.muted && track.readyState === 'live')) continue
+        const id = track.getSettings().deviceId
+        // the old track must be closed first, or the browser hands the same dead source back
+        track.stop()
+        const ok = await replace(name, () => open(name, id), 'Kamera atau mikrofon gagal dibuka ulang.')
+        // a dead device must not stay marked as on
+        if (!ok && local[name] === old) {
+          set(name, null)
+          changed()
+        }
+      }
+    }, 1500)
+  })
+
   // Only the initiator offers, so offers never collide
   function restart(link) {
     if (links.get(link.id) !== link) return
@@ -315,14 +377,15 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
       clearTimeout(link.timer)
       link.pc.close()
       assign(videoFor(key), [])
+      assign(audioFor(key), [])
     }
     showRemote()
   }
 
   // H.264 is encoded and decoded in hardware on phones, so they stay cool. Firefox asks for VP8:
   // its H.264 picture freezes when the sender swaps the track, as camera backgrounds do.
-  function preferCodec(p) {
-    const wanted = /Firefox\//.test(navigator.userAgent) ? 'video/VP8' : 'video/H264'
+  function preferCodec(p, vp8) {
+    const wanted = vp8 || /Firefox\//.test(navigator.userAgent) ? 'video/VP8' : 'video/H264'
     const all = window.RTCRtpReceiver?.getCapabilities?.('video')?.codecs
     if (!all) return
     const sorted = [...all].sort((a, b) => (b.mimeType === wanted) - (a.mimeType === wanted))
@@ -353,10 +416,13 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
       if (state === 'connected') {
         if (link.lost) notify('Tersambung kembali.')
         link.lost = false
+        showRemote()
         cap(p)
       } else if (state === 'failed' || state === 'disconnected') {
         if (!link.lost) notify('Koneksi terputus, mencoba menyambung ulang…')
         link.lost = true
+        report('call-' + state)
+        showRemote()
         // retry until the state changes; slow enough for the server's rate limit
         const retry = () => {
           restart(link)
@@ -368,7 +434,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
     if (isInitiator) {
       p.onnegotiationneeded = async () => {
         try {
-          preferCodec(p)
+          preferCodec(p, link.vp8)
           await p.setLocalDescription()
           if (current()) rtc(id, { description: p.localDescription.toJSON(), active: active() })
         } catch {
@@ -406,7 +472,7 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
           return t.sender.replaceTrack(local[slots[i]] ?? null)
         }),
       )
-      preferCodec(p)
+      preferCodec(p, link.vp8)
       await p.setLocalDescription()
       if (!current()) return
       rtc(link.id, { description: p.localDescription.toJSON(), active: active() })
@@ -437,8 +503,10 @@ export function createRTC({ send, localVideo, videoFor, screenVideo, onChange, o
   const meters = new Map()
   const wake = () => {
     audio ??= new AudioContext()
-    if (audio.state === 'suspended') audio.resume()
+    if (audio.state !== 'running') audio.resume().catch(() => {})
   }
+  // on touch screens only the end of a tap counts as permission to make sound
+  addEventListener('click', wake, true)
   addEventListener('pointerdown', wake, true)
   addEventListener('keydown', wake, true)
   const samples = new Float32Array(512)

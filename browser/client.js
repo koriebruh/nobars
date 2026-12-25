@@ -6,6 +6,35 @@ export const needsVp8 = () => /Firefox\//.test(navigator.userAgent)
 // Sound passes through the audio queue, so the picture waits this long to stay in sync with it.
 const PICTURE_DELAY = 60
 
+// A mute button with a slider. Muting keeps the level; dragging to zero is muting.
+// waiting: the browser holds the sound back until a tap. It looks muted, and a tap brings sound.
+export function soundControl({ button, slider, icon, level, apply, waiting = () => false }) {
+  let muted = false,
+    kept = level
+  function show() {
+    const silent = muted || waiting()
+    apply(level, muted)
+    slider.value = muted ? 0 : level
+    slider.style.setProperty('--v', slider.value * 100 + '%')
+    button.classList.toggle('silenced', silent)
+    button.title = silent ? 'Suarakan' : 'Bisukan'
+    button.replaceChildren(icon(silent ? 'volumeX' : 'volume2'))
+  }
+  button.onclick = () => {
+    muted = !muted && !waiting()
+    show()
+  }
+  slider.oninput = () => {
+    muted = +slider.value === 0
+    if (!muted) level = +slider.value
+    show()
+  }
+  // a drag to zero passes every low level on the way: unmute goes back to where the drag began
+  slider.onchange = () => (muted ? (level = kept) : (kept = level))
+  show()
+  return show
+}
+
 // The server sends one message per frame: [type][data], 0 = VP8 delta, 1 = VP8 key, 2 = Opus,
 // 3 = H.264 delta, 4 = H.264 key.
 // Frames are drawn as they arrive: no player buffer, no seeking.
@@ -18,6 +47,7 @@ function liveView(canvas, notify, onAudio, askVp8) {
     errors = 0,
     good = 0
   let video, audio, context, gain, output, speaker, nextAudio, needKey, stamp, active
+  let loudness = 1
 
   // remembered, because a reconnected socket has to ask again
   function needVp8() {
@@ -25,26 +55,32 @@ function liveView(canvas, notify, onAudio, askVp8) {
     askVp8()
   }
   function sound() {
-    if (context) return
+    if (context) return resume()
     context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
+    context.onstatechange = report
     gain = context.createGain()
+    gain.gain.value = loudness
     // Played through an <audio> element so the speaker picker can route it.
     output = context.createMediaStreamDestination()
     gain.connect(output)
     speaker = new Audio()
     speaker.id = 'webAudio'
     speaker.srcObject = output.stream
+    speaker.onplaying = speaker.onpause = report
     document.body.append(speaker)
     resume()
   }
+  // Sound needs both the context and the element; a browser can hold back either until a tap.
+  const audible = () => context.state === 'running' && !speaker.paused
+  function report() {
+    if (audible() || active) onAudio(!audible())
+  }
   function resume() {
-    context?.resume().catch(() => {})
-    speaker?.play().then(
-      () => onAudio(false),
-      (e) => e.name === 'NotAllowedError' && onAudio(true),
-    )
-    // resume() stays pending when autoplay is blocked, so check the state instead.
-    setTimeout(() => context && context.state !== 'running' && onAudio(true), 800)
+    if (audible()) return
+    context.resume().catch(() => {})
+    speaker.play().catch(() => {})
+    // resume() stays pending when autoplay is blocked, so look at the result instead.
+    setTimeout(report, 800)
   }
   function play(data) {
     if (context.state === 'running') {
@@ -144,12 +180,14 @@ function liveView(canvas, notify, onAudio, askVp8) {
     draw.clearRect(0, 0, canvas.width, canvas.height)
     canvas.dataset.frames = 0
   }
-  function mute(on) {
-    if (gain) gain.gain.value = on ? 0 : 1
-    if (!on) resume()
+  function volume(value) {
+    loudness = value
+    if (gain) gain.gain.value = value
   }
-  addEventListener('pointerdown', () => active && context && resume(), true)
-  return { receive, clear, reset, mute, sound }
+  // Not pointerdown: on touch screens only the end of a tap counts as permission to make sound.
+  for (const type of ['click', 'keydown'])
+    addEventListener(type, () => active && context && resume(), true)
+  return { receive, clear, reset, volume, sound }
 }
 
 export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect }) {
@@ -157,15 +195,24 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
     video = $('#webVideo'),
     address = $('#address'),
     search = $('#search')
-  let muted = false
-  function showMuted(on) {
-    $('#webMute').classList.toggle('silenced', on)
-    $('#webMute').replaceChildren(icon(on ? 'volumeX' : 'volume2'))
-  }
-  const view = liveView(video, notify, (blocked) => {
-    showMuted(blocked || muted)
+  let blocked = false
+  const view = liveView(video, notify, (on) => {
+    if (on === blocked) return
+    blocked = on
+    showSound()
     if (blocked) notify('Klik halaman sekali untuk mengaktifkan suara.')
   }, () => send({ type: 'codec', vp8: true }))
+  // A gain, not element.volume, so this slider works on iPhone too.
+  const showSound = soundControl({
+    button: $('#webMute'),
+    slider: $('#webVolume'),
+    icon,
+    level: 1,
+    apply: (level, muted) => view.volume(muted ? 0 : level),
+    waiting: () => blocked,
+  })
+  // without a decoder there is no sound to control
+  $('#webMute').hidden = $('#webVolume').hidden = !window.AudioDecoder
   const command = (action, extra = {}) => send({ type: 'browser', action, ...extra })
   let active = false,
     current = '',
@@ -208,11 +255,6 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
   for (const b of document.querySelectorAll('[data-site]')) b.onclick = () => open(b.dataset.site)
   for (const b of document.querySelectorAll('[data-nav]')) b.onclick = () => command(b.dataset.nav)
   $('#webFull').onclick = () => fullscreen(web)
-  $('#webMute').onclick = () => {
-    muted = !muted
-    view.mute(muted)
-    showMuted(muted)
-  }
   // Local only: the session and its audio keep running.
   const minimize = (on) => document.body.classList.toggle('webmin', on)
   $('#webMin').onclick = () => minimize(true)
@@ -294,11 +336,12 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
     }
   }
   $('#webKeyboard').onclick = () => {
-    const text = prompt('Ketik teks untuk kolom yang dipilih di halaman')
-    if (text) {
-      command('text', { text: text.slice(0, 2048) })
-      command('key', { key: 'Enter' })
-    }
+    const text = prompt('Teks untuk kolom yang dipilih di halaman. Kosongkan lalu OK untuk menekan Enter.')
+    if (text === null) return
+    if (!text) return command('key', { key: 'Enter' })
+    // replaces what the field holds, so a typo is fixed by typing again
+    command('key', { key: 'Control+a' })
+    command('text', { text: text.slice(0, 2048) })
   }
   let tabsKey = '',
     controller = false,
@@ -342,7 +385,7 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
   function permissions(roles) {
     controller = roles.control
     for (const el of document.querySelectorAll(
-      '#tabBar button,#web [data-nav],#web select,#webKeyboard,#address,#addressForm button',
+      '#tabBar button:not(#webMute),#web [data-nav],#web select,#webKeyboard,#address,#addressForm button',
     ))
       el.disabled = !roles.control
     $('#webClose').disabled = !(roles.control || roles.host)

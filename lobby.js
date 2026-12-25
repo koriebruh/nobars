@@ -4,34 +4,39 @@ export const randomId = () =>
 
 // Invitation and creator secrets live in fragments, never in HTTP request paths.
 export function enterRoom() {
-  const fragment = location.hash.slice(1)
+  // "<room>&server=<name>": the room lives on somebody's own computer, behind a quick tunnel
+  const [fragment, ...rest] = location.hash.slice(1).split('&')
+  const server = /^server=([a-z0-9-]{1,63})$/.exec(rest[0] || fragment)?.[1] || ''
+  const suffix = server ? '&server=' + server : ''
+  // a host key is only ever sent to the server its own link named
+  const creatorKey = 'nobarCreator' + server
   const lobby = document.querySelector('#lobby')
   const incoming = token.test(fragment)
   if (/^host=[a-f0-9]{64}$/.test(fragment)) {
-    sessionStorage.nobarCreator = fragment.slice(5)
-    history.replaceState(null, '', '/')
+    sessionStorage[creatorKey] = fragment.slice(5)
+    history.replaceState(null, '', server ? '/#server=' + server : '/')
   }
   addEventListener('hashchange', () => location.reload())
   if (incoming) {
     lobby.remove()
     document.body.classList.remove('landing')
-    return Promise.resolve(fragment)
+    return Promise.resolve({ key: fragment, server, creatorKey })
   }
   const field = document.querySelector('#inviteURL')
   document.querySelector('#joinRoom').onsubmit = (e) => {
     e.preventDefault()
     const value = field.value.trim(),
-      id = value.split('#').pop()
-    if (!token.test(id)) {
+      hash = value.split('#').pop()
+    if (!token.test(hash.split('&')[0])) {
       field.setCustomValidity('Tempel link undangan Nobar yang lengkap.')
       field.reportValidity()
       return
     }
-    location.hash = id
+    location.hash = hash
   }
   field.oninput = () => field.setCustomValidity('')
   const create = document.querySelector('#createRoom')
-  if (NOBAR_CLOUD && !sessionStorage.nobarCreator) {
+  if (NOBAR_CLOUD && !sessionStorage[creatorKey]) {
     create.hidden = true
     document.querySelector('#intro').textContent = 'Masukkan link undangan dari pembuat ruang.'
   }
@@ -39,10 +44,10 @@ export function enterRoom() {
     create.onclick = () => {
       const key = randomId()
       sessionStorage['create-' + key] = '1'
-      history.replaceState(null, '', '/#' + key)
+      history.replaceState(null, '', '/#' + key + suffix)
       lobby.remove()
       document.body.classList.remove('landing')
-      resolve(key)
+      resolve({ key, server, creatorKey })
     }
   })
 }

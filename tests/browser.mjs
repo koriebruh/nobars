@@ -32,7 +32,7 @@ try {
   await host.click('#access')
   await host.getByText(/Berikan kontrol/).click()
   await peer.waitForSelector('#self #access')
-  assert.ok(await host.isDisabled('#address'))
+  assert.ok(await host.isEnabled('#address'), 'the owner lost control by sharing it')
   for (const p of [host, peer])
     await p.waitForFunction(() => document.querySelector('#webVideo').height === 720)
   await peer.fill('#address', 'https://www.bing.com')

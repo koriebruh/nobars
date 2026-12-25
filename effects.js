@@ -47,11 +47,18 @@ export async function createEffect(track, mode) {
     asked = performance.now()
     heldCtx.drawImage(video, 0, 0, held.width, held.height)
     smallCtx.drawImage(held, 0, 0, small.width, small.height)
-    const frame = await createImageBitmap(small)
-    worker.postMessage(frame, [frame])
+    try {
+      const frame = await createImageBitmap(small)
+      worker.postMessage(frame, [frame])
+    } catch {
+      waiting = false // the next tick tries again
+    }
   }
   worker.onmessage = ({ data }) => {
-    if (data.error) return ready.reject(Error(data.error))
+    if (data.error) {
+      waiting = false
+      return ready.reject(Error(data.error))
+    }
     if (data.ready) return ask()
     waiting = false
     maskCtx.putImageData(new ImageData(data.mask, data.width, data.height), 0, 0)
@@ -98,6 +105,8 @@ export async function createEffect(track, mode) {
   }
   let shown = -1
   function draw() {
+    // phones pause this hidden video after an interruption, which would freeze or blacken the camera
+    if (video.paused) video.play().catch(() => {})
     // nothing is sent before the first mask, so the real room never flashes up
     if (!masked || video.readyState < 2) return
     if (video.currentTime !== seen) ask()

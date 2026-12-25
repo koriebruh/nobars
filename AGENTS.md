@@ -11,20 +11,23 @@ npm ci
 npm run browser        # build the Firefox image (nobar-gecko:local)
 npm run build          # bundles app.js and public/vision/*
 node server.mjs        # http://localhost:3000, localhost only unless public mode
-npm test               # unit and protocol tests, no server needed
+npm test               # unit and protocol tests, then test.mjs, which needs the server on port 3000
+npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
 `npm run test:playback` needs `sh tests/fixture/build.sh`.
 
 ## Map
 
 - `server.mjs` rooms, roles, message validation, static files. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
-- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `booth.js` photo booth,
+- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
   `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
   The server reads `layout.json` at startup, so restart after adding a theme.
+- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel.
+  `build.mjs` patches `server.mjs` by exact text and fails if that text changes.
 
 ## Rules
 

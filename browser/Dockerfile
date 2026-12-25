@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     xvfb xdotool openbox ffmpeg pulseaudio pulseaudio-utils socat ca-certificates \
     libgtk-3-0 libasound2 libdbus-glib-1-2 libx11-xcb1 libxt6 libgl1 libgl1-mesa-dri \
     fonts-liberation fonts-noto-color-emoji fonts-noto-cjk fonts-dejavu-core \
+    $([ "$(dpkg --print-architecture)" = amd64 ] && echo intel-media-va-driver) \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=gecko /opt/gecko /opt/gecko

@@ -1,10 +1,11 @@
 import { directSource } from './media'
 import { enterRoom, randomId } from './lobby'
+import { createVolume, heard } from './volume'
 import icons from './icons'
 import { photoBooth } from './booth'
 import { createRTC } from './rtc'
 import { setupDevices, backgrounds, chooseBackdrop } from './devices'
-import { browserUI, needsVp8 } from './browser/client'
+import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
 const icon = (name) => {
@@ -39,7 +40,7 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
-const key = await enterRoom()
+const { key, server, creatorKey } = await enterRoom()
 let invitation = location.href
 all('.invite').forEach(
   (b) =>
@@ -65,7 +66,6 @@ let name = localStorage.nobarName || 'Kamu',
   peers = new Map(), // the other people in the room, by id
   maxUsers = 4,
   myId,
-  peerVolume = 1,
   local = { cam: false, mic: false, screen: false },
   remoteScreen = false,
   ice,
@@ -111,19 +111,27 @@ function addPeer(p) {
   if (tileOf(p.id)) return
   const tile = Object.assign(document.createElement('div'), { className: 'tile peer', id: 'peer-' + p.id })
   tile.innerHTML =
-    '<video autoplay playsinline hidden></video><div class="peerIcon"></div><span class="tag"><i></i><span></span></span><button class="expand" title="Menu orang ini"></button>'
-  const video = tile.querySelector('video')
-  video.volume = peerVolume
+    '<video autoplay muted playsinline hidden></video><audio class="voice" autoplay></audio><div class="peerIcon"></div><span class="tag"><i></i><span></span></span><button class="expand" title="Menu orang ini"></button>'
+  tile.dataset.uid = p.uid
+  const video = tile.querySelector('video'),
+    voice = tile.querySelector('.voice')
+  // the avatar stays until there is a picture to show, never a black card
+  video.onloadeddata = () => video.classList.add('ready')
+  video.onemptied = () => video.classList.remove('ready')
+  // a new track, or a reconnect, keeps the volume chosen for this person
+  voice.onloadstart = () => hear(tile)
+  hear(tile)
   tile.querySelector('.tag i').replaceWith(icon('micOff'))
   wireMenu(tile)
   $('#other').before(tile)
   addPin(tile)
-  mountDevices.route(video)
+  mountDevices.route(voice)
 }
 function removePeer(id) {
   if (document.body.dataset.pin === 'peer-' + id) pin('')
   peers.delete(id)
   if (tileOf(id)?.contains(accessButton)) $('#self').append(accessButton)
+  if (tileOf(id)) hear.stop(tileOf(id))
   tileOf(id)?.remove()
 }
 function paint(tile, p) {
@@ -175,7 +183,7 @@ function render() {
   $('#sync').hidden = sharing || !$('#status').classList.contains('connected')
   $('#shareTools').hidden = !sharing
   $('#shareStatus').textContent = roles.armed ? 'Kontrol tab aktif' : 'Berbagi layar'
-  $('#shareMute').hidden = !remoteScreen
+  $('#shareMute').hidden = $('#shareVolume').hidden = !remoteScreen
   $('#big').hidden = sharing || playing()
   navigation()
 }
@@ -183,6 +191,7 @@ const rtc = createRTC({
   send,
   localVideo: $('#local'),
   videoFor: (id) => tileOf(id)?.querySelector('video'),
+  audioFor: (id) => tileOf(id)?.querySelector('.voice'),
   screenVideo: $('#screen'),
   notify,
   onSpeaking: (who, on) => (who === 'self' ? $('#self') : tileOf(who))?.classList.toggle('speaking', on),
@@ -193,9 +202,6 @@ const rtc = createRTC({
     render()
   },
 })
-document.addEventListener('click', () => {
-  for (const v of all('.peer video, #screen')) if (v.srcObject && v.paused) v.play().catch(() => {})
-})
 $('#mic').onclick = () => rtc.toggleMic()
 $('#cam').onclick = () => rtc.toggleCam()
 $('#share').onclick = () => {
@@ -203,6 +209,7 @@ $('#share').onclick = () => {
   return local.screen || can() ? rtc.toggleScreen() : access()
 }
 function chat(open) {
+  if (open) document.body.classList.remove('cinema')
   document.body.classList.toggle('closed', !open)
   $('#chat').classList.toggle('active', open)
   if (open) {
@@ -261,10 +268,11 @@ $('#emoji').onclick = () => {
   })
 }
 const mountDevices = setupDevices({ rtc, notify })
+const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
     'Pengaturan',
-    '<button class="secondary" id="rename">Ubah nama kamu</button><label>Volume suara teman</label><input type="range" min="0" max="1" step=".01"><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
+    '<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
   )
   const slot = document.createElement('div')
   content.prepend(slot)
@@ -272,12 +280,6 @@ $('#settings').onclick = () => {
   $('#low').checked = localStorage.nobarLow === '1'
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
   $('#rename').onclick = () => edit(false)
-  const input = $('#content input[type=range]')
-  input.value = peerVolume
-  input.oninput = () => {
-    peerVolume = +input.value
-    for (const v of all('.peer video')) v.volume = peerVolume
-  }
 }
 const deviceMenu = $('#deviceMenu')
 for (const kind of ['mic', 'cam'])
@@ -295,7 +297,9 @@ function exit(title) {
   done = true
   send({ type: 'exit' })
   ws.close()
+  clearTimeout(giveUp)
   rtc.stop()
+  booth.close()
   movie.pause()
   yt?.pauseVideo?.()
   modal(
@@ -334,6 +338,20 @@ const playDirect = (source) => {
   if (can()) update(0, true, source)
 }
 const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon })
+// the end of a tap is what counts as permission; iOS does not send a click for every tap
+for (const type of ['click', 'pointerup'])
+  document.addEventListener(type, () => {
+    for (const v of all('.peer video, .peer audio, #screen'))
+      if (v.srcObject && v.paused) v.play().catch(() => {})
+    stayAwake()
+  })
+// the shared browser is a canvas, so a phone does not know anything is playing and locks itself
+let wake
+async function stayAwake() {
+  if (done || document.hidden || (wake && !wake.released)) return
+  if (!peers.size && !src && !web.active) return
+  wake = await navigator.wakeLock?.request('screen').catch(() => undefined)
+}
 for (const id of ['#webSpeed', '#speed']) {
   for (const n of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
     $(id).add(new Option(n + '×', String(n), n === 1, n === 1))
@@ -410,7 +428,8 @@ function load(url) {
         },
         onError: (e) => {
           if (src !== 'yt:' + id) return
-          if (!can()) return notify('YouTube gagal diputar (' + e.data + ').')
+          // only one person starts the fallback, or two browsers are started and one is thrown away
+          if (roles.holder !== myId) return notify('YouTube gagal diputar (' + e.data + ').')
           // Embed refused: open the watch page in the shared browser instead.
           notify('Video ini tidak bisa diputar langsung. Membuka lewat browser bersama…')
           send({ type: 'ytfail', src })
@@ -434,6 +453,7 @@ function load(url) {
   }
 }
 function apply(force) {
+  if (done) return // the exit dialog is up: nothing may start playing behind it
   if (!state || !src) {
     draw()
     return
@@ -506,27 +526,61 @@ timeline.onchange = () => {
   seeking = false
   update(+timeline.value, state.play)
 }
-for (const s of ['#big', '#play', '#movie']) $(s).onclick = toggle
-function volume() {
-  const v = +$('#volume').value
-  movie.volume = v
-  if (ytReady) yt.setVolume(v * 100)
-  if (!local.screen) screen.volume = v
-  $('#volume').style.setProperty('--v', v * 100 + '%')
-  $('#sound').replaceChildren(icon(v ? 'volume2' : 'volumeX'))
-}
-$('#volume').oninput = volume
-$('#sound').onclick = () => {
-  $('#volume').value = +$('#volume').value ? 0 : 0.8
-  volume()
-}
-volume()
+for (const s of ['#big', '#play']) $(s).onclick = toggle
+// on a touch screen a tap on the picture only reveals the controls
+movie.onclick = () => matchMedia('(hover: hover)').matches && toggle()
+// iOS only moves a slider from near its thumb, so a tap elsewhere on the timeline seeks here
+timeline.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch' || timeline.disabled) return
+  const box = timeline.getBoundingClientRect()
+  timeline.value = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * timeline.max
+  timeline.onchange()
+})
+// iPhone ignores element.volume, also inside the YouTube player, but obeys muted: silence always
+// uses muted, and the sliders are hidden there. A write reads back at first and is undone by a
+// later task (setVolume in WebKit's HTMLMediaElement.cpp), so the answer has to wait.
+// Files from other sites cannot go through Web Audio instead: without CORS they turn silent.
+const probe = new Audio()
+probe.volume = 0.5
+setTimeout(() => document.body.classList.toggle('fixedVolume', probe.volume !== 0.5), 100)
+const volume = soundControl({
+  button: $('#sound'),
+  slider: $('#volume'),
+  icon,
+  level: 0.8,
+  apply(level, muted) {
+    movie.volume = level
+    movie.muted = muted
+    if (!ytReady) return
+    yt.setVolume(Math.round(level * 100))
+    // isMuted() lags behind on phones, so never ask it
+    if (muted) yt.mute()
+    else yt.unMute()
+  },
+})
+// A friend's shared screen has its own control: the player's is hidden while someone shares.
+soundControl({
+  button: $('#shareMute'),
+  slider: $('#shareVolume'),
+  icon,
+  level: 0.8,
+  apply(level, muted) {
+    screen.volume = level
+    screen.muted = muted
+  },
+})
 function fullscreen(el) {
   if (document.fullscreenElement) return document.exitFullscreen()
   if (el.requestFullscreen) return el.requestFullscreen().catch(() => notify('Layar penuh tidak tersedia'))
-  const video = el.querySelector('video')
-  if (video?.webkitEnterFullscreen) video.webkitEnterFullscreen()
-  else notify('Layar penuh tidak tersedia di perangkat ini')
+  // iPhone has no fullscreen for anything but a camera video: fill the page instead
+  const camera = el.classList.contains('tile') && el.querySelector('video')
+  if (camera?.webkitEnterFullscreen) return camera.webkitEnterFullscreen()
+  el.classList.add('fill')
+  el.append(exitFull)
+}
+function unfill() {
+  document.querySelector('.fill')?.classList.remove('fill')
+  if (!document.fullscreenElement) exitFull.remove()
 }
 // One exit button that follows whatever element is fullscreen (player, browser, camera)
 const exitFull = document.createElement('button')
@@ -535,7 +589,8 @@ exitFull.title = 'Keluar layar penuh'
 exitFull.append(icon('minimize'), 'Keluar layar penuh')
 exitFull.onclick = (e) => {
   e.stopPropagation()
-  document.exitFullscreen()
+  if (document.fullscreenElement) document.exitFullscreen()
+  else unfill()
 }
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) document.fullscreenElement.append(exitFull)
@@ -560,14 +615,7 @@ $('#back').onclick = async () => {
 }
 $('#full').onclick = $('#shareFull').onclick = () => fullscreen(player)
 $('#shareStatus').onclick = () => access()
-$('#shareMute').onclick = () => {
-  screen.muted = !screen.muted
-  $('#shareMute').replaceChildren(icon(screen.muted ? 'volumeX' : 'volume2'))
-}
-$('#theater').onclick = () => {
-  chat(document.body.classList.contains('cinema'))
-  document.body.classList.toggle('cinema')
-}
+$('#theater').onclick = () => chat(!document.body.classList.toggle('cinema'))
 // YouTube search runs on the server: no shared browser needed to find a video.
 let ytQuery = '',
   ytItems = [],
@@ -637,6 +685,7 @@ function youtubeSearch() {
       dialog.close()
       return playDirect(source)
     }
+    input.blur() // or the keyboard stays over the results
     ytQuery = value
     ytItems = []
     $('#ytResults').textContent = 'Mencari…'
@@ -701,7 +750,11 @@ $('#self').append(accessButton)
 function access() {
   modal('Kontrol ruang', '<p></p>')
   $('#content p').textContent =
-    (roles.control ? 'Kamu memegang kontrol. ' : 'Kontrol dipegang temanmu. ') +
+    (roles.holder === myId
+      ? 'Kamu memegang kontrol. '
+      : roles.host
+        ? 'Kontrol dipegang temanmu, kamu tetap bisa mengatur. '
+        : 'Kontrol dipegang temanmu. ') +
     (roles.host
       ? 'Sebagai host, kamu bisa memberikan atau mengambil kembali kontrol kapan saja.'
       : 'Hanya host yang bisa memindahkan kontrol.')
@@ -716,7 +769,7 @@ function access() {
     content.append(b)
   }
   if (roles.host) {
-    if (!roles.control) action('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
+    if (roles.holder !== myId) action('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     for (const p of peers.values())
       if (p.id !== roles.holder)
         action('Berikan kontrol ke ' + p.name, () => send({ type: 'grant', to: p.id }))
@@ -752,7 +805,7 @@ addEventListener('message', (e) => {
 })
 screen.tabIndex = 0
 function interactive() {
-  return roles.control && roles.shared === 'peer' && roles.armed
+  return roles.holder === myId && roles.shared === 'peer' && roles.armed
 }
 screen.onclick = (e) => {
   if (!interactive()) return fullscreen(player)
@@ -783,10 +836,9 @@ function permissions(m) {
   $('#watchOnly').hidden = m.control
   $('#speed').disabled = !m.control
   remoteScreen = m.shared === 'peer'
-  accessButton.querySelector('span').textContent = m.control ? 'Kontrol' : m.host ? 'Host' : 'Penonton'
+  accessButton.querySelector('span').textContent = m.control || peers.size ? 'Kontrol' : 'Penonton'
   accessButton.title = 'Kontrol ruang'
-  ;((!m.control && tileOf(m.holder)) || $('#self')).append(accessButton)
-  if (!m.control && peers.size) accessButton.querySelector('span').textContent = 'Kontrol'
+  ;((m.holder !== myId && tileOf(m.holder)) || $('#self')).append(accessButton)
   timeline.disabled = !m.control
   $('#room').disabled = !m.host
   $('#source').title = m.shared ? 'Kontrol layar' : m.control ? 'Pilih tontonan' : 'Kontrol ruang'
@@ -817,43 +869,79 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
+    // back from another app: reconnect now, not after the back-off
+    if (ws?.readyState === 3 && !done) {
+      clearTimeout(retry)
+      connect()
+    }
+    stayAwake()
     ping()
     if (state && playing()) apply(true)
   }
 })
+// a phone that changed networks can hold a socket that is dead but not closed
+let unanswered = 0,
+  retry
 function ping() {
+  if (ws?.readyState !== 1) return
+  if (++unanswered > 3) {
+    const dead = ws,
+      lost = dead.onclose
+    dead.onclose = dead.onmessage = null
+    dead.close()
+    return lost({ code: 1006 })
+  }
   send({ type: 'ping', time: Date.now() })
 }
-let previouslyConnected = false,
-  retryDelay = 1200
+let asked = false,
+  previouslyConnected = false,
+  retryDelay = 1200,
+  giveUp
+const tabId = randomId()
 function connect() {
-  const backend = NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
+  if (done) return
+  unanswered = 0
+  const backend = server
+    ? 'wss://' + server + '.trycloudflare.com'
+    : NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
   ws = new WebSocket(backend + '/room')
   const id = 'seat-' + key
-  ws.onopen = () =>
+  ws.onopen = () => {
     send({
       type: 'auth',
       room: key,
       create: sessionStorage['create-' + key] === '1',
-      creator: sessionStorage['create-' + key] === '1' ? sessionStorage.nobarCreator : undefined,
-      token: (sessionStorage[id] ??= randomId()),
+      creator: sessionStorage['create-' + key] === '1' ? sessionStorage[creatorKey] : undefined,
+      // one seat per person and browser, so a new or reloaded tab never shows up twice
+      token: (localStorage[id] ??= randomId()),
+      tab: tabId,
       vp8: needsVp8(),
+      // an automatic retry takes over its own dead socket, but never the seat of a newer tab,
+      // even when that happens before the first answer
+      rejoin: asked,
     })
+    asked = true
+  }
   ws.binaryType = 'arraybuffer'
   ws.onmessage = (e) => {
+    unanswered = 0
     if (typeof e.data !== 'string') return web.receive(e.data)
     const m = JSON.parse(e.data)
     switch (m.type) {
       case 'init':
         previouslyConnected = true
+        clearTimeout(giveUp)
+        giveUp = null
         retryDelay = 1200
         delete sessionStorage['create-' + key]
         if (NOBAR_CLOUD) delete sessionStorage.nobarCreator
-        if (m.publicOrigin) invitation = m.publicOrigin + '/#' + key
+        // a room on a friend's server is invited from the page we are on, which names that server
+        if (m.publicOrigin && !server) invitation = m.publicOrigin + '/#' + key
         offset = m.now - Date.now()
         ice = m.iceServers
         myId = m.id
         maxUsers = m.max
+        rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
         $('#status span').textContent = 'Terhubung'
@@ -876,12 +964,8 @@ function connect() {
         const gone = peers.get(m.id)?.name || 'Teman'
         rtc.disconnect(m.id)
         removePeer(m.id)
-        if (peers.size) notify(gone + ' keluar.')
-        else {
-          bridge('stop')
-          rtc.stop()
-          notify('Teman keluar. Kamera, mikrofon, dan berbagi layar dihentikan.')
-        }
+        // your own camera, mic and share stay as they are: the friend may be back in a moment
+        notify(gone + ' keluar.')
         render()
         break
       }
@@ -906,7 +990,7 @@ function connect() {
         rtc.signal(m)
         break
       case 'input':
-        if (local.screen && roles.armed && !roles.control) bridge('input', { event: m.event })
+        if (local.screen && roles.armed) bridge('input', { event: m.event })
         break
       case 'stopShare':
         if (local.screen) rtc.toggleScreen()
@@ -958,21 +1042,22 @@ function connect() {
     web.disconnected()
     web.status({ active: false })
     if (done) return
-    if (e.code === 4004) {
-      if (previouslyConnected) return setTimeout(connect, 2200)
-      delete sessionStorage[id]
-      return connect()
-    }
+    if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
+    if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')
     if (e.code === 4008) return exit('Terlalu banyak permintaan. Coba gabung lagi.')
     if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
     if (e.code === 4002 || e.code === 4003)
       return exit(e.code === 4002 ? 'Ruang sudah penuh' : 'Akses ditolak')
-    rtc.stop()
+    // only the calls drop; camera and mic keep running for the reconnect, but not for ever
+    giveUp ??= setTimeout(() => rtc.stop(), 120000)
+    if ($('#status').classList.contains('connected')) notify('Koneksi terputus, menyambung ulang…')
+    rtc.disconnect()
     for (const id of [...peers.keys()]) removePeer(id)
     render()
     $('#status').classList.remove('connected')
     $('#status span').textContent = 'Menyambung ulang…'
-    setTimeout(connect, retryDelay)
+    clearTimeout(retry)
+    retry = setTimeout(connect, retryDelay)
     retryDelay = Math.min(15000, retryDelay * 1.7)
   }
 }
@@ -1031,6 +1116,10 @@ function lounge() {
   const resting = !stageOpen && !busy
   if (resting && document.body.dataset.pin) pin('')
   document.body.classList.toggle('lounge', resting)
+  // nothing on the stage: theater mode and a filled player would leave a blank page
+  const filled = document.querySelector('.fill')
+  if (filled && (filled.hidden || (filled === player && (web.active || (!src && !roles.shared))))) unfill()
+  if (!src || web.active || roles.shared) document.body.classList.remove('cinema')
   const button = $('#webPower')
   button.classList.toggle('active', !resting)
   button.title = resting ? 'Buka browser' : 'Tutup browser'
@@ -1060,7 +1149,6 @@ new MutationObserver(() => {
 }).observe($('#web'), { attributes: true, attributeFilter: ['hidden'] })
 
 // Right click (or the three dots, or a long press) on a person.
-const volumes = new Map()
 function menuButton(text, fn) {
   const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text })
   b.onclick = () => {
@@ -1075,25 +1163,34 @@ function tileMenu(tile, x, y) {
     who = self ? name : tile.querySelector('.tag span').textContent
   deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
   if (!self) {
-    const video = tile.querySelector('video')
-    const slider = Object.assign(document.createElement('input'), {
-      type: 'range',
-      min: 0,
-      max: 1,
-      step: 0.01,
-      value: video.muted ? 0 : video.volume,
-    })
+    const uid = tile.dataset.uid,
+      sound = heard(uid)
+    const label = Object.assign(document.createElement('label'), { className: 'volumeLabel' }),
+      slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 200, step: 5 })
+    let mute
+    const show = () => {
+      label.textContent = 'Volume ' + (sound.muted ? 0 : Math.round(sound.level * 100)) + '%'
+      if (mute) mute.textContent = sound.muted ? 'Suarakan lagi' : 'Bisukan untukku'
+    }
+    slider.value = sound.muted ? 0 : sound.level * 100
+    slider.style.setProperty('--v', slider.value / 2 + '%')
     slider.setAttribute('aria-label', 'Volume ' + who)
     slider.oninput = () => {
-      video.muted = false
-      video.volume = +slider.value
-      volumes.set(id, video.volume)
+      // zero means muted, so unmuting returns to the level before
+      sound.muted = !+slider.value
+      if (+slider.value) sound.level = slider.value / 100
+      slider.style.setProperty('--v', slider.value / 2 + '%')
+      show()
+      hear(tile)
     }
-    deviceMenu.append(slider)
-    menuButton(video.muted ? 'Suarakan lagi' : 'Bisukan untukku', () => {
-      video.muted = !video.muted
-      tile.classList.toggle('silenced', video.muted)
+    show()
+    deviceMenu.append(label, slider)
+    menuButton('Bisukan untukku', () => {
+      sound.muted = !sound.muted
+      hear(tile)
     })
+    mute = deviceMenu.lastElementChild
+    show()
   } else {
     menuButton(local.mic ? 'Matikan mikrofon' : 'Nyalakan mikrofon', () => rtc.toggleMic())
     menuButton(local.cam ? 'Matikan kamera' : 'Nyalakan kamera', () => rtc.toggleCam())
@@ -1104,7 +1201,7 @@ function tileMenu(tile, x, y) {
     })
     menuButton('Ganti nama', () => edit(false))
   }
-  if (self && !roles.control)
+  if (self && roles.holder !== myId)
     if (roles.host) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     else
       menuButton('Minta kontrol', () => {
@@ -1122,6 +1219,15 @@ function tileMenu(tile, x, y) {
     pin(document.body.dataset.pin === tile.id ? '' : tile.id)
   })
   menuButton('Layar penuh', () => fullscreen(tile))
+  if (!self && roles.host)
+    menuButton('Keluarkan dari ruang', () => {
+      modal('Keluarkan teman?', '<p></p><button class="primary">Keluarkan</button>')
+      $('#content p').textContent = who + ' tidak bisa masuk lagi dari browser yang sama.'
+      $('#content button').onclick = () => {
+        send({ type: 'kick', to: id })
+        dialog.close()
+      }
+    })
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'

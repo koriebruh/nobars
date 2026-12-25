@@ -32,6 +32,15 @@ let stamp = 0,
   previous
 onmessage = async ({ data: frame }) => {
   const segmenter = await model
+  try {
+    segment(segmenter, frame)
+  } catch (error) {
+    postMessage({ error: String(error) })
+  }
+  frame.close()
+}
+
+function segment(segmenter, frame) {
   stamp = Math.max(stamp + 1, performance.now())
   segmenter.segmentForVideo(frame, stamp, (result) => {
     const person = result.confidenceMasks.at(-1).getAsFloat32Array(),
@@ -44,5 +53,4 @@ onmessage = async ({ data: frame }) => {
     }
     postMessage({ mask, width: frame.width, height: frame.height }, [mask.buffer])
   })
-  frame.close()
 }

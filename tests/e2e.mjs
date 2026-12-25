@@ -108,7 +108,7 @@ try {
   await host.click('#access')
   await host.getByText(/Berikan kontrol/).click()
   await peer.waitForSelector('#self #access')
-  assert.ok(await host.isDisabled('#address'))
+  assert.ok(await host.isEnabled('#address'), 'the owner lost control by sharing it')
   await peer.fill('#address', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ')
   await peer.press('#address', 'Enter')
   for (const p of [host, peer]) await p.waitForSelector('#web', { state: 'hidden' })

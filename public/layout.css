@@ -558,6 +558,8 @@ body.lounge .peerIcon {
   body.lounge main .cams > div.tile.tile {
     width: auto;
     height: auto;
+    /* without this a card is only as tall as what is inside: a friend's was a 2px line */
+    align-self: stretch;
   }
 }
 
@@ -571,8 +573,71 @@ body.lounge .peerIcon {
 .tile.silenced .tag::before {
   content: '🔇';
 }
+#deviceMenu .volumeLabel {
+  display: block;
+  padding: 4px 8px 0;
+}
 #deviceMenu input[type='range'] {
   width: calc(100% - 16px);
-  margin: 4px 8px 8px;
-  --v: 100%;
+  height: 28px;
+  margin: 2px 8px 6px;
+  touch-action: none;
+  background: linear-gradient(to right, var(--accent) var(--v), var(--line) var(--v)) center/100% 6px no-repeat;
+}
+/* the default thumb is white, which disappears on the menu */
+#deviceMenu input[type='range']::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+}
+#deviceMenu input[type='range']::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* a friend's camera shows only once it has a picture; the avatar is underneath */
+.tile.peer video:not(.ready) {
+  opacity: 0;
+}
+
+/* phone on its side: two faces side by side, or the chat has no room for its message box */
+@media (max-height: 500px) and (orientation: landscape) {
+  body:not(.closed):not(.lounge) main .tile:not(.stage) {
+    grid-column: span 1;
+  }
+}
+
+/* stands in for fullscreen where the browser has none */
+.fill {
+  position: fixed !important;
+  inset: 0;
+  z-index: 50;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: #000;
+}
+/* a finger needs more than the arrows and the handle show */
+@media (pointer: coarse) {
+  #dockHandle::before {
+    content: '';
+    position: absolute;
+    inset: -20px -12px -2px;
+  }
+  /* switching the browser off for everyone must not sit against Back */
+  #webClose {
+    margin-right: 10px;
+  }
+}
+/* where there is no screen share (every phone) its place goes to the mic and camera arrows */
+@media (pointer: coarse) {
+  footer:has(#share[hidden]) .split .caret {
+    width: 26px;
+  }
 }

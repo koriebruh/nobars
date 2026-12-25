@@ -282,9 +282,7 @@ input[type='range']::-webkit-slider-thumb {
   height: 13px;
 }
 #volume {
-  width: 78px;
   --accent: white;
-  --v: 80%;
   margin-left: -6px;
 }
 #clock {
@@ -553,9 +551,6 @@ h2 {
 @media (max-width: 850px) {
   body {
     min-height: 520px;
-  }
-#volume {
-    display: none;
   }
   aside {
     flex: 1;
@@ -966,4 +961,19 @@ h2,
 legend {
   font-weight: 400;
   font-synthesis: none;
+}
+
+/* iOS zooms the whole page on a field with smaller text than this, and stays zoomed */
+@media (pointer: coarse) {
+  input:not([type='range']),
+  select {
+    font-size: 16px !important;
+  }
+}
+/* hidden controls must not catch the tap that reveals them */
+@media (hover: none) {
+  .playing:not(:hover, :focus-within, .reveal) :is(#controls, #playerNav),
+  .playing:not(:hover, .reveal) #sync {
+    pointer-events: none;
+  }
 }

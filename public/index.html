@@ -77,6 +77,16 @@
               <button id="shield" title="Blokir domain iklan dan pelacak" aria-pressed="true">
                 <i data-i="shield"></i><span>0</span>
               </button>
+              <button id="webMute" title="Bisukan"><i data-i="volume2"></i></button>
+              <input
+                id="webVolume"
+                type="range"
+                aria-label="Volume browser"
+                min="0"
+                max="1"
+                step=".01"
+                value="1"
+              />
             </div>
             <div class="toolbar">
               <button data-nav="close" id="webClose" title="Matikan browser">
@@ -95,7 +105,6 @@
               </form>
               <button id="webKeyboard" title="Masukkan teks"><i data-i="keyboard"></i></button>
               <select title="Kecepatan video halaman" id="webSpeed"></select>
-              <button id="webMute" title="Suara browser"><i data-i="volume2"></i></button>
               <button id="webMin" title="Kecilkan browser (suara tetap jalan)">
                 <i data-i="minimize"></i>
               </button>
@@ -115,8 +124,16 @@
           <video id="screen" autoplay playsinline hidden></video>
           <div id="shareTools" class="row" hidden>
             <button id="shareStatus"></button
-            ><button id="shareMute" title="Audio layar"><i data-i="volume2"></i></button
-            ><button id="shareFull" title="Layar penuh"><i data-i="maximize"></i></button>
+            ><button id="shareMute" title="Bisukan"><i data-i="volume2"></i></button
+            ><input
+              id="shareVolume"
+              type="range"
+              aria-label="Volume layar"
+              min="0"
+              max="1"
+              step=".01"
+              value=".8"
+            /><button id="shareFull" title="Layar penuh"><i data-i="maximize"></i></button>
           </div>
           <div id="playerNav">
             <button id="back" title="Kembali" hidden><i data-i="arrowLeft"></i>Kembali</button>
@@ -135,7 +152,7 @@
             />
             <div class="row">
               <button id="play" title="Putar"><i data-i="play"></i></button
-              ><button id="sound" title="Suara"><i data-i="volume2"></i></button
+              ><button id="sound" title="Bisukan"><i data-i="volume2"></i></button
               ><input
                 id="volume"
                 type="range"

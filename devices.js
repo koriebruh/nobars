@@ -319,6 +319,6 @@ export function setupDevices({ rtc, notify }) {
   document.addEventListener('play', (e) => route(e.target), true)
   refresh()
   mount.menu = menu
-  mount.route = (el) => route(el) // for video elements added after startup
+  mount.route = (el) => route(el) // for media elements added after startup
   return mount
 }

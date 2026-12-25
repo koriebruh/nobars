@@ -21,7 +21,7 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
       await delay(25)
     }
   }
-  async function join(id, code) {
+  async function join(id, code, extra = {}) {
     const s = new WebSocket(origin.replace('http', 'ws') + '/room', { origin })
     t.after(() => s.terminate())
     const inbox = []
@@ -36,7 +36,7 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
       assert.fail('No ' + type + ' message for ' + id)
     }
     await once(s, 'open')
-    send('auth', { room: 'f'.repeat(32), create: id === 'a', token: id.repeat(32) })
+    send('auth', { room: 'f'.repeat(32), create: id === 'a', token: id.repeat(32), ...extra })
     if (code) {
       assert.equal((await once(s, 'close'))[0], code)
       return
@@ -66,7 +66,6 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
   await a.wait('roles')
   assert.equal((await b.wait('roles')).control, false)
   await join('c', 4002)
-  await join('a', 4004)
   b.send('grant', { to: b.id })
   b.send('state', { pos: 10, src: '', play: true })
   b.send('title', { title: 'Invalid' })
@@ -86,7 +85,10 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
   assert.equal((await a.wait('roles')).shared, 'me')
   a.send('grant', { to: b.id })
   assert.equal((await b.wait('roles')).control, true)
-  assert.equal((await a.wait('roles')).control, false)
+  // delegating does not take the owner's own control away
+  const still = await a.wait('roles')
+  assert.equal(still.control, true)
+  assert.equal(still.holder, b.id)
   b.send('state', { src: '', pos: 2, play: true })
   b.send('input', { event: { kind: 'key', key: 'q' } })
   b.send('ping')
@@ -123,5 +125,12 @@ test('room roles, shared screen consent and reconnect', { timeout: 8000 }, async
   const c = await join('c')
   assert.equal((await c.wait('roles')).host, false)
   const host = await join('a')
+  // the same person in a newer tab replaces the older one instead of showing up twice
+  const replaced = join('a', undefined, { tab: '1'.repeat(32) })
+  const newer = await replaced
+  await host.wait('init').catch(() => {})
+  assert.equal((await c.wait('leave')).id, host.id)
+  await join('a', 4010, { rejoin: true, tab: '2'.repeat(32) })
+  assert.ok(newer.id !== host.id)
   assert.equal((await host.wait('roles')).host, true)
 })

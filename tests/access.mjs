@@ -11,7 +11,7 @@ test('Vercel frontend origin, private host, guest and stale invites', { timeout:
   const key = randomBytes(32).toString('hex')
   const port = 42000 + (process.pid % 10000)
   const server = spawn(process.execPath, ['server.mjs'], {
-    env: { ...process.env, PORT: port, NOBAR_PUBLIC_ORIGIN: origin, NOBAR_HOST_KEY: key, NOBAR_MAX_USERS: 2 },
+    env: { ...process.env, PORT: port, NOBAR_PUBLIC_ORIGIN: origin, NOBAR_HOST_KEY: key, NOBAR_MAX_USERS: 2, NOBAR_WEB_ORIGIN: 'https://web.invalid' },
     stdio: 'inherit',
   })
   t.after(() => server.kill())
@@ -45,6 +45,10 @@ test('Vercel frontend origin, private host, guest and stale invites', { timeout:
   await join({})
   await join({}, 4002)
   await join({ room: '0'.repeat(32) }, 4005)
+  // a hosted copy of the web app is let in too, with the same key rules
+  const web = new WebSocket(base.replace('http:', 'ws:') + '/room', { origin: 'https://web.invalid' })
+  t.after(() => web.terminate())
+  await once(web, 'open')
   const wrong = new WebSocket(base.replace('http:', 'ws:') + '/room', {
     origin: 'https://wrong.invalid',
   })
