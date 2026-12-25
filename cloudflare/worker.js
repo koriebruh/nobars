@@ -73,8 +73,11 @@ function isAdmin(env, request) {
   const given = request.headers.get('Authorization') || ''
   return !!env.ADMIN_KEY && timingSafeEqual(digest(given), digest('Bearer ' + env.ADMIN_KEY))
 }
-const cors = (env) => ({
-  'Access-Control-Allow-Origin': env.WEB_ORIGIN,
+// WEB_ORIGIN lists the addresses of the web app, the main one first
+const sites = (env) => env.WEB_ORIGIN.split(' ')
+const cors = (env, origin) => ({
+  'Access-Control-Allow-Origin': sites(env).includes(origin) ? origin : sites(env)[0],
+  Vary: 'Origin',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Cache-Control': 'no-store',
   // each preflight is a request of its own
@@ -82,19 +85,21 @@ const cors = (env) => ({
 })
 
 // a page for people who end up here in a browser; its look and artwork come from the web app
-const page = (env, status, art, title, text) =>
-  new Response(
-    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Nobar's</title><link rel="stylesheet" href="${env.WEB_ORIGIN}/style.css"><link rel="stylesheet" href="${env.WEB_ORIGIN}/error.css"><body class="oops"><main><img src="${env.WEB_ORIGIN}/${art}" alt="" width="320" height="220"><h1>${title}</h1><p>${text}</p><a class="primary" href="${env.WEB_ORIGIN}/">Kembali ke beranda</a></main>`,
+const page = (env, status, art, title, text) => {
+  const site = sites(env)[0]
+  return new Response(
+    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Nobar's</title><link rel="stylesheet" href="${site}/style.css"><link rel="stylesheet" href="${site}/error.css"><body class="oops"><main><img src="${site}/${art}" alt="" width="320" height="220"><h1>${title}</h1><p>${text}</p><a class="primary" href="${site}/">Kembali ke beranda</a></main>`,
     {
       status,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': `default-src 'none'; style-src ${env.WEB_ORIGIN}; img-src ${env.WEB_ORIGIN}; font-src ${env.WEB_ORIGIN}; base-uri 'none'; frame-ancestors 'none'`,
+        'Content-Security-Policy': `default-src 'none'; style-src ${site}; img-src ${site}; font-src ${site}; base-uri 'none'; frame-ancestors 'none'`,
       },
     },
   )
+}
 
 // what rooms.mjs expects of a `ws` socket, on top of a Cloudflare WebSocket
 class Socket {
@@ -175,7 +180,7 @@ export class Hub {
       frames,
       iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
       speeds,
-      publicOrigin: this.env.WEB_ORIGIN,
+      // no publicOrigin: a page invites with the address it was opened on
       creator: () => true, // anyone may open a room here
       limits: this.limits,
       off: this.off,
@@ -298,7 +303,7 @@ export class Hub {
   }
   // the outer Worker has already checked the admin key
   async admin(request, path) {
-    const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: cors(this.env) })
+    const reply = (status, data) => new Response(JSON.stringify(data), { status, headers: cors(this.env, request.headers.get('Origin')) })
     const digest = (value) => createHash('sha256').update(value).digest()
     // the room key is the invitation secret: lists carry its hash, only joining reveals it
     const id = (key) => digest(key).toString('hex').slice(0, 10)
@@ -383,12 +388,12 @@ async function route(request, env) {
   const { pathname } = new URL(request.url)
   // strangers are turned away here, before they cost the Durable Object anything
   if (pathname.startsWith('/admin/')) {
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) })
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env, request.headers.get('Origin')) })
     if (!isAdmin(env, request))
-      return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env) })
+      return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env, request.headers.get('Origin')) })
   } else if (pathname !== '/room')
     return page(env, 404, '404.svg', 'Filmnya nggak ketemu', 'Halaman yang kamu cari tidak ada di server ini.')
-  else if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== env.WEB_ORIGIN)
+  else if (request.headers.get('Upgrade') !== 'websocket' || !sites(env).includes(request.headers.get('Origin')))
     return new Response('Not found', { status: 404 })
   if (pathname === '/room') {
     if (Date.now() < fullUntil) return turnAway(4012)

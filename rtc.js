@@ -177,7 +177,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
         ok = true
       }
     } catch (e) {
-      if (e.effectFailed) withoutEffect()
+      if (started !== generation) console.warn(key, e)
+      else if (e.effectFailed) withoutEffect()
       else {
         console.warn(key, e)
         notify(error)
@@ -187,7 +188,9 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     return ok
   }
   // Backgrounds and face add-ons replace the camera track with a processed one that stops with it.
-  const effect = () => localStorage.nobarEffect || ''
+  // read once: another tab's choice must never remove the background in this room
+  let backdrop = localStorage.nobarEffect || ''
+  const effect = () => backdrop
   const sticker = () => stickers.find(([id]) => id === localStorage.nobarSticker)?.[0] || ''
   let fx
   // The chosen background does not work: the room behind the person must not be sent until they
@@ -251,6 +254,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   // key: nobarEffect or nobarSticker
   async function decorate(key, value) {
     localStorage[key] = value
+    if (key === 'nobarEffect') backdrop = value
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
     if (!local.cam) return

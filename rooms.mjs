@@ -171,6 +171,7 @@ function newRoom(key, token, at = Date.now(), banned = []) {
     owner: null,
     armed: false,
     noDirect: new Set(),
+    said: new Set(), // ids of the latest chat messages
     guests: new Set(),
     banned: new Map(banned), // token to close code
     tabs: new Map(),
@@ -268,7 +269,14 @@ function join(s, key, token) {
       }
       if (type === 'title' && host && m.title.trim())
         broadcast({ type, title: (room.title = m.title.trim().slice(0, 36)) }, true)
-      if (type === 'chat' && !off.noChat && m.text.trim()) broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      if (type === 'chat' && !off.noChat && m.text.trim()) {
+        // a page resends what it is not sure arrived
+        const id = typeof m.id === 'string' && tokenPattern.test(m.id) ? token + m.id : ''
+        if (id && room.said.has(id)) return
+        if (id) room.said.add(id)
+        if (room.said.size > 200) room.said.delete(room.said.values().next().value)
+        broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      }
       if (type === 'rtc') {
         // signalling goes to one person only
         const target = [...room.members].find((c) => c !== s && c.id === m.to)

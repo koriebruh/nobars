@@ -896,7 +896,9 @@ export function photoBooth({
       if (message.session !== session)
         return notify((message.from || 'Teman') + ' lanjut foto dari kartu yang tidak ada di layarmu.')
       plan[only] = message.who[only]
+      const run = generation
       await open()
+      if (run !== generation) return
       return shoot(only, message.seconds)
     }
     // someone else starting again must not wipe a card that was never saved
@@ -908,7 +910,9 @@ export function photoBooth({
     session = message.session
     scene = scenes.some(([key]) => key === message.scene) ? message.scene : ''
     selected = null
+    const run = generation
     await open()
+    if (run !== generation) return
     await shoot(0, message.seconds)
   }
 

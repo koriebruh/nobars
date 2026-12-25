@@ -257,6 +257,8 @@ The admin page manages this demo server only, not rooms on your own server.
 
 **What this cannot stop.** A request costs a Worker request before any code can refuse it, so one script that sends 100,000 requests (little more than one a second) uses up the day. The demo server and its admin page are then down until 07:00 WIB; the website and rooms on your own server (a `&server=` link) keep working. A few addresses together can also keep every room occupied: close those rooms on the admin page or raise the number of rooms. Cloudflare's automatic DDoS protection is on for every plan, but it looks for large attacks, not for this. The real fix is in front of the Worker: with a domain of your own on Cloudflare's Free plan you get 1 rate limiting rule and 5 custom rules, which `workers.dev` addresses do not have. Turnstile is free too, but checking it costs a Worker request as well.
 
+The site is also reachable at <https://nobars.jamalkya.lol>. `WEB_ORIGIN` in `wrangler.toml` lists every address the demo server accepts, separated by spaces.
+
 For your own copy, also change the addresses in `wrangler.toml` (`WEB_ORIGIN`), `public/admin.js` and `vercel.json` (`connect-src`).
 
 ## ☁️ Hosting
@@ -308,7 +310,6 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 - After changing frontend JavaScript, run `npm run build`.
 - After changing `browser/worker.mjs`, `tabs.mjs`, `filter.mjs`, `start.sh`, the Dockerfile or the Playwright version, run `npm run browser`.
 - A new booth frame needs a server restart, and for the hosted site `npx wrangler@4 deploy` plus a frontend redeploy.
-- A new frame only needs to be added to `public/booth/`, followed by a server restart.
 - `npm run wasm` rebuilds the Rust module (needs stable Rust and the `wasm32-unknown-unknown` target).
 
 ### Tests

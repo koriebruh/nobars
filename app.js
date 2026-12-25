@@ -260,8 +260,9 @@ function post(text) {
   if (document.body.classList.contains('nochat')) return notify('Chat sedang dimatikan di server ini.')
   if (ws.readyState !== 1) return notify('Menunggu koneksi…')
   message(text, true)
-  unsure.push({ text, at: Date.now() })
-  send({ type: 'chat', text })
+  const id = randomId()
+  unsure.push({ id, text, at: Date.now() })
+  send({ type: 'chat', id, text })
   return true
 }
 $('#composer').onsubmit = (e) => {
@@ -761,6 +762,8 @@ $('#source').onclick = () => {
     } catch {
       return web.open(val)
     }
+    // never pass a password on, to the others or to a search
+    if (u.username || u.password) return notify('Gunakan link tanpa nama pengguna atau kata sandi.')
     const source = directSource(val.replace(/^http:/i, 'https:'))
     if (source) update(0, false, source)
     else web.open(val)
@@ -988,7 +991,7 @@ function connect() {
           rtc.connect(ice, false, p.id)
         }
         profile()
-        for (const u of unsure) send({ type: 'chat', text: u.text })
+        for (const { id, text } of unsure) send({ type: 'chat', id, text })
         ping()
         render()
         break

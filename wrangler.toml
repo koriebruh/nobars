@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-WEB_ORIGIN = "https://nobars.vercel.app"
+WEB_ORIGIN = "https://nobars.vercel.app https://nobars.jamalkya.lol"
 
 [[durable_objects.bindings]]
 name = "HUB"
