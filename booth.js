@@ -142,6 +142,7 @@ export function photoBooth({
   function abandoned() {
     if (!busy || held || boxPeople(step).length) return false
     stop()
+    dropCutter()
     dropLeavers()
     update()
     notify('Orang di kotak ini keluar, jadi fotonya dibatalkan. Cek lagi isi tiap kotak.')
