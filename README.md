@@ -45,7 +45,7 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
                                  ▼
   ┌───────────────────── Server computer (Linux) ──────────────────┐
   │                                                                │
-  │   server.mjs        rooms, roles, message validation           │
+  │   server.mjs        rooms, roles, validation (rooms.mjs)       │
   │        │                                                       │
   │        ▼                                                       │
   │   ┌──────────── Docker container (no network) ─────────────┐   │
@@ -58,6 +58,8 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
         Internet
 ```
 
+The free demo server is the same rooms without the computer: browser ─► Cloudflare Worker ─► one Durable Object running `rooms.mjs`. There is no Firefox there.
+
 - **Camera, microphone and screen** flow directly between devices (WebRTC, helped by STUN).
 - **The shared browser** always goes through the server computer. A picture is sent only when the screen changes. The format is H.264 (helped by the video chip on phones); Firefox viewers get VP8, because Firefox holds back a few H.264 frames. Camera and screen share also use H.264, except towards Firefox (VP8, because its H.264 picture freezes when the camera background is changed). If the server computer has an Intel graphics chip, the shared browser's H.264 is encoded on it (VAAPI), otherwise on the CPU.
 - **The direct player** has each device fetch the video itself. The server only synchronises time, speed and play/pause.
@@ -69,14 +71,11 @@ One Linux computer is the server. Only that computer runs the commands below.
 
 ### One-time setup
 
-You need Node.js 22, Docker (usable without `sudo`) and a free [Vercel](https://vercel.com) account.
+You need Node.js 22 and Docker (usable without `sudo`). The web page is the hosted one, so no Vercel account is needed.
 
 ```sh
 npm ci
 npm run browser            # build the Firefox image
-npm i -g vercel
-vercel login
-vercel link                # pick or create a project
 mkdir -p .tools/cloudflared
 curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x .tools/cloudflared/cloudflared
@@ -91,7 +90,7 @@ cd ~/dev/nobars            # project folder
 sh scripts/live.sh
 ```
 
-Wait until `Situs : https://...` (the site address) appears.
+Wait until `Situs : https://...` (the site address) appears. The host link it saves names this computer (`&server=...`), so the site is not redeployed.
 
 **2. Open the host link**
 
@@ -203,9 +202,39 @@ The server computer needs about 5 Mbps of upload for **each** shared browser vie
 - **Some sites do not work:** DRM (for example Netflix), CAPTCHAs, downloads and local network addresses.
 - **Devices:** current desktop Chrome or Firefox, and Chrome on Android. Firefox on Android is not supported yet; iPhone is untested.
 
+## ☁️ Free demo server (no shared browser)
+
+A light copy of the room server (`cloudflare/worker.js`, sharing `rooms.mjs` with `server.mjs`) runs on Cloudflare's free plan, so there is always somewhere to meet while your computer is off. Anyone can open a room on it.
+
+- **Works:** camera, microphone, chat, photo booth, screen share, video from a link.
+- **Does not work:** the shared browser and YouTube search. For those, run your own server and create the room with its link. A running room cannot move between the two.
+
+Deploy (needs a Cloudflare account):
+
+```sh
+npx wrangler@4 login
+npx wrangler@4 deploy
+npx wrangler@4 secret put ADMIN_KEY   # once, the password of the admin page
+```
+
+Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend.
+
+**Admin page:** <https://nobars.vercel.app/admin.html>. Sign in with `ADMIN_KEY` (use a long random value, for example `openssl rand -hex 32`) to:
+
+- see today's usage and the rooms with the people in them
+- remove a guest (that browser cannot come back to that room; a private window can) or close a room (its link stays closed for an hour). The host can only leave with the whole room, because nobody else would have control
+- join a room that is in use. Everyone in it sees **🛡 Admin** arrive (nobody else can use that shield in their name); there is no hidden mode, it works even when the room is full, and the host can kick the admin like anybody else
+- stop or allow new rooms, and set the number of rooms (up to 50) and of people per room (up to 4)
+
+The admin page manages this demo server only, not rooms on your own server.
+
+**Limits:** 20 rooms of 4 people by default, 8 connections, 30 new connections a minute and 5 new rooms in 10 minutes per address, 600 connections and 100,000 messages a day per address (an IPv6 /64 counts as one), and 5,000 connections and 1,000,000 messages a day in total. These slow down one spammer; many addresses together can still use up the day. The free plan never bills: if a daily quota runs out, the server stops until 00:00 UTC (07:00 WIB). Rooms on your own server (a `&server=` link) do not use this quota.
+
+For your own copy, also change the addresses in `wrangler.toml` (`WEB_ORIGIN`), `public/admin.js` and `vercel.json` (`connect-src`).
+
 ## ☁️ Hosting
 
-The frontend is currently on Vercel and the server runs on a personal computer behind a free Cloudflare tunnel (`scripts/live.sh`).
+The frontend is on Vercel and uses the demo server above by default. The server with the shared browser runs on a personal computer behind a free Cloudflare tunnel (`scripts/live.sh`).
 
 <details>
 <summary><b>Installing on your own server (VPS) with a fixed address</b></summary>
@@ -236,7 +265,10 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 
 | File | Contents |
 |---|---|
-| `server.mjs` | rooms, roles, message validation |
+| `server.mjs` | server on your own computer: static files, shared browser |
+| `rooms.mjs` | rooms, roles, message validation |
+| `cloudflare/`, `wrangler.toml` | free demo server |
+| `public/admin.*` | admin page of the demo server |
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
@@ -264,4 +296,5 @@ npm run test:booth
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
+npm run test:demo          # the Cloudflare demo server
 ```

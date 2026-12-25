@@ -1,3 +1,4 @@
+import { speeds } from '../media.js'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { BLOCKED } from './filter.mjs'
@@ -22,7 +23,7 @@ function videoChip() {
   }
 }
 
-export const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+export { speeds }
 export function webURL(value) {
   if (typeof value !== 'string' || value.length > 4096) return
   try {

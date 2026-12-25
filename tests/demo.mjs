@@ -1,0 +1,579 @@
+// The hosted site (nobars.vercel.app) with the free demo server, both run locally: the frontend is
+// served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787.
+// Needs nothing else running. Not covered: Cloudflare's own network and connect-src for the socket,
+// which Playwright replaces before the page's policy is asked.
+import { chromium, devices } from 'playwright'
+import { build } from 'esbuild'
+import WebSocket from 'ws'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { extname, join } from 'node:path'
+
+const root = new URL('..', import.meta.url).pathname
+const site = 'https://nobars.vercel.app'
+const local = 'http://127.0.0.1:8787'
+const film = 'https://media.example.com/film.webm'
+const temp = mkdtempSync(join(tmpdir(), 'nobars-demo-'))
+const shots = process.env.SHOTS
+const step = (text) => console.log('ok', text)
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+// polls from here: waitForFunction needs eval, which the site's policy forbids
+async function until(check, what, ms = 20000) {
+  const end = Date.now() + ms
+  let last
+  do {
+    if ((last = await check())) return last
+    await sleep(150)
+  } while (Date.now() < end)
+  assert.fail('timed out: ' + what)
+}
+
+await build({
+  entryPoints: [join(root, 'app.js')],
+  outfile: join(temp, 'app.js'),
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  define: { NOBAR_BACKEND: '"wss://demo.invalid"', NOBAR_CLOUD: 'true', NOBAR_OPEN: 'true' },
+})
+
+let wrangler, browser
+const vars = join(root, '.dev.vars')
+async function startServer() {
+  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
+  // its own state, so earlier rooms, limits and settings do not leak in
+  wrangler = spawn(
+    'npx',
+    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
+    { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
+  )
+  let log = ''
+  for (const out of [wrangler.stdout, wrangler.stderr]) out.on('data', (d) => (log += d))
+  await until(() => {
+    assert.equal(wrangler.exitCode, null, log)
+    return fetch(local).then((r) => r.status === 404, () => false)
+  }, 'wrangler dev', 90000).catch((e) => assert.fail(e.message + '\n' + log))
+}
+async function stop() {
+  await browser?.close().catch(() => {})
+  if (wrangler) {
+    const gone = wrangler.exitCode === null && new Promise((done) => wrangler.once('exit', done))
+    try {
+      process.kill(-wrangler.pid, 'SIGTERM')
+      await Promise.race([gone, sleep(5000)])
+      process.kill(-wrangler.pid, 'SIGKILL')
+    } catch {} // already gone
+    rmSync(vars, { force: true })
+  }
+  rmSync(temp, { recursive: true, force: true })
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop().then(() => process.exit(1)))
+
+const errors = []
+const headers = Object.fromEntries(
+  JSON.parse(readFileSync(join(root, 'vercel.json'))).headers[0].headers.map((h) => [h.key, h.value]),
+)
+const types = { '.webm': 'video/webm', '.m4a': 'audio/mp4' }
+function media(route, path, extra) {
+  const data = readFileSync(path),
+    range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '')
+  const from = range ? +range[1] : 0,
+    to = range?.[2] ? Math.min(+range[2], data.length - 1) : data.length - 1
+  return route.fulfill({
+    status: range ? 206 : 200,
+    headers: {
+      ...extra,
+      'Content-Type': types[extname(path)],
+      'Accept-Ranges': 'bytes',
+      ...(range && { 'Content-Range': `bytes ${from}-${to}/${data.length}` }),
+    },
+    body: data.subarray(from, to + 1),
+  })
+}
+async function context(options = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options })
+  ctx.setDefaultTimeout(20000)
+  await ctx.exposeBinding('reportCsp', (_, text) => errors.push('CSP ' + text))
+  await ctx.addInitScript(() => {
+    if (window === top)
+      addEventListener('securitypolicyviolation', (e) =>
+        window.reportCsp(`${e.effectiveDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`),
+      )
+  })
+  await ctx.route(site + '/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    const file = path === '/app.js' ? join(temp, 'app.js') : join(root, 'public', path === '/' ? 'index.html' : path)
+    if (!existsSync(file)) return route.fulfill({ status: 404, headers })
+    return types[extname(file)] ? media(route, file, headers) : route.fulfill({ path: file, headers })
+  })
+  await ctx.route(film, (route) => media(route, join(root, 'tests/playback.webm')))
+  await ctx.route('https://nobars.koriebruh.workers.dev/**', async (route) => {
+    const request = route.request(),
+      url = new URL(request.url())
+    const { authorization = '', 'content-type': type = 'text/plain' } = request.headers()
+    const res = await fetch(local + url.pathname, {
+      method: request.method(),
+      headers: { Authorization: authorization, 'Content-Type': type, Origin: site },
+      body: request.postData() ?? undefined,
+    })
+    await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
+  })
+  await ctx.routeWebSocket('wss://demo.invalid/**', (page) => {
+    const up = new WebSocket(local.replace('http', 'ws') + new URL(page.url()).pathname, { origin: site })
+    const early = []
+    page.onMessage((m) => (up.readyState === 1 ? up.send(m) : early.push(m)))
+    page.onClose(() => up.close())
+    up.on('open', () => early.splice(0).forEach((m) => up.send(m)))
+    up.on('message', (data, binary) => page.send(binary ? data : data.toString()))
+    up.on('error', () => {})
+    up.on('close', (code) => {
+      // 1005 and 1006 mean "no code": they cannot be sent on
+      page.close(code === 1000 || code >= 3000 ? { code } : {}).catch(() => {})
+    })
+  })
+  return ctx
+}
+async function open(ctx, url) {
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push('page error ' + e.message))
+  page.on('dialog', (d) => d.accept())
+  await page.goto(url)
+  return page
+}
+const connected = (page) => page.waitForSelector('#status.connected', { state: 'attached' })
+const peers = (page) => page.locator('.tile.peer').count()
+const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
+const says = (page, text) => page.getByText(text).first().waitFor()
+const sees = (page) =>
+  until(
+    () =>
+      page.evaluate(async () => {
+        const v = document.querySelector('.peer video')
+        if (!v?.videoWidth || v.paused || v.hidden) return false
+        const before = v.currentTime
+        await new Promise((r) => setTimeout(r, 400))
+        return v.currentTime > before
+      }),
+    'the friend’s camera plays',
+    30000,
+  )
+// loudest sample received from the friend
+const hears = (page) =>
+  until(
+    () =>
+      page.evaluate(async () => {
+        const voice = document.querySelector('.peer .voice')
+        if (!voice?.srcObject || voice.paused || voice.muted) return false
+        const audio = new AudioContext(),
+          analyser = audio.createAnalyser(),
+          data = new Float32Array(analyser.fftSize)
+        await audio.resume()
+        audio.createMediaStreamSource(voice.srcObject).connect(analyser)
+        let peak = 0
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 50))
+          analyser.getFloatTimeDomainData(data)
+          for (const v of data) peak = Math.max(peak, Math.abs(v))
+        }
+        await audio.close()
+        return peak > 0.01
+      }),
+    'the friend’s voice arrives',
+    30000,
+  )
+async function pickSource(page, value) {
+  await page.click('#source')
+  await page.fill('#content input', value)
+  await press(page, 'Buka')
+}
+const movie = (page) =>
+  page.evaluate(() => {
+    const v = document.querySelector('#movie')
+    return { at: v.currentTime, paused: v.paused, src: v.src, error: v.error?.message }
+  })
+async function raw(message, origin = site) {
+  const ws = new WebSocket(local.replace('http', 'ws') + '/room', { origin })
+  return new Promise((done) => {
+    ws.on('open', () => ws.send(JSON.stringify(message)))
+    ws.on('unexpected-response', (_, res) => (done(res.statusCode), ws.terminate()))
+    ws.on('close', done)
+    ws.on('error', () => {})
+    ws.on('message', () => (done('joined'), ws.close()))
+  })
+}
+
+try {
+  await startServer()
+  browser = await chromium.launch({
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      // a tab of this browser, never the owner's desktop
+      '--auto-select-tab-capture-source-by-title=Nobar',
+    ],
+  })
+
+  // Playwright answers preflights itself, so the server's own answers are checked here
+  const preflight = await fetch(local + '/admin/state', { method: 'OPTIONS' })
+  assert.equal(preflight.status, 204)
+  assert.match(preflight.headers.get('access-control-allow-headers'), /authorization/i)
+  const refused = await fetch(local + '/admin/state')
+  assert.equal(refused.status, 401)
+  for (const res of [preflight, refused]) assert.equal(res.headers.get('access-control-allow-origin'), site)
+  assert.equal(await raw({}, 'https://evil.example'), 404)
+  step('the server answers this site only, and the admin API needs the key')
+
+  // ---- lobby and invitation
+  const hostCtx = await context()
+  let host = await open(hostCtx, site)
+  await host.locator('#createRoom').waitFor()
+  await host.locator('#demoNote').waitFor()
+  await host.click('#createRoom')
+  await connected(host)
+  await host.click('#add')
+  const invitation = await host.inputValue('#content input')
+  assert.match(invitation, /^https:\/\/nobars\.vercel\.app\/#[a-f0-9]{32}$/)
+  await host.click('#close')
+  const phoneCtx = await context(devices['iPhone 13'])
+  const phone = await open(phoneCtx, invitation)
+  await connected(phone)
+  await until(async () => (await peers(host)) === 1 && (await peers(phone)) === 1, 'both see each other')
+  step('anybody can create a room, and a phone joins from the invite link')
+
+  // ---- calls and chat
+  for (const [page, act] of [[host, 'click'], [phone, 'tap']])
+    for (const id of ['#cam', '#mic']) await page[act](id)
+  for (const page of [host, phone]) await sees(page)
+  for (const page of [host, phone]) await hears(page)
+  step('camera and sound arrive both ways')
+
+  if (await phone.evaluate(() => document.body.classList.contains('closed'))) await phone.tap('#chat')
+  for (const [from, to, text] of [[host, phone, 'halo dari laptop'], [phone, host, 'halo <b>dari</b> hp']]) {
+    await from.fill('#message', text)
+    await from.press('#message', 'Enter')
+    await to.locator('#messages .msg', { hasText: text }).waitFor()
+  }
+  if (shots) await phone.screenshot({ path: shots + '/demo-phone.png' })
+  step('chat both ways')
+
+  // ---- what this server cannot do has to say so
+  await host.click('#webPower')
+  await host.fill('#search', 'https://example.com')
+  await host.press('#search', 'Enter')
+  await says(host, 'Browser bersama butuh server di laptop atau VPS.')
+  assert.ok(await host.locator('#web').isHidden())
+  step('the shared browser explains that it needs another server')
+
+  // the refusal also closes the start page
+  if (await host.locator('body.lounge').count()) await host.click('#webPower')
+  await host.click('[data-site="https://www.youtube.com/"]')
+  await host.fill('#youtubeInput', 'big buck bunny')
+  await press(host, 'Cari')
+  await says(host, 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
+  await host.click('#close')
+  step('YouTube search says it needs another server')
+
+  // ---- watching together
+  await pickSource(host, film)
+  await until(async () => (await movie(phone)).src === film, 'the link reaches the phone')
+  await host.click('#big')
+  await until(async () => (await movie(host)).at > 2 && (await movie(phone)).at > 2, 'the film plays on both')
+  await sleep(1500)
+  const [a, b] = await Promise.all([movie(host), movie(phone)])
+  assert.ok(!a.paused && !b.paused && a.at > 3 && b.at > 3, `stopped: ${JSON.stringify([a, b])}`)
+  assert.ok(Math.abs(a.at - b.at) < 1, `out of step: ${a.at} and ${b.at}`)
+  await host.hover('#player')
+  await host.click('#play')
+  await until(async () => (await movie(host)).paused && (await movie(phone)).paused, 'pause reaches both')
+  step(`a pasted video plays in step (${a.at.toFixed(2)} and ${b.at.toFixed(2)} s) and pauses on both`)
+
+  await host.click('#source')
+  await host.click('#demo')
+  await until(async () => (await movie(phone)).src.endsWith('/night.m4a'), 'the demo reaches the phone')
+  await host.click('#big')
+  await phone.waitForSelector('#player.playing.demo')
+  if (await host.evaluate(() => !!document.createElement('video').canPlayType('audio/mp4; codecs="mp4a.40.2"'))) {
+    await until(async () => (await movie(host)).at > 1 && (await movie(phone)).at > 1, 'the demo plays on both')
+    step('the demo plays on both')
+  } else step('the demo starts on both (this Chromium has no AAC, so its sound was not checked)')
+
+  await pickSource(host, 'https://youtu.be/aqz-KE-bpKQ')
+  for (const page of [host, phone]) await page.waitForSelector('iframe#youtube[src*="aqz-KE-bpKQ"]', { state: 'attached' })
+  await host.click('#webPower') // clears the stage again
+  await phone.waitForSelector('body.lounge')
+  step('a YouTube link opens its player on both')
+
+  // ---- screen share
+  await host.click('#share')
+  await until(
+    () => phone.evaluate(() => document.querySelector('#screen').videoWidth > 0 && document.querySelector('#screen').currentTime > 1),
+    'the shared screen plays on the phone',
+  )
+  await host.click('#share')
+  await phone.waitForSelector('#screen[hidden]', { state: 'attached' })
+  step('screen share arrives and stops')
+
+  // ---- photo booth
+  await host.click('#boothOpen')
+  await host.getByRole('tab', { name: 'Bingkai' }).click()
+  await host.locator('#booth .boothCounts').getByRole('button', { name: '3 foto' }).click()
+  await host.locator('#booth .boothThemes').getByRole('button', { name: 'Love', exact: true }).click()
+  await host.click('#booth [data-do=start]')
+  const next = '#booth [data-do=next]'
+  for (let n = 1; n <= 3; n++) {
+    for (const page of [host, phone])
+      await until(
+        () =>
+          page.evaluate(
+            (n) =>
+              document.querySelector('#booth [data-do=next]').offsetParent &&
+              document.querySelector('.boothStep').textContent.startsWith('Foto ' + n + ' '),
+            n,
+          ),
+        'photo ' + n,
+      )
+    if (n < 3) await host.click(next)
+  }
+  for (const [page, act] of [[host, 'click'], [phone, 'tap']]) {
+    await page[act](next)
+    await page.locator('#booth [data-do=save]').waitFor()
+    const [download] = await Promise.all([page.waitForEvent('download'), page[act]('#booth [data-do=save]')])
+    const png = readFileSync(await download.path())
+    assert.match(download.suggestedFilename(), /\.png$/)
+    // the fake camera is green, a box without a camera is lilac: the share of green in each box
+    const card = await page.evaluate(async (data) => {
+      const { width, height, slots } = (await (await fetch('booth/layout.json')).json())['love-3']
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]))
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      return {
+        size: [image.width, image.height],
+        wanted: [width, height],
+        green: slots.map((s) => {
+          let green = 0,
+            all = 0
+          for (let x = 0.2; x < 0.8; x += 0.05)
+            for (let y = 0.2; y < 0.8; y += 0.05)
+            {
+              const [r, g, b] = ctx.getImageData(s.x + s.w * x, s.y + s.h * y, 1, 1).data
+              all++
+              if (g > r + 40 && g > b + 40) green++
+            }
+          return green / all
+        }),
+      }
+    }, png.toString('base64'))
+    if (shots) writeFileSync(`${shots}/demo-booth-${act}.png`, png)
+    assert.deepEqual(card.size, card.wanted)
+    assert.ok(card.green.every((part) => part > 0.6), 'photo box without a camera: ' + card.green)
+    await page[act]('#booth .boothCard > [data-do=close]')
+    if (await page.locator('#booth').isVisible()) await page[act]('#booth .boothCard > [data-do=close]')
+  }
+  step('photo booth: both download a card with three photos')
+
+  // ---- reload and a second tab
+  await host.reload()
+  await connected(host)
+  await until(async () => (await peers(host)) === 1 && (await peers(phone)) === 1, 'one friend each after a reload')
+  await sees(host) // the phone's camera kept running
+  const newer = await open(hostCtx, invitation)
+  await says(host, 'Ruang ini sekarang dibuka di tab lain')
+  await connected(newer)
+  await sleep(2500)
+  assert.equal(await peers(phone), 1)
+  await host.close()
+  host = newer
+  await sees(host)
+  step('a reload and a second tab keep one seat, and the friend’s camera comes back')
+
+  // ---- kick
+  await host.locator('.peer .expand').click()
+  await press(host, 'Keluarkan dari ruang')
+  await press(host, 'Keluarkan')
+  await says(phone, 'Kamu dikeluarkan dari ruang oleh host')
+  await until(async () => !(await peers(host)), 'the kicked friend disappears')
+  await phone.getByRole('button', { name: 'Gabung lagi' }).tap()
+  await says(phone, 'Kamu dikeluarkan dari ruang oleh host')
+  await phoneCtx.close()
+  step('a kicked friend is out, disappears, and cannot come back')
+
+  // ---- admin page
+  const admin = await open(await context(), site + '/admin.html')
+  const signIn = async (key) => {
+    await admin.fill('#key', key)
+    await press(admin, 'Masuk')
+  }
+  const people = () => admin.locator('.person').count()
+  await signIn('wrong')
+  await says(admin, 'Kunci admin salah')
+  assert.ok(await admin.locator('main').isHidden())
+  // guessing must not lock the owner out
+  for (let i = 0; i < 12; i++)
+    assert.equal((await fetch(local + '/admin/state', { headers: { Authorization: 'Bearer no' + i } })).status, 401)
+  await signIn('testkey')
+  await admin.locator('.room').waitFor()
+  assert.equal(await people(), 1)
+  assert.match(await admin.locator('.person').innerText(), /\(host\)/)
+  step('admin: a wrong key is refused, the right one lists the room')
+
+  // ---- a full room, and the admin on top of it
+  assert.equal(await admin.getAttribute('#maxUsers', 'max'), '4')
+  const small = await open(await context(devices['iPhone 13']), invitation)
+  const third = await open(await context(), invitation)
+  const pretender = await context()
+  await pretender.addInitScript(() => (localStorage.nobarName = '🛡️ Admin palsu'))
+  const fourth = await open(pretender, invitation)
+  const all = [host, small, third, fourth]
+  for (const page of all) await connected(page)
+  for (const page of all) await until(async () => (await peers(page)) === 3, 'four people')
+  await sleep(500)
+  const names = (page) => page.locator('.peer .tag span').allTextContents()
+  assert.ok(!(await names(host)).some((name) => /admin/i.test(name)), 'somebody passes for the admin')
+  const fifth = await open(await context(), invitation)
+  await says(fifth, 'Ruang sudah penuh')
+  await fifth.context().close()
+  step('four people fit, a fifth is refused, and nobody can be called Admin')
+
+  await admin.reload()
+  const [boss] = await Promise.all([admin.waitForEvent('popup'), press(admin, 'Masuk ruang')])
+  boss.on('pageerror', (e) => errors.push('page error ' + e.message))
+  await connected(boss)
+  all.push(boss)
+  assert.equal(await boss.evaluate(() => sessionStorage.adminKey), undefined, 'the admin key went to the room tab')
+  assert.ok(await admin.locator('#login').isHidden(), 'the login form stays after signing in')
+  for (const page of all) await until(async () => (await peers(page)) === 4, 'the admin joins the full room')
+  for (const page of all.slice(0, 4)) assert.ok((await names(page)).includes('🛡 Admin'), 'the admin is not shown as such')
+  assert.ok(!/key|testkey/.test(boss.url()), boss.url())
+  for (const page of all) await page.evaluate(() => document.querySelector('#cam').click())
+  const pictures = (page) =>
+    page.evaluate(() => [...document.querySelectorAll('.peer video')].filter((v) => v.videoWidth && v.currentTime > 0.5).length)
+  for (const [i, page] of all.entries())
+    await until(async () => (await pictures(page)) === 4, `person ${i + 1} sees four cameras`, 45000)
+  step('the admin joins a full room, everybody sees "Admin", and all five cameras work')
+
+  const crowded = []
+  async function layout(page, name) {
+    await sleep(700)
+    if (shots) await page.screenshot({ path: `${shots}/demo-five-${name}.png` })
+    const bad = await page.evaluate(() => {
+      const out = [],
+        shown = [...document.querySelectorAll('.tile, #player, aside, footer')]
+          .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+          .map((el) => [el.id || el.tagName, el.getBoundingClientRect(), el])
+          .filter(([, r]) => r.width > 1 && r.height > 1)
+      if (document.documentElement.scrollWidth > innerWidth + 1) out.push('horizontal scroll')
+      const tiles = shown.filter(([, , el]) => el.matches('.tile'))
+      if (tiles.length !== 5) out.push(tiles.length + ' of 5 people shown')
+      for (const [id, r] of tiles) {
+        if (r.height < 60 || r.width < 60) out.push(`${id} is only ${Math.round(r.width)}x${Math.round(r.height)}`)
+        if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+          out.push(`${id} off screen (${[r.left, r.top, r.right, r.bottom].map(Math.round)})`)
+      }
+      const box = document.querySelector('#message').getBoundingClientRect()
+      const chat = shown.find(([, , el]) => el.matches('aside'))?.[1]
+      if (chat && (box.height < 10 || box.bottom > chat.bottom + 1 || box.top < chat.top)) out.push('no room to type in the chat')
+      for (const [i, [a, ra]] of shown.entries())
+        for (const [b, rb, el] of shown.slice(i + 1)) {
+          if (el.matches('footer') && getComputedStyle(el).position === 'fixed') continue
+          if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 2 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 2)
+            out.push(a + ' overlaps ' + b)
+        }
+      return out
+    })
+    console.log('  layout', name.padEnd(24), bad.join('; ') || 'fine')
+    crowded.push(...bad.map((text) => name + ': ' + text))
+  }
+  const views = async (state) => {
+    for (const [page, device] of [[host, 'desktop'], [small, 'phone']]) {
+      await layout(page, `${device}-${state}`)
+      await page.evaluate(() => document.querySelector('#hide').click())
+      await layout(page, `${device}-${state}-no-chat`)
+      await page.evaluate(() => document.querySelector('#chat').click())
+    }
+  }
+  await views('lounge')
+  await pickSource(host, film)
+  await until(async () => (await movie(small)).src === film, 'the film reaches the phone')
+  await views('video')
+  // clear the stage again
+  await host.evaluate(() => document.querySelector('#webPower').click())
+  await host.waitForSelector('body.lounge')
+  for (const page of all.slice(1)) await (page === boss ? page.close() : page.context().close())
+  await until(async () => !(await peers(host)), 'everybody left')
+  step('five people were laid out on desktop and phone')
+
+  // bare sockets, so that no page says goodbye: one is cut off, one is closed by the server
+  for (const [how, end, code] of [
+    ['loses the connection', (ws) => ws.terminate(), 1006],
+    ['is closed by the server for sending too much', (ws) => ws.send('x'.repeat(64001)), 4008],
+  ]) {
+    const ws = new WebSocket(local.replace('http', 'ws') + '/room', { origin: site })
+    const closed = new Promise((done) => ws.on('close', done))
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', room: invitation.split('#')[1], token: 'b'.repeat(32) })))
+    await until(async () => (await peers(host)) === 1, 'the next friend joins')
+    await admin.reload()
+    await until(async () => (await people()) === 2, 'the admin sees two people')
+    end(ws)
+    assert.equal(await closed, code)
+    await until(async () => !(await peers(host)), 'they disappear for the host')
+    await admin.reload()
+    await until(async () => (await people()) === 1, 'they disappear for the admin')
+    step(`somebody who ${how} disappears for the host and the admin`)
+  }
+
+  const guest = await open(await context(), invitation)
+  await connected(guest)
+  await guest.click('#cam')
+  await until(async () => (await peers(host)) === 1, 'a new friend joins')
+  await until(async () => {
+    await admin.reload()
+    await admin.locator('.person').first().waitFor()
+    return /kamera/.test(await admin.locator('.person').last().innerText())
+  }, 'the admin sees who has a camera on')
+  await admin.locator('.person', { hasNotText: '(host)' }).getByRole('button', { name: 'Keluarkan' }).click()
+  await says(guest, 'Dikeluarkan oleh admin')
+  await until(async () => !(await peers(host)), 'a removed friend disappears for the host')
+  await until(async () => (await people()) === 1, 'a removed friend disappears for the admin')
+  await press(guest, 'Gabung lagi')
+  await guest.locator('dialog[open]').waitFor()
+  const back = await guest.locator('dialog h2').innerText()
+  assert.match(back, /dikeluarkan/i)
+  assert.equal(await peers(host), 0)
+  step(`admin removes one person: gone for host and admin, and kept out ("${back}")`)
+
+  await press(admin, 'Tutup ruang')
+  await says(host, 'Dikeluarkan oleh admin')
+  await says(admin, 'Belum ada ruang.')
+  await press(host, 'Gabung lagi')
+  await says(host, 'Link sudah kedaluwarsa atau ruang belum dibuat')
+  const key = invitation.split('#')[1]
+  assert.equal(await raw({ type: 'auth', room: key, create: true, token: 'a'.repeat(32) }), 4013)
+  step('admin closes the room, and its link cannot open it again')
+
+  await admin.uncheck('#open')
+  await press(admin, 'Simpan')
+  await until(
+    async () => {
+      const res = await fetch(local + '/admin/state', { headers: { Authorization: 'Bearer testkey' } })
+      return (await res.json()).config.open === false
+    },
+    'the setting is saved',
+  )
+  const late = await open(await context(), site)
+  await late.click('#createRoom')
+  await says(late, 'Server demo sedang tidak menerima ruang baru')
+  step('admin stops new rooms, and a visitor is told so')
+
+  assert.deepEqual(errors, [])
+  step('no page errors and no policy violations')
+  assert.deepEqual(crowded, [])
+  step('five people fit on every screen')
+} catch (error) {
+  if (errors.length) console.error('page problems:', errors)
+  throw error
+} finally {
+  await stop()
+}
