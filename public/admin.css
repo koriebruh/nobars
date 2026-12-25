@@ -1,4 +1,8 @@
 /* the admin page of the demo server, on top of style.css */
+html {
+  /* a focused field stays clear of the save bar */
+  scroll-padding-bottom: 190px;
+}
 body.admin {
   --bad: #ff9aa8;
   --bad-soft: #ff6f9122;
@@ -6,8 +10,6 @@ body.admin {
   display: block;
   height: auto;
   min-height: 100dvh;
-  /* a focused field stays clear of the save bar */
-  scroll-padding-bottom: 110px;
 }
 [data-theme='light'] body.admin {
   --bad: #a8123c;

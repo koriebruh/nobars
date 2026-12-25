@@ -174,7 +174,10 @@ function mark() {
   $('#saveBar').hidden = !count
   $('#saveBar').classList.toggle('bad', !!failure)
   const text = failure || count + ' perubahan belum disimpan'
-  if ($('#saved').textContent !== text) $('#saved').textContent = text
+  if ($('#saved').textContent === text) return
+  $('#saved').textContent = text
+  // the bar may have come up, or grown, over the field in use
+  if (count) document.activeElement.closest('.field')?.scrollIntoView({ block: 'nearest' })
 }
 
 // ---- the state of the server
