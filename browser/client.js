@@ -189,7 +189,7 @@ function liveView(canvas, notify, onAudio, askVp8) {
   return { receive, clear, reset, volume, sound }
 }
 
-export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect }) {
+export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect, locked }) {
   const web = $('#web'),
     video = $('#webVideo'),
     address = $('#address'),
@@ -219,8 +219,10 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
     lastMove = 0,
     lastWheel = 0
   function open(raw, forceWeb = false) {
+    const source = !forceWeb && directSource(raw.trim())
+    if (!source && locked('browser')) return
     if (!can()) return access()
-    if (!forceWeb && directSource(raw.trim())) return playDirect(directSource(raw.trim()))
+    if (source) return playDirect(source)
     if (!supported()) return notify('Untuk browser bersama gunakan Chrome atau Firefox terbaru.')
     view.sound() // created on a click, so the browser allows sound
     const value = raw.trim()

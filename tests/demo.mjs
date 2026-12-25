@@ -267,15 +267,12 @@ try {
 
   // ---- what this server cannot do has to say so
   await host.click('#webPower')
-  await host.fill('#search', 'https://example.com')
-  await host.press('#search', 'Enter')
-  await says(host, 'Browser bersama butuh server di laptop atau VPS.')
+  await says(host, 'Browser bersama belum ada')
   assert.ok(await host.locator('#web').isHidden())
   step('the shared browser explains that it needs another server')
 
-  // the refusal also closes the start page
-  if (await host.locator('body.lounge').count()) await host.click('#webPower')
-  await host.click('[data-site="https://www.youtube.com/"]')
+  await press(host, 'Putar link video')
+  await press(host, 'Cari di YouTube')
   await host.fill('#youtubeInput', 'big buck bunny')
   await press(host, 'Cari')
   await says(host, 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
@@ -635,17 +632,12 @@ try {
   await sharing()
   await save({ share: false })
   await until(async () => !(await showing(host)) && !(await showing(friend)), 'the admin’s switch ends a running share')
-  for (const page of [host, friend]) assert.ok(await page.locator('#share').isHidden())
-  await friend.click('#source')
-  assert.ok(await friend.locator('#tab').isHidden())
-  await friend.click('#close')
   await friend.click('#boothOpen')
   await friend.locator('#booth').waitFor()
   await save({ booth: false, chat: false })
   await friend.locator('#booth').waitFor({ state: 'hidden' })
   for (const page of [host, friend]) {
-    await until(() => page.locator('#boothOpen').isHidden(), 'the photo booth button is gone')
-    assert.ok(await page.locator('#message').isDisabled())
+    await until(() => page.locator('#message').isDisabled(), 'the chat is off') // the look: locked.mjs
     assert.ok(await page.locator('#reactions').isHidden())
   }
   if (shots) await host.screenshot({ path: shots + '/demo-off.png' })
