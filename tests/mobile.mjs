@@ -90,6 +90,9 @@ try {
   assert.equal(auth.creator, 'a'.repeat(64))
   assert.match(page.url(), /#[a-f0-9]{32}&server=some-name$/)
   assert.equal(await page.evaluate(() => sessionStorage.nobarCreator), undefined)
+  const room = page.url().split('#')[1].split('&')[0]
+  assert.equal(await page.evaluate((room) => localStorage['seat-' + room], room), undefined)
+  assert.equal(await page.evaluate((room) => localStorage['seat-some-name-' + room], room), auth.token)
   step('a friend server link reaches that server and keeps its key separate')
 
   assert.deepEqual(errors, [])

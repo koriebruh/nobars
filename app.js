@@ -905,7 +905,8 @@ function connect() {
     ? 'wss://' + server + '.trycloudflare.com'
     : NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
   ws = new WebSocket(backend + '/room')
-  const id = 'seat-' + key
+  // the token is a secret of one server: a link naming another one must not receive it
+  const id = 'seat-' + (server ? server + '-' : '') + key
   ws.onopen = () => {
     send({
       type: 'auth',
@@ -940,7 +941,8 @@ function connect() {
         offset = m.now - Date.now()
         ice = m.iceServers
         myId = m.id
-        maxUsers = m.max
+        // a number, whatever a friend's server sends: it ends up in markup
+        maxUsers = Number(m.max) || 4
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
