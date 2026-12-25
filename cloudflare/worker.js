@@ -40,6 +40,21 @@ const cors = (env) => ({
   'Cache-Control': 'no-store',
 })
 
+// a page for people who end up here in a browser; its look and artwork come from the web app
+const page = (env, status, art, title, text) =>
+  new Response(
+    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Nobar's</title><link rel="stylesheet" href="${env.WEB_ORIGIN}/style.css"><link rel="stylesheet" href="${env.WEB_ORIGIN}/error.css"><body class="oops"><main><img src="${env.WEB_ORIGIN}/${art}" alt="" width="320" height="220"><h1>${title}</h1><p>${text}</p><a class="primary" href="${env.WEB_ORIGIN}/">Kembali ke beranda</a></main>`,
+    {
+      status,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': `default-src 'none'; style-src ${env.WEB_ORIGIN}; img-src ${env.WEB_ORIGIN}; font-src ${env.WEB_ORIGIN}; base-uri 'none'; frame-ancestors 'none'`,
+      },
+    },
+  )
+
 // what rooms.mjs expects of a `ws` socket, on top of a Cloudflare WebSocket
 class Socket {
   constructor(ws, ip, onMessage, onClose) {
@@ -285,19 +300,29 @@ export class Hub {
 }
 
 export default {
-  fetch(request, env) {
-    const { pathname } = new URL(request.url)
-    // strangers are turned away here, before they cost the Durable Object anything
-    if (pathname.startsWith('/admin/')) {
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) })
-      if (!isAdmin(env, request))
-        return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env) })
-    } else if (
-      pathname !== '/room' ||
-      request.headers.get('Upgrade') !== 'websocket' ||
-      request.headers.get('Origin') !== env.WEB_ORIGIN
-    )
-      return new Response('Not found', { status: 404 })
-    return env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
+  async fetch(request, env) {
+    try {
+      return await route(request, env)
+    } catch (error) {
+      console.error(error)
+      return page(env, 500, 'error.svg', 'Proyektornya ngadat', 'Ada yang salah di server. Coba lagi sebentar lagi.')
+    }
   },
+}
+
+function route(request, env) {
+  const { pathname } = new URL(request.url)
+  // strangers are turned away here, before they cost the Durable Object anything
+  if (pathname.startsWith('/admin/')) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) })
+    if (!isAdmin(env, request))
+      return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env) })
+  } else if (pathname !== '/room')
+    return page(env, 404, '404.svg', 'Filmnya nggak ketemu', 'Halaman yang kamu cari tidak ada di server ini.')
+  else if (
+    request.headers.get('Upgrade') !== 'websocket' ||
+    request.headers.get('Origin') !== env.WEB_ORIGIN
+  )
+    return new Response('Not found', { status: 404 })
+  return env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
 }
