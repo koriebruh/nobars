@@ -82,10 +82,10 @@ Sekarang: tampilan di https://nobars.vercel.app, server di laptop lewat tunnel C
 
 ```sh
 sh scripts/live.sh        # nyalakan, sekaligus deploy ulang karena alamat tunnel selalu baru
-sh scripts/live.sh stop   # matikan sesudah nobar
+sh scripts/live.sh stop   # matikan sesudah nobar; situs dilepas dari tunnel, link host hangus
 ```
 
-Link host (rahasia) ada di `~/.config/nobars/link.txt`. Laptop harus tetap menyala dan tidak sleep. Belum ada TURN, jadi video call antarjaringan tertentu (misalnya data seluler) bisa gagal tersambung.
+Link host (rahasia) ada di `~/.config/nobars/link.txt`. Laptop harus tetap menyala dan tidak sleep. Host juga menonton lewat tunnel, jadi browser bersama untuk dua orang butuh upload sekitar 10 Mbps; kalau koneksi lemah, pakai pemutar YouTube langsung. Belum ada TURN, jadi video call antarjaringan tertentu (misalnya data seluler) bisa gagal tersambung.
 
 Vercel Hobby (gratis) hanya bisa menampung tampilan (folder `public/`). Server ruang (chat, sinkron, kontrol) dan Firefox harus jalan di komputer Linux yang menyala terus.
 

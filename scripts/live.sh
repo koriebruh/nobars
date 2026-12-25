@@ -20,11 +20,18 @@ stop() {
   done
 }
 stop
-[ "${1:-}" = stop ] && exit 0
+if [ "${1:-}" = stop ]; then
+  # A quick tunnel's name is not ours once closed, so the site must stop pointing at it.
+  printf 'wss://offline.invalid' | vercel env add NOBAR_WS_ORIGIN production --force --yes >/dev/null
+  vercel deploy --prod --yes >"$config/deploy.log" 2>&1 || { cat "$config/deploy.log" >&2; exit 1; }
+  rm -f "$config/host-key" "$config/link.txt"
+  exit 0
+fi
 
 cloudflared=.tools/cloudflared/cloudflared
 [ -x "$cloudflared" ] || cloudflared=cloudflared
-[ -f "$config/host-key" ] || (umask 077 && openssl rand -hex 32 >"$config/host-key")
+# a new key every time, so an old link is worth nothing
+(umask 077 && openssl rand -hex 32 >"$config/host-key")
 
 rm -f "$config/tunnel.log" "$config/server.log"
 nohup "$cloudflared" tunnel --no-autoupdate --url "http://127.0.0.1:$port" >"$config/tunnel.log" 2>&1 &
