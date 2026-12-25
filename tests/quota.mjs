@@ -1,0 +1,148 @@
+// What the Cloudflare demo server costs against the free daily quotas, counted on the real Durable
+// Object class with a fake storage and fake sockets.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  entryPoints: [new URL('../cloudflare/worker.js', import.meta.url).pathname],
+  bundle: true,
+  write: false,
+  format: 'esm',
+  platform: 'node',
+})
+const { default: worker, Hub } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+// rooms wait half an hour before they go: that must not keep this test running
+for (const name of ['setTimeout', 'setInterval']) {
+  const real = globalThis[name]
+  globalThis[name] = (...args) => real(...args).unref()
+}
+class Fake extends EventTarget {
+  accept() {}
+  send() {}
+  close(code) {
+    this.code ??= code
+  }
+  hear(message) {
+    this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(message) }))
+  }
+}
+let last
+globalThis.WebSocketPair = class {
+  constructor() {
+    this[0] = new Fake()
+    this[1] = last = new Fake()
+  }
+}
+// Node refuses status 101
+globalThis.Response = class {
+  constructor(body, { status = 200, headers } = {}) {
+    Object.assign(this, { body, status, headers: new Headers(headers) })
+  }
+}
+async function hub(stored = {}) {
+  const data = new Map(Object.entries(stored)),
+    counted = { writes: 0, data }
+  let ready
+  const storage = {
+    get: async (key) => data.get(key),
+    put: async (key, value) => (counted.writes++, void data.set(key, structuredClone(value))),
+    delete: async (key) => (counted.writes++, data.delete(key)),
+    list: async ({ prefix }) => new Map([...data].filter(([key]) => key.startsWith(prefix))),
+  }
+  const object = new Hub(
+    { storage, blockConcurrencyWhile: (fn) => (ready = fn()) },
+    { WEB_ORIGIN: 'https://site.example', ADMIN_KEY: 'k' },
+  )
+  await ready
+  return { object, counted }
+}
+const today = () => new Date().toISOString().slice(0, 10)
+const from = (ip, path = '/room', init) =>
+  new Request('https://server.example' + path, { ...init, headers: { 'CF-Connecting-IP': ip } })
+const hex = (n) => n.toString(16).padStart(32, '0')
+
+test('one connection writes at most four rows, and refusals write none', async () => {
+  const { object, counted } = await hub()
+  await object.fetch(from('10.0.0.1'))
+  const host = last
+  host.hear({ type: 'auth', room: hex(1), token: hex(1), create: true })
+  assert.equal(counted.writes, 1)
+  for (let n = 2; n < 20; n++) {
+    await object.fetch(from('10.0.1.' + n))
+    const guest = last
+    guest.hear({ type: 'auth', room: hex(1), token: hex(n) })
+    const id = [...object.hub.rooms.get(hex(1)).members].at(-1).id
+    host.hear({ type: 'kick', to: id })
+    assert.equal(guest.code, 4009)
+    assert.equal(counted.writes, n) // the ban
+  }
+  host.dispatchEvent(new Event('close'))
+  object.hub.drop(hex(1))
+  assert.equal(counted.writes, 19 + 2) // the usage, and the room gone
+  assert.equal(counted.data.get('usage').connections, 19)
+
+  const before = counted.writes
+  for (let n = 0; n < 200; n++) await object.fetch(from('10.0.0.9'))
+  assert.equal(last.code, 4008)
+  // 8 sockets were let in, 192 were not
+  assert.ok(counted.writes - before <= 1, 'refused connections were written down')
+})
+
+test('visitors stop before the quota does, whatever the settings say, and the admin still gets in', async () => {
+  const usage = { day: today(), connections: 0, messages: 0, requests: 79_999, by: {} }
+  const { object } = await hub({ usage })
+  const env = { WEB_ORIGIN: 'https://site.example', ADMIN_KEY: 'k', HUB: { idFromName() {}, get: () => object } }
+  // not a Request: that drops some of these headers
+  const visitor = {
+    url: 'https://server.example/room',
+    headers: new Headers({ 'CF-Connecting-IP': '10.0.0.1', Upgrade: 'websocket', Origin: env.WEB_ORIGIN }),
+  }
+  await worker.fetch(visitor, env)
+  assert.equal(last.code, 4012)
+  const reached = object.usage.requests
+  await worker.fetch(visitor, env)
+  assert.equal(last.code, 4012)
+  assert.equal(object.usage.requests, reached, 'a full server is still asked')
+  const state = await worker.fetch(
+    new Request('https://server.example/admin/state', { headers: { Authorization: 'Bearer k' } }),
+    env,
+  )
+  assert.equal(state.status, 200)
+  assert.equal(JSON.parse(state.body).usage.requests, 80_001)
+})
+
+test('20 messages cost one request, and a message over the ceiling cuts the connection', async () => {
+  const { object } = await hub({ usage: { day: today(), connections: 0, messages: 0, requests: 79_998, by: {} } })
+  await object.fetch(from('10.0.0.1'))
+  const socket = last
+  socket.hear({ type: 'auth', room: hex(1), token: hex(1), create: true })
+  assert.equal(object.spent(), 80_000)
+  for (let n = 1; n < 20; n++) socket.hear({ type: 'ping' })
+  assert.equal(socket.code, undefined)
+  socket.hear({ type: 'ping' })
+  assert.equal(socket.code, 4012)
+})
+
+test('the highest budgets stay under the ceiling, and a full day fits in one stored value', async () => {
+  const { object } = await hub()
+  const { bounds, quota } = JSON.parse((await object.fetch(from('a', '/admin/state'))).body)
+  const [, , connections] = bounds.connectionsPerDay,
+    [, , messages] = bounds.messagesPerDay
+  assert.ok(connections + messages / 20 <= quota.stop)
+  assert.ok(connections * 4 + connections / 20 + messages / 2000 + quota.requests / 500 < 50_000, 'rows written')
+  const { serialize } = await import('node:v8')
+  const by = {}
+  for (let n = 0; n < connections; n++) by[`2001:db8:${n.toString(16)}:ffff`] = { connections: 2000, messages: 300_000 }
+  assert.ok(serialize(by).length < 1_500_000, 'the usage nears the size limit of a stored value')
+})
+
+test('usage from a server before this version, and from yesterday, is read', async () => {
+  const { object } = await hub({ usage: { day: today(), connections: 7, messages: 40 } })
+  assert.equal(object.spent(), 2)
+  await object.fetch(from('10.0.0.1'))
+  assert.equal(object.usage.connections, 8)
+  const { object: next } = await hub({ usage: { day: '2020-01-01', connections: 9, messages: 9, requests: 9, by: {} } })
+  assert.equal(next.spent(), 0)
+})

@@ -57,8 +57,7 @@ async function startServer() {
     return fetch(local).then((r) => r.status === 404, () => false)
   }, 'wrangler dev', 90000).catch((e) => assert.fail(e.message + '\n' + log))
 }
-async function stop() {
-  await browser?.close().catch(() => {})
+async function stopServer() {
   if (wrangler) {
     const gone = wrangler.exitCode === null && new Promise((done) => wrangler.once('exit', done))
     try {
@@ -68,6 +67,10 @@ async function stop() {
     } catch {} // already gone
     rmSync(vars, { force: true })
   }
+}
+async function stop() {
+  await browser?.close().catch(() => {})
+  await stopServer()
   rmSync(temp, { recursive: true, force: true })
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop().then(() => process.exit(1)))
@@ -552,6 +555,206 @@ try {
   const key = invitation.split('#')[1]
   assert.equal(await raw({ type: 'auth', room: key, create: true, token: 'a'.repeat(32) }), 4013)
   step('admin closes the room, and its link cannot open it again')
+
+  // ---- settings
+  const server = async (path, body) => {
+    const res = await fetch(local + '/admin/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer testkey' },
+      body: body && JSON.stringify(body),
+    })
+    return { status: res.status, ...(await res.json()) }
+  }
+  const save = async (values) => {
+    for (const [id, value] of Object.entries(values))
+      if (typeof value === 'boolean') await admin.setChecked('#' + id, value)
+      else await admin.fill('#' + id, String(value))
+    await press(admin, 'Simpan')
+    await says(admin, 'Tersimpan dan langsung berlaku.')
+  }
+  const { config: original } = await server('state')
+  for (const bad of [
+    { maxUsers: 5 },
+    { maxRooms: 0 },
+    { messagesPerDay: 1_000_001 },
+    { connectionsPerDay: 10_001 },
+    { connectionsPerAddress: '600' },
+    { roomsPerAddress: 1.5 },
+    { messagesPerAddress: null },
+    { chat: 'no' },
+    { open: false, maxUsers: 99 },
+    'text',
+  ])
+    assert.equal((await server('config', bad)).status, 400, JSON.stringify(bad))
+  assert.deepEqual((await server('state')).config, original)
+  await admin.fill('#maxRooms', '51')
+  await press(admin, 'Simpan')
+  assert.ok(!(await admin.evaluate(() => document.querySelector('#config').checkValidity())))
+  assert.equal(await admin.locator('#saved').innerText(), '')
+  await admin.fill('#maxRooms', '20')
+  await save({ roomsPerAddress: 20 })
+  await admin.reload()
+  await until(async () => (await admin.inputValue('#roomsPerAddress')) === '20', 'the setting is still there after a reload')
+  assert.match(await admin.locator('[data-usage=connectionsPerDay]').innerText(), /Hari ini: [1-9]\d* dari 5\.000/)
+  assert.match(await admin.locator('#usage').innerText(), /dari 100\.000/)
+  step('admin: settings out of bounds are refused as a whole, good ones are kept, usage is shown next to them')
+
+  if (shots) await admin.screenshot({ path: shots + '/admin-desktop.png', fullPage: true })
+  await admin.setViewportSize({ width: 360, height: 740 })
+  assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the admin page scrolls sideways')
+  if (shots) await admin.screenshot({ path: shots + '/admin-phone.png', fullPage: true })
+
+  // ---- switching features off while a room is in use
+  await host.goto('about:blank')
+  await host.goto(site)
+  await host.click('#createRoom')
+  await connected(host)
+  await host.click('#add')
+  const second = await host.inputValue('#content input')
+  await host.click('#close')
+  const friend = await open(await context(), second)
+  await connected(friend)
+  await until(async () => (await peers(host)) === 1, 'the friend is in the new room')
+  await host.click('#access')
+  await host.getByRole('button', { name: /^Berikan kontrol ke/ }).click()
+  await until(() => friend.evaluate(() => !document.querySelector('#share').classList.contains('locked')), 'control moved')
+  const showing = (page) => page.evaluate(() => !document.querySelector('#screen').hidden && document.querySelector('#screen').videoWidth > 0)
+  const sharing = async () => {
+    await friend.click('#share')
+    await until(() => showing(host), 'the friend’s screen arrives')
+  }
+  await sharing()
+  await friend.click('#access')
+  await press(friend, 'Hentikan berbagi')
+  await until(async () => !(await showing(host)) && !(await showing(friend)), 'a guest stops their own screen')
+  step('a guest’s "Hentikan berbagi" stops their screen')
+
+  await sharing()
+  await save({ share: false })
+  await until(async () => !(await showing(host)) && !(await showing(friend)), 'the admin’s switch ends a running share')
+  for (const page of [host, friend]) assert.ok(await page.locator('#share').isHidden())
+  await friend.click('#source')
+  assert.ok(await friend.locator('#tab').isHidden())
+  await friend.click('#close')
+  await friend.click('#boothOpen')
+  await friend.locator('#booth').waitFor()
+  await save({ booth: false, chat: false })
+  await friend.locator('#booth').waitFor({ state: 'hidden' })
+  for (const page of [host, friend]) {
+    await until(() => page.locator('#boothOpen').isHidden(), 'the photo booth button is gone')
+    assert.ok(await page.locator('#message').isDisabled())
+    assert.ok(await page.locator('#reactions').isHidden())
+  }
+  if (shots) await host.screenshot({ path: shots + '/demo-off.png' })
+  // a page that ignores all that gets nowhere
+  async function wire(room, letter, create) {
+    const ws = new WebSocket(local.replace('http', 'ws') + '/room', { origin: site }),
+      inbox = []
+    ws.on('message', (data) => inbox.push(JSON.parse(data)))
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', room, create, token: letter.repeat(32) })))
+    const init = await until(() => inbox.find((m) => m.type === 'init'), 'a bare socket joins')
+    return { ws, inbox, init, send: (m) => ws.send(JSON.stringify(m)), got: (type) => inbox.filter((m) => m.type === type) }
+  }
+  const one = await wire('e'.repeat(32), '1', true),
+    two = await wire('e'.repeat(32), '2')
+  assert.deepEqual([one.init.noChat, one.init.noBooth, one.init.noShare], [true, true, true])
+  const forbidden = () => {
+    one.send({ type: 'chat', text: 'halo' })
+    one.send({ type: 'booth', template: 'love', count: 3, seconds: 3, who: Array(3).fill([one.init.id]) })
+    one.send({ type: 'share', on: true })
+    one.send({ type: 'ping', time: 0 })
+  }
+  forbidden()
+  await until(() => one.got('ping').length, 'the server has read it all')
+  await sleep(200)
+  assert.deepEqual([two.got('chat').length, one.got('booth').length, two.got('share').length, one.got('stopShare').length], [0, 0, 0, 1])
+  await save({ share: true, booth: true, chat: true })
+  await until(() => two.got('features').at(-1)?.noChat === false, 'the switches reach open rooms')
+  forbidden()
+  await until(() => two.got('chat').length && one.got('booth').length && two.got('share').length, 'everything works again')
+  one.ws.close()
+  two.ws.close()
+  for (const page of [host, friend]) {
+    await page.locator('#boothOpen').waitFor()
+    assert.ok(await page.locator('#share').isVisible())
+  }
+  await friend.fill('#message', 'nyala lagi')
+  await friend.press('#message', 'Enter')
+  await host.locator('#messages .msg', { hasText: 'nyala lagi' }).waitFor()
+  step('chat, photo booth and screen share switch off and on in open rooms, on the page and in the server')
+
+  // ---- a video YouTube does not allow elsewhere
+  await friend.route('https://www.youtube.com/iframe_api', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.YT = { Player: class {
+        constructor(id, { events }) { setTimeout(() => events.onError({ target: this, data: 150 }), 200) }
+        destroy() {} setVolume() {} mute() {} unMute() {} getCurrentTime() { return 0 } getDuration() { return 0 }
+      } }
+      window.onYouTubeIframeAPIReady()`,
+    }),
+  )
+  await pickSource(friend, 'https://youtu.be/aqz-KE-bpKQ')
+  await says(friend, 'YouTube menolak memutar video ini di sini (150)')
+  await sleep(1000)
+  assert.ok(await friend.locator('#startPage').isHidden(), 'the video was cleared')
+  assert.ok(await host.locator('#startPage').isHidden(), 'the video was cleared for the host')
+  step('a refused YouTube video stays, with the reason')
+
+  // ---- the Durable Object restarts
+  await host.locator('.peer .expand').click()
+  await press(host, 'Keluarkan dari ruang')
+  await press(host, 'Keluarkan')
+  await says(friend, 'Kamu dikeluarkan dari ruang oleh host')
+  await sleep(1000)
+  await stopServer()
+  await startServer()
+  await friend.getByRole('button', { name: 'Gabung lagi' }).click()
+  await sleep(500)
+  await says(friend, 'Kamu dikeluarkan dari ruang oleh host')
+  await until(() => host.locator('#status.connected').count(), 'the host is back by itself', 40000)
+  assert.equal(await peers(host), 0)
+  assert.equal(await raw({ type: 'auth', room: second.split('#')[1], token: '3'.repeat(32) }), 'joined')
+  assert.equal((await server('state')).config.roomsPerAddress, 20)
+  step('after a restart the room is there, a kicked friend stays out, and the settings are kept')
+
+  // ---- budgets
+  await admin.reload()
+  await admin.locator('.room').first().waitFor()
+  await save({ connectionsPerAddress: 20 })
+  const unlucky = await open(await context(), second)
+  await says(unlucky, 'Jatah harian server demo habis')
+  assert.ok(await host.locator('#status.connected').count(), 'people already inside stay')
+  await save({ connectionsPerAddress: 600 })
+  await unlucky.getByRole('button', { name: 'Gabung lagi' }).click()
+  await connected(unlucky)
+  await unlucky.context().close()
+  step('a used up budget turns visitors away but not the admin, and raising it works at once')
+
+  // ---- signing out while an answer is on its way
+  let release, asked
+  const held = new Promise((done) => (release = done))
+  const waiting = new Promise((done) => (asked = done))
+  await admin.route('**/admin/state', async (route) => {
+    asked()
+    await held
+    await route.fallback()
+  })
+  await admin.reload()
+  await waiting
+  await admin.evaluate(() => document.querySelector('#logout').click())
+  const answered = admin.waitForResponse('**/admin/state')
+  release()
+  await answered
+  await sleep(500)
+  assert.ok(await admin.locator('main').isHidden(), 'the dashboard came back after signing out')
+  assert.ok(await admin.locator('#login').isVisible())
+  assert.equal(await admin.locator('#error').innerText(), '')
+  await admin.unroute('**/admin/state')
+  await signIn('testkey')
+  await admin.locator('#config').waitFor()
+  await until(async () => (await admin.inputValue('#maxRooms')) === '20', 'signed in again')
+  step('a late answer does not bring the dashboard back after signing out')
 
   await admin.uncheck('#open')
   await press(admin, 'Simpan')
