@@ -358,7 +358,9 @@ export class Hub {
           const target = [...room.members].find((c) => c.id === body.person)
           // without its host nobody has control, so the host leaves only with the whole room
           if (target?.token === room.host) return reply(400, { error: 'Pemilik ruang hanya bisa keluar dengan menutup ruang' })
-          if (target) this.hub.ban(room, target, 4013)
+          // they reconnected since the list was drawn: say so instead of claiming they are gone
+          if (!target) return reply(404, { error: 'Orang itu sudah tidak ada di daftar, coba lagi' })
+          this.hub.ban(room, target, 4013)
         } else {
           for (const c of [...room.members]) c.close(4013)
           this.hub.drop(key)

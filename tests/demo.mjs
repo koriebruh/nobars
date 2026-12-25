@@ -76,8 +76,9 @@ async function stop() {
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop().then(() => process.exit(1)))
 
 const errors = []
+const hosting = JSON.parse(readFileSync(join(root, 'vercel.json')))
 const headers = Object.fromEntries(
-  JSON.parse(readFileSync(join(root, 'vercel.json'))).headers[0].headers.map((h) => [h.key, h.value]),
+  hosting.headers[0].headers.map((h) => [h.key, h.value]),
 )
 const types = { '.webm': 'video/webm', '.m4a': 'audio/mp4' }
 function media(route, path, extra) {
@@ -107,7 +108,8 @@ async function context(options = {}) {
       )
   })
   await ctx.route(site + '/**', (route) => {
-    const path = new URL(route.request().url()).pathname
+    const asked = new URL(route.request().url()).pathname
+    const path = hosting.rewrites.find((r) => r.source === asked)?.destination || asked
     const file = path === '/app.js' ? join(temp, 'app.js') : join(root, 'public', path === '/' ? 'index.html' : path)
     if (!existsSync(file)) return route.fulfill({ status: 404, headers })
     return types[extname(file)] ? media(route, file, headers) : route.fulfill({ path: file, headers })
@@ -267,15 +269,12 @@ try {
 
   // ---- what this server cannot do has to say so
   await host.click('#webPower')
-  await host.fill('#search', 'https://example.com')
-  await host.press('#search', 'Enter')
-  await says(host, 'Browser bersama butuh server di laptop atau VPS.')
+  await says(host, 'Browser bersama belum ada')
   assert.ok(await host.locator('#web').isHidden())
   step('the shared browser explains that it needs another server')
 
-  // the refusal also closes the start page
-  if (await host.locator('body.lounge').count()) await host.click('#webPower')
-  await host.click('[data-site="https://www.youtube.com/"]')
+  await press(host, 'Putar link video')
+  await press(host, 'Cari di YouTube')
   await host.fill('#youtubeInput', 'big buck bunny')
   await press(host, 'Cari')
   await says(host, 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
@@ -407,7 +406,7 @@ try {
   step('a kicked friend is out, disappears, and cannot come back')
 
   // ---- admin page
-  const admin = await open(await context(), site + '/admin.html')
+  const admin = await open(await context(), site + '/admin')
   const signIn = async (key) => {
     await admin.fill('#key', key)
     await press(admin, 'Masuk')
@@ -422,7 +421,7 @@ try {
   await signIn('testkey')
   await admin.locator('.room').waitFor()
   assert.equal(await people(), 1)
-  assert.match(await admin.locator('.person').innerText(), /\(host\)/)
+  assert.match(await admin.locator('.person').innerText(), /Host/)
   step('admin: a wrong key is refused, the right one lists the room')
 
   // ---- a full room, and the admin on top of it
@@ -444,7 +443,7 @@ try {
   step('four people fit, a fifth is refused, and nobody can be called Admin')
 
   await admin.reload()
-  const [boss] = await Promise.all([admin.waitForEvent('popup'), press(admin, 'Masuk ruang')])
+  const [boss] = await Promise.all([admin.waitForEvent('popup'), press(admin, 'Masuk ruang').then(() => press(admin, 'Ya, masuk'))])
   boss.on('pageerror', (e) => errors.push('page error ' + e.message))
   await connected(boss)
   all.push(boss)
@@ -539,7 +538,8 @@ try {
     await admin.locator('.person').first().waitFor()
     return /kamera/.test(await admin.locator('.person').last().innerText())
   }, 'the admin sees who has a camera on')
-  await admin.locator('.person', { hasNotText: '(host)' }).getByRole('button', { name: 'Keluarkan' }).click()
+  await admin.locator('.person', { hasNotText: 'Host' }).getByRole('button', { name: 'Keluarkan' }).click()
+  await press(admin, 'Ya, keluarkan')
   await says(guest, 'Dikeluarkan oleh admin')
   await until(async () => !(await peers(host)), 'a removed friend disappears for the host')
   await until(async () => (await people()) === 1, 'a removed friend disappears for the admin')
@@ -551,6 +551,7 @@ try {
   step(`admin removes one person: gone for host and admin, and kept out ("${back}")`)
 
   await press(admin, 'Tutup ruang')
+  await press(admin, 'Ya, tutup')
   await says(host, 'Dikeluarkan oleh admin')
   await says(admin, 'Belum ada ruang.')
   await press(host, 'Gabung lagi')
@@ -593,8 +594,39 @@ try {
   await admin.fill('#maxRooms', '51')
   await press(admin, 'Simpan')
   assert.ok(!(await admin.evaluate(() => document.querySelector('#config').checkValidity())))
-  assert.equal(await admin.locator('#saved').innerText(), '')
-  await admin.fill('#maxRooms', '20')
+  assert.equal(await admin.locator('#saved').innerText(), '1 perubahan belum disimpan')
+  assert.deepEqual((await server('state')).config, original)
+  await press(admin, 'Batalkan')
+  assert.equal(await admin.inputValue('#maxRooms'), '20')
+  assert.ok(await admin.locator('#saveBar').isHidden())
+  await admin.route('**/admin/config', (route) => route.abort())
+  await admin.fill('#maxRooms', '30')
+  await press(admin, 'Simpan')
+  await says(admin, 'Gagal menyimpan.')
+  const again = admin.waitForResponse('**/admin/state')
+  await press(admin, 'Muat ulang')
+  await again
+  await sleep(300)
+  assert.equal(await admin.inputValue('#maxRooms'), '30', 'a refresh threw away what was typed')
+  assert.ok(await admin.getByText('Gagal menyimpan.').isVisible(), 'a refresh hid the failure')
+  await admin.unroute('**/admin/config')
+  await press(admin, 'Batalkan')
+  step('admin: unsaved changes can be undone, and a failed save says so and keeps them')
+
+  // every switch and field by itself, from the page to the server; what each limit then does is in quota.mjs
+  const other = {
+    ...{ open: false, chat: false, booth: false, share: false, maxRooms: 1, maxUsers: 2, roomsPerAddress: 1 },
+    ...{ connectionsPerDay: 9000, messagesPerDay: 20_000, connectionsPerAddress: 700, messagesPerAddress: 2000 },
+  }
+  assert.deepEqual(Object.keys(other).sort(), Object.keys(original).sort(), 'a setting is missing here')
+  for (const [id, value] of Object.entries(other)) {
+    await save({ [id]: value })
+    assert.deepEqual((await server('state')).config, { ...original, [id]: value })
+    await save({ [id]: original[id] })
+  }
+  assert.deepEqual((await server('state')).config, original)
+  step('admin: each of the 11 settings reaches the server, alone')
+
   await save({ roomsPerAddress: 20 })
   await admin.reload()
   await until(async () => (await admin.inputValue('#roomsPerAddress')) === '20', 'the setting is still there after a reload')
@@ -635,17 +667,12 @@ try {
   await sharing()
   await save({ share: false })
   await until(async () => !(await showing(host)) && !(await showing(friend)), 'the admin’s switch ends a running share')
-  for (const page of [host, friend]) assert.ok(await page.locator('#share').isHidden())
-  await friend.click('#source')
-  assert.ok(await friend.locator('#tab').isHidden())
-  await friend.click('#close')
   await friend.click('#boothOpen')
   await friend.locator('#booth').waitFor()
   await save({ booth: false, chat: false })
   await friend.locator('#booth').waitFor({ state: 'hidden' })
   for (const page of [host, friend]) {
-    await until(() => page.locator('#boothOpen').isHidden(), 'the photo booth button is gone')
-    assert.ok(await page.locator('#message').isDisabled())
+    await until(() => page.locator('#message').isDisabled(), 'the chat is off') // the look: locked.mjs
     assert.ok(await page.locator('#reactions').isHidden())
   }
   if (shots) await host.screenshot({ path: shots + '/demo-off.png' })

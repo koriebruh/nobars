@@ -156,3 +156,73 @@ test('usage from a server before this version, and from yesterday, is read', asy
   const { object: next } = await hub({ usage: { day: '2020-01-01', connections: 9, messages: 9, requests: 9, by: {} } })
   assert.equal(next.spent(), 0)
 })
+
+test('every number the admin page saves is obeyed from then on', async () => {
+  const set = async (object, body) =>
+    assert.equal((await object.fetch(new Request('https://server.example/admin/config', { method: 'POST', body: JSON.stringify(body) }))).status, 200)
+  const enter = async (object, room, token, create = false, ip = '10.0.0.1') => {
+    await object.fetch(from(ip))
+    const socket = last
+    if (!socket.code) socket.hear({ type: 'auth', room: hex(room), token: hex(token), create })
+    return socket
+  }
+  const full = { day: today(), connections: 100, messages: 10_000, requests: 0, by: { '10.0.0.1': { connections: 20, messages: 1000 } } }
+
+  let { object } = await hub()
+  await enter(object, 1, 1, true)
+  await set(object, { maxRooms: 1 })
+  assert.equal((await enter(object, 2, 2, true)).code, 4003)
+  await set(object, { maxRooms: 2 })
+  assert.equal((await enter(object, 2, 2, true)).code, undefined)
+
+  ;({ object } = await hub())
+  await enter(object, 1, 1, true)
+  await set(object, { maxUsers: 2 })
+  assert.equal((await enter(object, 1, 2)).code, undefined)
+  assert.equal((await enter(object, 1, 3)).code, 4002)
+  await set(object, { maxUsers: 3 })
+  assert.equal((await enter(object, 1, 3)).code, undefined)
+
+  ;({ object } = await hub())
+  await set(object, { roomsPerAddress: 1 })
+  assert.equal((await enter(object, 1, 1, true)).code, undefined)
+  assert.equal((await enter(object, 2, 2, true)).code, 4008)
+  assert.equal((await enter(object, 2, 2, true, '10.0.0.2')).code, undefined)
+  await set(object, { roomsPerAddress: 2 })
+  assert.equal((await enter(object, 3, 3, true)).code, undefined)
+
+  for (const [name, low, high] of [
+    ['connectionsPerDay', 100, 101],
+    ['messagesPerDay', 10_000, 10_010],
+    ['connectionsPerAddress', 20, 21],
+    ['messagesPerAddress', 1000, 1010],
+  ]) {
+    ;({ object } = await hub({ usage: structuredClone(full) }))
+    await set(object, { [name]: low })
+    assert.equal((await enter(object, 1, 1, true)).code, 4012, name)
+    await set(object, { [name]: high })
+    const socket = await enter(object, 1, 1, true)
+    assert.equal(socket.code, undefined, name)
+    if (!name.startsWith('messages')) continue
+    // and lowering it cuts somebody who is already inside
+    await set(object, { [name]: low })
+    socket.hear({ type: 'ping' })
+    assert.equal(socket.code, 4012, name)
+  }
+})
+
+test('removing someone who is no longer there is not reported as done', async () => {
+  const { object } = await hub()
+  await object.fetch(from('10.0.0.1'))
+  last.hear({ type: 'auth', room: hex(1), token: hex(1), create: true })
+  const admin = (path, body) =>
+    object.fetch(
+      from('10.0.0.2', path, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer k', Origin: 'https://site.example', 'CF-Connecting-IP': '10.0.0.2' },
+        body: body && JSON.stringify(body),
+      }),
+    )
+  const { rooms } = JSON.parse((await admin('/admin/state')).body)
+  assert.equal((await admin('/admin/close', { room: rooms[0].id, person: 'sudah-pergi' })).status, 404)
+})

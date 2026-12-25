@@ -224,7 +224,7 @@ npx wrangler@4 secret put ADMIN_KEY   # once, the password of the admin page
 
 Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend. To point the site back at your own server, remove `NOBAR_OPEN` too.
 
-**Admin page:** <https://nobars.vercel.app/admin.html>. Sign in with `ADMIN_KEY` (use a long random value, for example `openssl rand -hex 32`) to:
+**Admin page:** <https://nobars.jamalkya.lol/admin>, or `/admin` on the other address (the old `/admin.html` leads there). Sign in with `ADMIN_KEY` (use a long random value, for example `openssl rand -hex 32`) to:
 
 - see today's usage and the rooms with the people in them
 - remove a guest (that browser cannot come back to that room; a private window can) or close a room (its link stays closed for an hour). The host can only leave with the whole room, because nobody else would have control

@@ -32,6 +32,32 @@ function modal(title, html) {
   content.innerHTML = html
   dialog.showModal()
 }
+// What this server does not have (shared browser), or its admin switched off. Such a control stays in
+// sight, crossed out by layout.css, and pressing it says why. True when it is not available.
+const lacks = (what) => document.body.classList.contains('no' + what)
+function locked(what) {
+  if (!lacks(what)) return false
+  if (what === 'browser') {
+    modal(
+      'Browser bersama belum ada',
+      `<p data-lacks="browser">Fitur ini butuh server sendiri, dan server ini belum punya. Mau pakai sekarang? Deploy sendiri di komputer atau VPS kamu. Di server demo, mungkin nanti menyusul.</p>
+ <p>Nobar tetap bisa: tempel link YouTube, MP4, atau WebM.</p><button class="primary">Putar link video</button>`,
+    )
+    $('#content button').onclick = () => {
+      dialog.close()
+      $('#source').click()
+      $('#content input')?.focus()
+    }
+    return true
+  }
+  const label = { chat: 'Chat', booth: 'Photo booth', share: 'Berbagi layar' }[what]
+  modal(
+    label + ' sedang dimatikan',
+    `<p data-lacks="${what}">${label} dimatikan admin server untuk sementara. Tombolnya menyala lagi sendiri begitu admin mengaktifkannya.</p><button class="primary">Oke</button>`,
+  )
+  $('#content button').onclick = () => dialog.close()
+  return true
+}
 $('#close').onclick = () => dialog.close()
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close()
@@ -173,7 +199,9 @@ function render() {
       id === 'screen'
         ? local.screen
           ? 'Berhenti berbagi'
-          : 'Bagikan layar'
+          : lacks('share')
+            ? 'Berbagi layar tidak tersedia'
+            : 'Bagikan layar'
         : (local[id] ? 'Matikan ' : 'Nyalakan ') + label
   }
   const sharing = local.screen || remoteScreen
@@ -223,6 +251,7 @@ function askWithoutEffect() {
 $('#mic').onclick = () => rtc.toggleMic()
 $('#cam').onclick = () => rtc.toggleCam()
 $('#share').onclick = () => {
+  if (!local.screen && locked('share')) return
   if (web.active) return notify('Tutup sesi browser dengan tombol beranda sebelum berbagi layar.')
   return local.screen || can() ? rtc.toggleScreen() : access()
 }
@@ -235,7 +264,20 @@ function chat(open) {
     $('#messages').scrollTop = 1e8
   }
 }
-$('#chat').onclick = () => chat(document.body.classList.contains('closed'))
+$('#chat').onclick = () => {
+  const closed = document.body.classList.contains('closed')
+  if (!locked('chat')) return chat(closed)
+  // the panel also holds the room's name and the people in it
+  const panel = Object.assign(document.createElement('button'), {
+    className: 'secondary',
+    textContent: closed ? 'Buka panel ruang' : 'Tutup panel ruang',
+  })
+  panel.onclick = () => {
+    dialog.close()
+    chat(closed)
+  }
+  content.append(panel)
+}
 $('#hide').onclick = () => chat(false)
 function message(text, mine, from) {
   $('#welcome')?.remove()
@@ -256,14 +298,17 @@ function message(text, mine, from) {
 }
 let unsure = []
 function post(text) {
-  if (!text.trim()) return
-  if (document.body.classList.contains('nochat')) return notify('Chat sedang dimatikan di server ini.')
+  if (locked('chat') || !text.trim()) return
   if (ws.readyState !== 1) return notify('Menunggu koneksi…')
   message(text, true)
   const id = randomId()
   unsure.push({ id, text, at: Date.now() })
   send({ type: 'chat', id, text })
   return true
+}
+// the switched off field lets a press through to here
+$('#composer').onclick = (e) => {
+  if (locked('chat')) e.preventDefault()
 }
 $('#composer').onsubmit = (e) => {
   e.preventDefault()
@@ -359,7 +404,7 @@ let lastWeb = '', // last shared browser page that is not itself a direct video
 const playDirect = (source) => {
   if (can()) update(0, true, source)
 }
-const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon })
+const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon, locked })
 // the end of a tap is what counts as permission; iOS does not send a click for every tap
 for (const type of ['click', 'pointerup'])
   document.addEventListener(type, () => {
@@ -452,7 +497,7 @@ function load(url) {
         onError: (e) => {
           if (src !== 'yt:' + id) return
           // nothing to fall back to here: keep the video, so that it can be tried again, and say why
-          if (document.body.classList.contains('nobrowser'))
+          if (lacks('browser'))
             return notify(
               'YouTube menolak memutar video ini di sini (' + e.data + '). Pilih video lain, atau pakai server sendiri yang punya browser bersama.',
             )
@@ -728,13 +773,13 @@ $('#source').onclick = () => {
   if (!can()) return access()
   modal(
     'Pilih tontonan',
-    `<form><input required maxlength="2048" placeholder="Cari atau tempel link video…"><button class="primary">Buka</button></form>
- <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat. Situs lain terbuka di browser bersama.</p>
+    `<form><input required maxlength="2048" placeholder="${lacks('browser') ? 'Tempel link video…' : 'Cari atau tempel link video…'}"><button class="primary">Buka</button></form>
+ <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat.${lacks('browser') ? '' : ' Situs lain terbuka di browser bersama.'}</p>
  <button id="searchYoutube" class="secondary">Cari di YouTube</button>
  <button id="browse" class="secondary">Beranda browser</button>
  <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
  <button id="demo" class="secondary">Langit Senja · Piano 2 menit</button>
- <p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>`,
+ ${lacks('browser') ? '' : '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
   )
   $('#searchYoutube').onclick = () => {
     dialog.close()
@@ -929,7 +974,12 @@ function features({ noChat, noBooth, noShare }) {
   classList.toggle('noshare', noShare === true)
   $('#message').disabled = noChat === true
   $('#message').placeholder = noChat === true ? 'Chat dimatikan' : 'Ketik pesan...'
+  $('#chat').title = noChat === true ? 'Chat tidak tersedia' : 'Chat'
+  $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
+  // an explanation still on screen is wrong once the feature is back
+  const why = content.querySelector('[data-lacks]')
+  if (why && !lacks(why.dataset.lacks)) dialog.close()
 }
 let asked = false,
   retryDelay = 1200,
@@ -981,6 +1031,10 @@ function connect() {
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
+        if (m.noBrowser === true) {
+          $('#search').placeholder = 'Tempel link YouTube, MP4, atau WebM'
+          $('#searchForm button').title = 'Putar'
+        }
         features(m)
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
@@ -1021,6 +1075,7 @@ function connect() {
         break
       case 'features':
         features(m)
+        render()
         break
       case 'streamReset':
         web.reset()
@@ -1171,14 +1226,23 @@ function lounge() {
   if (!src || web.active || roles.shared) document.body.classList.remove('cinema')
   const button = $('#webPower')
   button.classList.toggle('active', !resting)
-  button.title = resting ? 'Buka browser' : 'Tutup browser'
+  button.title = lacks('browser')
+    ? resting
+      ? 'Browser bersama tidak tersedia'
+      : 'Tutup tontonan'
+    : resting
+      ? 'Buka browser'
+      : 'Tutup browser'
   if (button.dataset.state !== String(resting)) {
     button.dataset.state = resting
     button.replaceChildren(icon(resting ? 'globe' : 'power'))
   }
 }
 $('#webPower').onclick = () => {
-  if (document.body.classList.contains('lounge')) {
+  // right after a share stops the server has not said so yet: an empty stage is opened, not closed
+  const empty = !(src || web.active || local.screen || remoteScreen || stageOpen)
+  if (document.body.classList.contains('lounge') || empty) {
+    if (locked('browser')) return
     stageOpen = true
     pin('')
     return lounge()
@@ -1323,7 +1387,7 @@ const booth = photoBooth({
     })),
   ],
 })
-$('#boothOpen').onclick = booth.open
+$('#boothOpen').onclick = () => locked('booth') || booth.open()
 lounge()
 
 // The floating dock comes back when the pointer nears the bottom edge or the handle is tapped.
