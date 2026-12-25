@@ -45,4 +45,6 @@ Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layou
 Vercel serves `public/` only and needs `NOBAR_WS_ORIGIN=wss://...` at build time. The room server
 and Firefox run on a Linux machine with `NOBAR_PUBLIC_ORIGIN` and `NOBAR_HOST_KEY` (64 hex, never
 committed). Steps are in `README.md`.
-`sh scripts/live.sh` does it with a temporary Cloudflare tunnel; `sh scripts/live.sh stop` closes it.
+`sh scripts/live.sh` does it with a temporary Cloudflare tunnel and a `&server=` host link, without
+redeploying the site; `sh scripts/live.sh stop` closes it. `render.yaml` runs the same server without
+the shared browser on Render (`NOBAR_LISTEN=0.0.0.0`).

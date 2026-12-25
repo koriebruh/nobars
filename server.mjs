@@ -397,7 +397,7 @@ function join(s, key, token) {
         const url = webURL(m.url)
         const reject = (error) => send(s, { type: 'browser', active: false, error })
         if (!url) return reject('Gunakan alamat HTTPS tanpa kredensial atau port khusus.')
-        if (!room.allowBrowser) return reject('Browser bersama belum diaktifkan di server ini.')
+        if (!room.allowBrowser) return reject('Browser bersama butuh server di laptop atau VPS. Buat ruang lewat link server itu.')
         if (!openBrowser(room, url, send, (next) => autoDirect(room, next)))
           return reject('Browser sedang dipakai ruang lain atau dinonaktifkan.')
         if (room.state.play) {
@@ -537,4 +537,5 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     for (const room of open) room.browser.stop()
     setTimeout(() => process.exit(0), open.length ? 3000 : 0)
   })
-server.listen(process.env.PORT || 3000, '127.0.0.1')
+// a hosting platform needs NOBAR_LISTEN=0.0.0.0; at home only the tunnel may reach the server
+server.listen(process.env.PORT || 3000, process.env.NOBAR_LISTEN || '127.0.0.1')

@@ -69,14 +69,11 @@ One Linux computer is the server. Only that computer runs the commands below.
 
 ### One-time setup
 
-You need Node.js 22, Docker (usable without `sudo`) and a free [Vercel](https://vercel.com) account.
+You need Node.js 22 and Docker (usable without `sudo`). The web page is the hosted one, so no Vercel account is needed.
 
 ```sh
 npm ci
 npm run browser            # build the Firefox image
-npm i -g vercel
-vercel login
-vercel link                # pick or create a project
 mkdir -p .tools/cloudflared
 curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x .tools/cloudflared/cloudflared
@@ -91,7 +88,7 @@ cd ~/dev/nobars            # project folder
 sh scripts/live.sh
 ```
 
-Wait until `Situs : https://...` (the site address) appears.
+Wait until `Situs : https://...` (the site address) appears. The host link it saves names this computer (`&server=...`), so the site is not redeployed.
 
 **2. Open the host link**
 
@@ -203,9 +200,22 @@ The server computer needs about 5 Mbps of upload for **each** shared browser vie
 - **Some sites do not work:** DRM (for example Netflix), CAPTCHAs, downloads and local network addresses.
 - **Devices:** current desktop Chrome or Firefox, and Chrome on Android. Firefox on Android is not supported yet; iPhone is untested.
 
+## ☁️ Always-on server without the shared browser
+
+`render.yaml` puts the room server on a free [Render](https://render.com) web service, so calls, screen share, chat, video sync and the photo booth work while your computer is off. The shared browser needs a computer with Docker: run `sh scripts/live.sh` (or the single binary) and create the room with the link it gives. A running room cannot move between the two.
+
+One-time setup:
+
+1. Sign in to Render with the GitHub account that owns the repository, choose **New → Blueprint** and pick this repository.
+2. When asked for `NOBAR_HOST_KEY`, enter the output of `openssl rand -hex 32` and keep it. It is the password for creating rooms.
+3. In Vercel, set `NOBAR_WS_ORIGIN=wss://<service>.onrender.com` and redeploy the frontend.
+4. Your permanent host link is `https://nobars.vercel.app/#host=<key>`.
+
+The free service sleeps after 15 minutes without traffic; the first visit after that waits about a minute.
+
 ## ☁️ Hosting
 
-The frontend is currently on Vercel and the server runs on a personal computer behind a free Cloudflare tunnel (`scripts/live.sh`).
+The frontend is on Vercel. The server with the shared browser runs on a personal computer behind a free Cloudflare tunnel (`scripts/live.sh`).
 
 <details>
 <summary><b>Installing on your own server (VPS) with a fixed address</b></summary>
