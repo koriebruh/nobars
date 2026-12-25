@@ -81,7 +81,8 @@ async function refresh() {
     $('main').hidden = false
     $('#usage').textContent =
       `Jatah Cloudflare hari ini: sekitar ${number(usage.requests)} dari ${number(quota.requests)}. ` +
-      `Di ${number(quota.stop)} pengunjung dihentikan, sisanya untuk halaman ini. Mulai lagi dari nol pukul 07.00 WIB.`
+      `Di ${number(quota.stop)} pengunjung dihentikan, sisanya untuk halaman ini. Mulai lagi dari nol pukul 07.00 WIB. ` +
+      'Permintaan yang sudah ditolak di depan tidak terhitung di sini, tapi tetap memakan jatah.'
     $('#spent').max = quota.requests
     $('#spent').value = usage.requests
     for (const input of fields()) {
