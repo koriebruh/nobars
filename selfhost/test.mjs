@@ -36,6 +36,9 @@ try {
   assert.equal((await part.arrayBuffer()).byteLength, 4)
   for (const path of ['/app.mjs', '/vercel.json', '/server.mjs', '/%2e%2e/app.mjs', '/nope.js'])
     assert.equal((await fetch(base + path)).status, 404, path)
+  const missing = await fetch(base + '/a/b')
+  assert.equal(missing.status, 404)
+  assert.equal(await missing.text(), readFileSync(new URL('public/404.html', root), 'utf8'))
 
   const socket = new WebSocket('ws://localhost:3200/room', { origin: base })
   await once(socket, 'open')

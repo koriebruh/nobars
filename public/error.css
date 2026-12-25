@@ -1,0 +1,38 @@
+/* the "page not found" and "something broke" pages, on top of style.css */
+body.oops {
+  height: auto;
+  min-height: 100dvh;
+  justify-content: center;
+}
+.oops main {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  max-width: 480px;
+  text-align: center;
+}
+.oops img {
+  width: min(320px, 100%);
+  height: auto;
+  max-height: 45dvh;
+}
+.oops h1 {
+  font: 400 clamp(28px, 8vw, 40px) / 1.15 CherryBomb, ui-rounded, sans-serif;
+  margin: 0;
+}
+.oops p {
+  margin: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+.oops a {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  text-decoration: none;
+  margin-top: 6px;
+}

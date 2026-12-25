@@ -10,6 +10,16 @@ export const backgrounds = [
   ['#fffaf0', 'Tanpa latar'],
   ['custom', 'Foto sendiri'],
 ]
+// face add-ons, drawn from public/vision/sticker-<id>.svg
+export const stickers = [
+  ['', 'Tanpa hiasan'],
+  ['cat', 'Telinga kucing'],
+  ['santa', 'Topi Santa'],
+  ['party', 'Topi pesta'],
+  ['clown', 'Hidung badut'],
+  ['blush', 'Pipi merona'],
+  ['glasses', 'Kacamata'],
+]
 
 // Lets the user use their own picture as the backdrop. It is shrunk and kept on this device only.
 export function chooseBackdrop(notify) {
@@ -282,6 +292,16 @@ export function setupDevices({ rtc, notify }) {
           if (mode === 'custom' && (mode === rtc.effect() || !localStorage.nobarBackdrop))
             if (!(await chooseBackdrop(notify))) return
           await rtc.setEffect(mode)
+          menu(panel, kind)
+        }
+        nodes.push(button)
+      }
+      nodes.push(node('strong', 'Hiasan'))
+      for (const [id, label] of stickers) {
+        const button = node('button', label, { type: 'button' })
+        button.setAttribute('aria-pressed', String(id === rtc.sticker()))
+        button.onclick = async () => {
+          await rtc.setSticker(id)
           menu(panel, kind)
         }
         nodes.push(button)

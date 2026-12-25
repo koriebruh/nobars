@@ -15,27 +15,34 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
-`npm run test:playback` needs `sh tests/fixture/build.sh`. `npm run test:demo` tests the Cloudflare server.
+Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
+`npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
+tests the Cloudflare server and needs nothing running.
 
 ## Map
 
 - `rooms.mjs` rooms, roles, message validation (used by both servers). `server.mjs` static files and
   shared browser on your own machine. `cloudflare/worker.js` (+ `wrangler.toml`) free demo server
-  without the shared browser, with `public/admin.*` as its admin page. `browser/` shared Firefox
+  without the shared browser, with `public/admin.*` as its admin page. Its settings and their bounds are
+  `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
-- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth,
-  `effects.js` + `effects-worker.js` camera backgrounds. `sync/` Rust to `public/sync.wasm`.
+- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
+  (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds,
+  `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus `bg`/`fg` SVG per theme and photo count.
-  The server reads `layout.json` at startup, so restart after adding a theme.
+  The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
+  it, so deploy the Worker and the frontend too.
 - `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel.
   `build.mjs` patches `server.mjs` by exact text and fails if that text changes.
 
 ## Rules
 
-- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker}.js`,
+- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker,face}.js`,
   `public/vision/vision_wasm_internal.*`.
-- Every client message is validated in `rooms.mjs`. Keep it that way for new message types.
+- Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`).
+  Keep it that way for new message types.
+- The demo server must stay under Cloudflare's free daily quotas (`tests/quota.mjs`): count the requests
+  and storage writes of anything you add there.
 - Keep it light: no framework, few dependencies, no Chromium for the shared browser.
 - Test what you change in a real browser before reporting it done. Run tests headless, with
   `env -u WAYLAND_DISPLAY`, so no window or screen picker opens on the owner's desktop.
@@ -46,7 +53,7 @@ Browser tests need the server on port 3000: `npm run test:{e2e,booth,group,layou
 
 Vercel serves `public/` only and needs `NOBAR_WS_ORIGIN=wss://...` at build time. The room server
 and Firefox run on a Linux machine with `NOBAR_PUBLIC_ORIGIN` and `NOBAR_HOST_KEY` (64 hex, never
-committed). Steps are in `README.md`.
+committed), plus `NOBAR_BROWSER=enabled` for the shared browser. Steps are in `README.md`.
 `sh scripts/live.sh` does it with a temporary Cloudflare tunnel and a `&server=` host link, without
 redeploying the site; `sh scripts/live.sh stop` closes it.
 

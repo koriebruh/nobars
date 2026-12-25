@@ -5,7 +5,7 @@
   "main": "server.mjs",
   "type": "module",
   "scripts": {
-    "test": "node --test roles.test.mjs tests/access.mjs tests/validation.mjs tests/yt.mjs && node test.mjs",
+    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/yt.mjs tests/quota.mjs && node test.mjs",
     "start": "node server.mjs",
     "dev": "npm run build && node server.mjs",
     "build": "node scripts/build.mjs",
@@ -15,6 +15,7 @@
     "browser": "docker build -f browser/Dockerfile -t nobar-gecko:local .",
     "test:browser": "node tests/browser.mjs",
     "test:devices": "node tests/devices.mjs",
+    "test:effects": "node tests/effects.mjs",
     "test:sound": "node tests/sound.mjs",
     "test:mobile": "node tests/mobile.mjs",
     "test:people": "node tests/people.mjs",
@@ -32,7 +33,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@fontsource-variable/manrope": "^5.3.2",
     "@mediapipe/tasks-vision": "^1.5.0",
     "gifenc": "^1.0.3",
     "ipaddr.js": "^2.5.0",

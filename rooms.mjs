@@ -2,6 +2,7 @@
 // your own, and by cloudflare/worker.js, which has no shared browser.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
+import { scenes } from './scenes.js'
 
 export function createRooms({
   frames,
@@ -10,12 +11,13 @@ export function createRooms({
   publicOrigin = '',
   creator,
   limits, // { users, rooms }: may be changed while running
+  off = {}, // { noChat, noBooth, noShare }: may be changed while running, then call switched()
   allowBrowser = false,
   openBrowser = () => false,
   webURL = () => null,
   searchYouTube,
   admit = () => 0, // a close code refuses a new room
-  onRoom = () => {},
+  onRoom = () => {}, // a room was made or its bans changed: what restore() needs to bring it back
   onDrop = () => {},
   staff = () => false, // the server's admin: visible to everyone as such, and needs no free seat
 }) {
@@ -30,10 +32,12 @@ function drop(key) {
   rooms.delete(key)
   onDrop(key)
 }
+const saved = (room) => ({ host: room.host, at: room.at, banned: [...room.banned].slice(-1000) })
 // out for as long as the room lives
 function ban(room, target, code) {
   room.banned.set(target.token, code)
   room.guests.delete(target.token)
+  if (rooms.get(room.key) === room) onRoom(room.key, saved(room))
   // out of the room now, not when the closing handshake is done
   target.leave()
   target.close(code)
@@ -75,6 +79,21 @@ function roles(room) {
       sharer: room.owner?.id,
       armed: room.armed,
     })
+  }
+}
+function endShare(room) {
+  room.owner = null
+  room.armed = false
+  for (const c of room.members) send(c, { type: 'share', on: false })
+  roles(room)
+}
+// `off` changed: tell every page, and end what is no longer allowed
+function switched() {
+  for (const room of rooms.values()) {
+    for (const c of room.members) send(c, { type: 'features', ...off })
+    if (!off.noShare || !room.owner) continue
+    send(room.owner, { type: 'stopShare' })
+    endShare(room)
   }
 }
 // A watch page in the shared browser moves to the direct player, unless its embed already refused.
@@ -139,8 +158,10 @@ function accept(s) {
   })
 }
 
-function newRoom(token) {
+function newRoom(key, token, at = Date.now(), banned = []) {
   return {
+    key,
+    at,
     members: new Set(),
     title: 'Movie Night',
     state: { src: '', pos: 0, at: Date.now(), play: false },
@@ -150,8 +171,9 @@ function newRoom(token) {
     owner: null,
     armed: false,
     noDirect: new Set(),
+    said: new Set(), // ids of the latest chat messages
     guests: new Set(),
-    banned: new Map(), // token to close code
+    banned: new Map(banned), // token to close code
     tabs: new Map(),
   }
 }
@@ -159,7 +181,7 @@ function newRoom(token) {
 const diagnostics = new Set(['call-failed', 'call-disconnected', 'camera-stalled', 'camera-muted'])
 
 function join(s, key, token) {
-  const room = rooms.get(key) ?? newRoom(token)
+  const room = rooms.get(key) ?? newRoom(key, token)
   s.staff = staff(key, token)
   if (room.banned.has(token)) return s.close(room.banned.get(token))
   const old = [...room.members].find((c) => c.token === token)
@@ -184,7 +206,7 @@ function join(s, key, token) {
     clearTimeout(room.hostTimer)
     room.hostTimer = null
   } else if (room.guests.size < 100) room.guests.add(token)
-  if (!rooms.has(key)) onRoom(key, token)
+  if (!rooms.has(key)) onRoom(key, saved(room))
   rooms.set(key, room)
   clearTimeout(room.timer)
   const broadcast = (data, all = false) =>
@@ -207,11 +229,16 @@ function join(s, key, token) {
     peers: [...room.members].map((c) => c.info),
     max: limits.users,
     noBrowser: !room.allowBrowser,
+    ...off,
     now: Date.now(),
     iceServers,
   })
   room.members.add(s)
   broadcast({ type: 'join', peer: s.info })
+  if (room.lent?.token === token) {
+    if (Date.now() - room.lent.at < 120000) room.controller = token
+    room.lent = null
+  }
   roles(room)
   if (room.browser) {
     send(s, room.browser.info)
@@ -242,7 +269,14 @@ function join(s, key, token) {
       }
       if (type === 'title' && host && m.title.trim())
         broadcast({ type, title: (room.title = m.title.trim().slice(0, 36)) }, true)
-      if (type === 'chat' && m.text.trim()) broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      if (type === 'chat' && !off.noChat && m.text.trim()) {
+        // a page resends what it is not sure arrived
+        const id = typeof m.id === 'string' && tokenPattern.test(m.id) ? token + m.id : ''
+        if (id && room.said.has(id)) return
+        if (id) room.said.add(id)
+        if (room.said.size > 200) room.said.delete(room.said.values().next().value)
+        broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      }
       if (type === 'rtc') {
         // signalling goes to one person only
         const target = [...room.members].find((c) => c !== s && c.id === m.to)
@@ -266,7 +300,7 @@ function join(s, key, token) {
         const boss = [...room.members].find((c) => c.token === room.host)
         if (boss && boss !== s) send(boss, { type, id: s.id, name: s.info.name })
       }
-      if (type === 'booth' && Object.hasOwn(frames, m.template + '-' + m.count)) {
+      if (type === 'booth' && !off.noBooth && Object.hasOwn(frames, m.template + '-' + m.count)) {
         const retake = m.only !== undefined
         // one list of people per photo box, one to three in each
         const boxes =
@@ -282,6 +316,7 @@ function join(s, key, token) {
           )
         const valid =
           boxes &&
+          (m.scene === undefined || scenes.some(([key]) => key === m.scene)) &&
           [3, 5, 10].includes(m.seconds) &&
           (!retake ||
             (Number.isInteger(m.only) &&
@@ -304,6 +339,7 @@ function join(s, key, token) {
                 count: m.count,
                 seconds: m.seconds,
                 who: m.who,
+                scene: m.scene,
                 session,
                 only: retake ? m.only : undefined,
                 from: s.info.name,
@@ -338,6 +374,7 @@ function join(s, key, token) {
           return
         }
         if (!control || room.owner) return
+        room.lent = null
         if (room.browser) return room.browser.command(m)
         if (m.action !== 'navigate') return
         // the owner pays for the machine: nobody starts the browser while the owner is away
@@ -363,6 +400,7 @@ function join(s, key, token) {
         if (target) {
           room.browser?.write({ action: 'release' })
           room.controller = target.token
+          room.lent = null
           roles(room)
         }
       }
@@ -375,9 +413,10 @@ function join(s, key, token) {
         if (target) ban(room, target, 4009)
       }
       if (type === 'share' && m.on === true) {
-        if (room.owner !== s && (!control || room.browser || room.owner))
+        if (off.noShare || (room.owner !== s && (!control || room.browser || room.owner)))
           return send(s, { type: 'stopShare' })
         room.owner = s
+        room.lent = null // a screen shared since then was never theirs to control
         if (room.state.play) {
           const now = Date.now()
           room.state.pos += (Math.max(0, now - room.state.at) / 1000) * (room.state.speed || 1)
@@ -393,10 +432,7 @@ function join(s, key, token) {
         (type === 'stopShare' && host && room.owner)
       ) {
         if (type === 'stopShare') send(room.owner, { type: 'stopShare' })
-        room.owner = null
-        room.armed = false
-        broadcast({ type: 'share', on: false }, true)
-        roles(room)
+        endShare(room)
       }
       if (type === 'arm' && s === room.owner) {
         room.armed = m.on === true
@@ -448,7 +484,10 @@ function join(s, key, token) {
       broadcast({ type: 'share', on: false })
     }
     if (!room.owner) room.armed = false
-    if (room.controller === token) room.controller = room.host
+    if (room.controller === token && !host) {
+      room.controller = room.host
+      room.lent = { token, at: Date.now() }
+    }
     broadcast({ type: 'leave', id: s.id })
     roles(room)
     // whoever leaves last, an empty room must not keep a browser running. The room itself stays:
@@ -462,11 +501,11 @@ function join(s, key, token) {
 }
 
 // a room kept across a restart of the host process; nobody is in it yet
-function restore(key, host) {
+function restore(key, { host, at, banned }) {
   if (rooms.has(key)) return
-  const room = newRoom(host)
+  const room = newRoom(key, host, at, banned)
   room.timer = setTimeout(() => drop(key), 30 * 60000)
   rooms.set(key, room)
 }
-return { rooms, accept, restore, drop, ban }
+return { rooms, accept, restore, drop, ban, switched }
 }

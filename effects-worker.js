@@ -2,7 +2,9 @@
 // browser never wait for it. Takes a small camera frame, returns an alpha mask.
 import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision'
 
-const base = new URL('.', self.location.href).href
+const base = new URL('.', self.location.href).href,
+  // single pictures of different people, so no mask may leak into the next
+  still = self.location.search === '?still'
 
 async function load() {
   const files = await FilesetResolver.forVisionTasks(base.slice(0, -1))
@@ -10,7 +12,7 @@ async function load() {
     ImageSegmenter.createFromOptions(files, {
       baseOptions: { modelAssetPath: base + 'selfie_segmenter.tflite', delegate },
       canvas: delegate === 'GPU' ? new OffscreenCanvas(1, 1) : undefined,
-      runningMode: 'VIDEO',
+      runningMode: still ? 'IMAGE' : 'VIDEO',
       outputConfidenceMasks: true,
       outputCategoryMask: false,
     })
@@ -42,15 +44,18 @@ onmessage = async ({ data: frame }) => {
 
 function segment(segmenter, frame) {
   stamp = Math.max(stamp + 1, performance.now())
-  segmenter.segmentForVideo(frame, stamp, (result) => {
+  const found = (result) => {
     const person = result.confidenceMasks.at(-1).getAsFloat32Array(),
       mask = new Uint8ClampedArray(person.length * 4)
     if (previous?.length !== person.length) previous = Float32Array.from(person)
     for (let i = 0; i < person.length; i++) {
       // blended with the last frame so the edge does not flicker
       previous[i] = previous[i] * 0.15 + person[i] * 0.85
-      mask[i * 4 + 3] = (previous[i] - 0.45) * 640
+      // a photo is stricter, or scraps of the room come along around the hair
+      mask[i * 4 + 3] = still ? (person[i] - 0.6) * 900 : (previous[i] - 0.45) * 640
     }
     postMessage({ mask, width: frame.width, height: frame.height }, [mask.buffer])
-  })
+  }
+  if (still) segmenter.segment(frame, found)
+  else segmenter.segmentForVideo(frame, stamp, found)
 }

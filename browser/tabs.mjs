@@ -246,5 +246,5 @@ export async function createTabs(context, firstPage, status) {
   }
 
   emit()
-  return { current: () => page, command }
+  return { command }
 }

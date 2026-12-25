@@ -13,7 +13,7 @@ const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu send
 
   ./nobars             jalankan dan buat link internet lewat Cloudflare
   ./nobars --local     hanya untuk komputer ini, tanpa internet
-  ./nobars --setup-browser  siapkan browser bersama (perlu Docker, sekali saja)
+  ./nobars --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)
   ./nobars --version   tampilkan versi
   ./nobars --help      tampilkan bantuan ini
 

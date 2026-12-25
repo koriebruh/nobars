@@ -1,4 +1,4 @@
-/* One grid for every state: stage, two people, chat. Positions change, DOM does not. */
+/* One grid for every state: stage, people, chat. Positions change, DOM does not. */
 body {
   --gap: 12px;
   --side: clamp(230px, 22vw, 340px);
@@ -655,3 +655,12 @@ body.lounge .peerIcon {
 body.lounge[data-count='5'] main .cams > div.tile.tile { --card-width: min(calc(33.3cqw - var(--gap)), calc(66cqh - var(--gap))); }
 .nobrowser #browseYoutube,
 .nobrowser .browseSearch { display: none; }
+
+/* switched off by the admin of the demo server */
+.nochat #reactions,
+.nochat #composer button,
+.nochat #picker,
+.nochat #welcome,
+.nobooth footer #boothOpen,
+.noshare footer #share,
+.noshare #tab { display: none; }

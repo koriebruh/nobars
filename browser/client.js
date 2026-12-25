@@ -108,7 +108,6 @@ function liveView(canvas, notify, onAudio, askVp8) {
       }
       draw.drawImage(frame, 0, 0)
       canvas.dataset.frames++
-      window.__onFrame?.()
     }
     frame.close()
   }

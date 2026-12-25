@@ -194,6 +194,7 @@ const rtc = createRTC({
   audioFor: (id) => tileOf(id)?.querySelector('.voice'),
   screenVideo: $('#screen'),
   notify,
+  askWithoutEffect,
   onSpeaking: (who, on) => (who === 'self' ? $('#self') : tileOf(who))?.classList.toggle('speaking', on),
   onChange: (info) => {
     if (local.screen && !info.screen) bridge('stop')
@@ -202,6 +203,23 @@ const rtc = createRTC({
     render()
   },
 })
+// The camera is off because its background failed. Showing the room is the user's own decision.
+function askWithoutEffect() {
+  modal(
+    'Latar belakang gagal',
+    '<p>Kameramu dimatikan supaya ruanganmu tidak terlihat teman. Mau coba lagi, atau nyalakan kamera tanpa latar?</p><button class="primary">Coba lagi</button><button class="secondary">Tampilkan kamera asli</button>',
+  )
+  const [retry, bare] = content.querySelectorAll('button')
+  retry.onclick = () => {
+    dialog.close()
+    if (!local.cam) rtc.toggleCam()
+  }
+  bare.onclick = async () => {
+    dialog.close()
+    await rtc.setEffect('')
+    if (!local.cam) rtc.toggleCam()
+  }
+}
 $('#mic').onclick = () => rtc.toggleMic()
 $('#cam').onclick = () => rtc.toggleCam()
 $('#share').onclick = () => {
@@ -236,11 +254,15 @@ function message(text, mine, from) {
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
 }
+let unsure = []
 function post(text) {
   if (!text.trim()) return
+  if (document.body.classList.contains('nochat')) return notify('Chat sedang dimatikan di server ini.')
   if (ws.readyState !== 1) return notify('Menunggu koneksi…')
   message(text, true)
-  send({ type: 'chat', text })
+  const id = randomId()
+  unsure.push({ id, text, at: Date.now() })
+  send({ type: 'chat', id, text })
   return true
 }
 $('#composer').onsubmit = (e) => {
@@ -310,7 +332,7 @@ function exit(title) {
   $('#content .secondary').onclick = () => location.reload()
   $('#close').hidden = true
   dialog.onclick = null
-  dialog.oncancel = (e) => e.preventDefault()
+  dialog.onclose = () => dialog.showModal()
 }
 $('#leave').onclick = () => {
   modal('Keluar dari ruang?', '<button class="primary">Keluar</button>')
@@ -356,7 +378,7 @@ for (const id of ['#webSpeed', '#speed']) {
   for (const n of [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
     $(id).add(new Option(n + '×', String(n), n === 1, n === 1))
 }
-$('#speed').onchange = (e) => update(current(), state.play, src, +e.target.value)
+$('#speed').onchange = (e) => update(at(), state.play, src, +e.target.value)
 const youtube = () => src?.startsWith('yt:')
 const duration = () => (youtube() ? yt?.getDuration?.() || 0 : movie.duration || (!src ? 120 : 0))
 const current = () => (youtube() ? yt?.getCurrentTime?.() || 0 : movie.currentTime)
@@ -369,6 +391,7 @@ const target = () =>
     duration() || Infinity,
     state.speed || 1,
   )
+const at = () => ((youtube() ? ytReady : loaded) && !blocked ? current() : target())
 const can = () => roles.control && !roles.shared
 function update(pos, play, url = src, speed = url === src ? state.speed || 1 : 1) {
   if (!can()) return notify('Kontrol dipegang temanmu')
@@ -381,7 +404,7 @@ function toggle() {
     return apply(true)
   }
   if (!can()) return access()
-  update(current() >= duration() - 0.2 ? 0 : current(), !state.play)
+  update(duration() && at() >= duration() - 0.2 ? 0 : at(), !state.play)
 }
 function load(url) {
   src = url
@@ -399,7 +422,7 @@ function load(url) {
   movie.hidden = youtube() || !src || src === 'demo'
   if (!src) return
   if (!youtube()) {
-    movie.preload = src ? 'metadata' : 'none'
+    movie.preload = 'metadata'
     movie.src = src === 'demo' ? 'night.m4a' : src
     return
   }
@@ -428,6 +451,11 @@ function load(url) {
         },
         onError: (e) => {
           if (src !== 'yt:' + id) return
+          // nothing to fall back to here: keep the video, so that it can be tried again, and say why
+          if (document.body.classList.contains('nobrowser'))
+            return notify(
+              'YouTube menolak memutar video ini di sini (' + e.data + '). Pilih video lain, atau pakai server sendiri yang punya browser bersama.',
+            )
           // only one person starts the fallback, or two browsers are started and one is thrown away
           if (roles.holder !== myId) return notify('YouTube gagal diputar (' + e.data + ').')
           // Embed refused: open the watch page in the shared browser instead.
@@ -459,7 +487,8 @@ function apply(force) {
     return
   }
   const diff = target() - current(),
-    rate = sync.rate(diff)
+    rate = sync.rate(diff),
+    over = duration() && target() >= duration() - 0.2
   if (youtube()) {
     if (!ytReady) {
       draw()
@@ -468,12 +497,12 @@ function apply(force) {
     if (yt.getPlaybackRate() !== (state.speed || 1)) yt.setPlaybackRate(state.speed || 1)
     if (Math.abs(diff) > (force ? 0.25 : 1.4)) yt.seekTo(target(), true)
     if (!state.play) yt.pauseVideo()
-    else if (!blocked && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
+    else if (!blocked && !over && yt.getPlayerState() !== 1 && yt.getPlayerState() !== 3) yt.playVideo()
   } else {
     if (!rate || (force && Math.abs(diff) > 0.08)) movie.currentTime = target()
     movie.playbackRate = (state.speed || 1) * (rate || 1)
     if (!state.play) movie.pause()
-    else if (movie.paused && !blocked)
+    else if (movie.paused && !blocked && !over)
       movie.play().catch((e) => {
         if (e.name === 'NotAllowedError') {
           blocked = true
@@ -700,7 +729,7 @@ $('#source').onclick = () => {
   modal(
     'Pilih tontonan',
     `<form><input required maxlength="2048" placeholder="Cari atau tempel link video…"><button class="primary">Buka</button></form>
- <p>Link YouTube, MP4, dan WebM bisa diputar langsung di kedua perangkat. Situs lain terbuka di browser bersama.</p>
+ <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat. Situs lain terbuka di browser bersama.</p>
  <button id="searchYoutube" class="secondary">Cari di YouTube</button>
  <button id="browse" class="secondary">Beranda browser</button>
  <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
@@ -733,13 +762,10 @@ $('#source').onclick = () => {
     } catch {
       return web.open(val)
     }
+    // never pass a password on, to the others or to a search
     if (u.username || u.password) return notify('Gunakan link tanpa nama pengguna atau kata sandi.')
-    let id
-    if (/(^|\.)youtube\.com$/.test(u.hostname))
-      id = u.searchParams.get('v') || u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)?.[1]
-    if (u.hostname === 'youtu.be') id = u.pathname.slice(1)
-    if (id && /^[\w-]{11}$/.test(id)) update(0, false, 'yt:' + id)
-    else if (/\.(mp4|webm)$/i.test(u.pathname)) update(0, false, u.href)
+    const source = directSource(val.replace(/^http:/i, 'https:'))
+    if (source) update(0, false, source)
     else web.open(val)
   }
 }
@@ -786,7 +812,9 @@ function access() {
         bridge('stop')
         send({ type: 'arm', on: false })
       })
-    if (roles.host || local.screen) action('Hentikan berbagi', () => send({ type: 'stopShare' }))
+    if (roles.host || local.screen)
+      // only the host may stop somebody else's screen; your own stops here
+      action('Hentikan berbagi', () => (local.screen ? rtc.toggleScreen() : send({ type: 'stopShare' })))
   }
 }
 accessButton.onclick = access
@@ -864,7 +892,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
     e.preventDefault()
-    update(Math.max(0, Math.min(duration(), current() + (e.key === 'ArrowRight' ? 5 : -5))), state.play)
+    update(Math.max(0, Math.min(duration() || Infinity, at() + (e.key === 'ArrowRight' ? 5 : -5))), state.play)
   }
 })
 document.addEventListener('visibilitychange', () => {
@@ -893,8 +921,17 @@ function ping() {
   }
   send({ type: 'ping', time: Date.now() })
 }
+// what the server's admin switched off; a server that does not say has everything on
+function features({ noChat, noBooth, noShare }) {
+  const { classList } = document.body
+  classList.toggle('nochat', noChat === true)
+  classList.toggle('nobooth', noBooth === true)
+  classList.toggle('noshare', noShare === true)
+  $('#message').disabled = noChat === true
+  $('#message').placeholder = noChat === true ? 'Chat dimatikan' : 'Ketik pesan...'
+  if (noBooth === true) booth.close()
+}
 let asked = false,
-  previouslyConnected = false,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
@@ -931,7 +968,6 @@ function connect() {
     const m = JSON.parse(e.data)
     switch (m.type) {
       case 'init':
-        previouslyConnected = true
         clearTimeout(giveUp)
         giveUp = null
         retryDelay = 1200
@@ -945,6 +981,7 @@ function connect() {
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
+        features(m)
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -954,6 +991,7 @@ function connect() {
           rtc.connect(ice, false, p.id)
         }
         profile()
+        for (const { id, text } of unsure) send({ type: 'chat', id, text })
         ping()
         render()
         break
@@ -981,6 +1019,9 @@ function connect() {
         rtc.sharer(m.sharer)
         permissions(m)
         break
+      case 'features':
+        features(m)
+        break
       case 'streamReset':
         web.reset()
         break
@@ -1000,6 +1041,7 @@ function connect() {
         if (local.screen) rtc.toggleScreen()
         break
       case 'ping':
+        unsure = unsure.filter((u) => u.at > m.time)
         offset = m.now - (Date.now() + m.time) / 2
         $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
         break
@@ -1036,7 +1078,7 @@ function connect() {
         webClosed = 0
       }
       $('#speed').value = String(state.speed || 1)
-      if (state.src !== src) load(state.src)
+      if (state.src !== src || movie.error) load(state.src)
       if (!state.play) blocked = false
       apply(true)
       navigation()
@@ -1297,6 +1339,6 @@ function showDock() {
 $('#dockHandle').onclick = showDock
 addEventListener('pointermove', (e) => e.clientY > innerHeight - 70 && showDock(), { passive: true })
 
-// Short or narrow screens start with the chat closed only when there is no room for it.
+// Short landscape screens start with the chat closed only when there is no room for it.
 if (matchMedia('(max-height: 500px) and (orientation: landscape)').matches) chat(false)
 if (!navigator.mediaDevices?.getDisplayMedia) $('#share').hidden = true

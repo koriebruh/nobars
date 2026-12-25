@@ -161,11 +161,16 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. When finished, you can retake a single photo. Download the result as PNG or GIF.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Whoever starts picks it for the whole card. It happens on each device right after the photo is taken; if someone cannot be found, that photo stays normal and the app says so.
+5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB.
+Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### 🎀 Face add-ons (Hiasan)
+
+In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -217,18 +222,42 @@ npx wrangler@4 deploy
 npx wrangler@4 secret put ADMIN_KEY   # once, the password of the admin page
 ```
 
-Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend.
+Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend. To point the site back at your own server, remove `NOBAR_OPEN` too.
 
 **Admin page:** <https://nobars.vercel.app/admin.html>. Sign in with `ADMIN_KEY` (use a long random value, for example `openssl rand -hex 32`) to:
 
 - see today's usage and the rooms with the people in them
 - remove a guest (that browser cannot come back to that room; a private window can) or close a room (its link stays closed for an hour). The host can only leave with the whole room, because nobody else would have control
 - join a room that is in use. Everyone in it sees **🛡 Admin** arrive (nobody else can use that shield in their name); there is no hidden mode, it works even when the room is full, and the host can kick the admin like anybody else
-- stop or allow new rooms, and set the number of rooms (up to 50) and of people per room (up to 4)
+- change the settings below. They apply at once, also in rooms that are open, and survive a restart
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| new rooms, chat, photo booth, screen share | on | on or off |
+| rooms at the same time | 20 | 1 to 50 |
+| people per room | 4 | 2 to 4 |
+| new rooms per address in 10 minutes | 5 | 1 to 20 |
+| connections a day | 5,000 | 100 to 10,000 |
+| messages a day | 1,000,000 | 10,000 to 1,000,000 |
+| connections a day per address | 600 | 20 to 2,000 |
+| messages a day per address | 100,000 | 1,000 to 300,000 |
+
+An IPv6 /64 counts as one address, and so does everybody behind the same Wi-Fi or mobile operator address. Always on: 8 open connections and 30 new ones a minute per address. The screen share switch stops the app's screen share; it cannot stop a modified app from sending a screen as its camera, because video goes directly between the people.
 
 The admin page manages this demo server only, not rooms on your own server.
 
-**Limits:** 20 rooms of 4 people by default, 8 connections, 30 new connections a minute and 5 new rooms in 10 minutes per address, 600 connections and 100,000 messages a day per address (an IPv6 /64 counts as one), and 5,000 connections and 1,000,000 messages a day in total. These slow down one spammer; many addresses together can still use up the day. The free plan never bills: if a daily quota runs out, the server stops until 00:00 UTC (07:00 WIB). Rooms on your own server (a `&server=` link) do not use this quota.
+**What it costs.** Cloudflare's free quotas are per day and per account, start again at 00:00 UTC (07:00 WIB) and never bill ([Workers](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/); checked December 2026):
+
+| Quota a day | What uses it | Most this server uses |
+| --- | --- | --- |
+| 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
+| 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
+
+**What this cannot stop.** A request costs a Worker request before any code can refuse it, so one script that sends 100,000 requests (little more than one a second) uses up the day. The demo server and its admin page are then down until 07:00 WIB; the website and rooms on your own server (a `&server=` link) keep working. A few addresses together can also keep every room occupied: close those rooms on the admin page or raise the number of rooms. Cloudflare's automatic DDoS protection is on for every plan, but it looks for large attacks, not for this. The real fix is in front of the Worker: with a domain of your own on Cloudflare's Free plan you get 1 rate limiting rule and 5 custom rules, which `workers.dev` addresses do not have. Turnstile is free too, but checking it costs a Worker request as well.
+
+The site is also reachable at <https://nobars.jamalkya.lol>. `WEB_ORIGIN` in `wrangler.toml` lists every address the demo server accepts, separated by spaces.
 
 For your own copy, also change the addresses in `wrangler.toml` (`WEB_ORIGIN`), `public/admin.js` and `vercel.json` (`connect-src`).
 
@@ -272,13 +301,15 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
+| `scenes.js` | the booth's shared backgrounds, also checked by the server |
 | `effects.js`, `effects-worker.js` | camera backgrounds |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
 - After changing frontend JavaScript, run `npm run build`.
-- After changing the worker, the Dockerfile or the Playwright version, run `npm run browser`.
-- A new frame only needs to be added to `public/booth/`, followed by a server restart.
+- After changing `browser/worker.mjs`, `tabs.mjs`, `filter.mjs`, `start.sh`, the Dockerfile or the Playwright version, run `npm run browser`.
+- A new booth frame needs a server restart, and for the hosted site `npx wrangler@4 deploy` plus a frontend redeploy.
 - `npm run wasm` rebuilds the Rust module (needs stable Rust and the `wasm32-unknown-unknown` target).
 
 ### Tests
@@ -292,9 +323,10 @@ These need a running server on port 3000 and a shared browser that is not in use
 
 ```sh
 npm run test:e2e
+npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
-npm run test:demo          # the Cloudflare demo server
+npm run test:extension     # uses xvfb-run
 ```

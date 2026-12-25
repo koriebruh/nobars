@@ -39,6 +39,7 @@ function creator(value) {
 
 // the booth frames that exist, as listed for the browser
 const frames = JSON.parse(await readFile(new URL('./public/booth/layout.json', import.meta.url), 'utf8'))
+const notFound = await readFile(new URL('./public/404.html', import.meta.url))
 const mime = {
   txt: 'text/plain',
   html: 'text/html',
@@ -65,7 +66,6 @@ const server = createServer(async (req, res) => {
     try {
       const data = await readFile(new URL('./public/' + name, import.meta.url))
       res.setHeader('Content-Type', type)
-      res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
       // the segmentation model and runtime are big and change only with a dependency upgrade
       res.setHeader('Cache-Control', name.startsWith('vision/') && /\.(wasm|tflite)$/.test(name) ? 'max-age=86400' : 'no-cache')
       res.setHeader('Accept-Ranges', 'bytes')
@@ -82,8 +82,8 @@ const server = createServer(async (req, res) => {
       }
       return res.end(data)
     } catch {}
-  res.writeHead(404)
-  res.end()
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
+  res.end(notFound)
 })
 const ws = new WebSocketServer({ noServer: true, maxPayload: 64000, perMessageDeflate: false })
 let upgrades = 0

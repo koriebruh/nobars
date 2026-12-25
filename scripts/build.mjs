@@ -8,6 +8,7 @@ import { copyFileSync } from 'node:fs'
 for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm'])
   copyFileSync('node_modules/@mediapipe/tasks-vision/wasm/' + file, 'public/vision/' + file)
 await build({ entryPoints: ['effects-worker.js'], outfile: 'public/vision/worker.js', bundle: true, format: 'iife', minify: true })
+await build({ entryPoints: ['face-worker.js'], outfile: 'public/vision/face.js', bundle: true, format: 'iife', minify: true })
 await build({ entryPoints: ['effects.js'], outfile: 'public/vision/effects.js', bundle: true, format: 'esm', minify: true })
 await build({
   entryPoints: ['app.js'],
