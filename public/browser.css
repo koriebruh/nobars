@@ -513,7 +513,7 @@ body.landing {
     width: 64px;
   }
 }
-/* Minimize: local only. The video element stays alive (hidden), so audio keeps playing. */
+/* Minimize: local only. The session stays alive (hidden), so audio keeps playing. */
 #webRestore {
   display: none;
 }

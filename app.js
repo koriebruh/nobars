@@ -399,7 +399,7 @@ function load(url) {
   movie.hidden = youtube() || !src || src === 'demo'
   if (!src) return
   if (!youtube()) {
-    movie.preload = src ? 'metadata' : 'none'
+    movie.preload = 'metadata'
     movie.src = src === 'demo' ? 'night.m4a' : src
     return
   }
@@ -700,7 +700,7 @@ $('#source').onclick = () => {
   modal(
     'Pilih tontonan',
     `<form><input required maxlength="2048" placeholder="Cari atau tempel link video…"><button class="primary">Buka</button></form>
- <p>Link YouTube, MP4, dan WebM bisa diputar langsung di kedua perangkat. Situs lain terbuka di browser bersama.</p>
+ <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat. Situs lain terbuka di browser bersama.</p>
  <button id="searchYoutube" class="secondary">Cari di YouTube</button>
  <button id="browse" class="secondary">Beranda browser</button>
  <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
@@ -894,7 +894,6 @@ function ping() {
   send({ type: 'ping', time: Date.now() })
 }
 let asked = false,
-  previouslyConnected = false,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
@@ -931,7 +930,6 @@ function connect() {
     const m = JSON.parse(e.data)
     switch (m.type) {
       case 'init':
-        previouslyConnected = true
         clearTimeout(giveUp)
         giveUp = null
         retryDelay = 1200
@@ -1297,6 +1295,6 @@ function showDock() {
 $('#dockHandle').onclick = showDock
 addEventListener('pointermove', (e) => e.clientY > innerHeight - 70 && showDock(), { passive: true })
 
-// Short or narrow screens start with the chat closed only when there is no room for it.
+// Short landscape screens start with the chat closed only when there is no room for it.
 if (matchMedia('(max-height: 500px) and (orientation: landscape)').matches) chat(false)
 if (!navigator.mediaDevices?.getDisplayMedia) $('#share').hidden = true

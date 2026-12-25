@@ -57,7 +57,8 @@ const tabs = await createTabs(context, page, status)
 page.on('crash', () => process.exit(12))
 page.on('close', () => process.exit(13))
 page.on('download', (d) => d.cancel().catch(() => {}))
-// One message per frame: [type][data] with type 0 = VP8 delta, 1 = VP8 key, 2 = Opus packet.
+// One message per frame: [type][data] with type 0 = VP8 delta, 1 = VP8 key, 2 = Opus packet,
+// 3 = H.264 delta, 4 = H.264 key.
 // Video and audio are separate processes so neither waits in a muxer for the other.
 let encoders = []
 function emit(type, data) {

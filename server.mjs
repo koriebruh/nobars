@@ -65,7 +65,6 @@ const server = createServer(async (req, res) => {
     try {
       const data = await readFile(new URL('./public/' + name, import.meta.url))
       res.setHeader('Content-Type', type)
-      res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
       // the segmentation model and runtime are big and change only with a dependency upgrade
       res.setHeader('Cache-Control', name.startsWith('vision/') && /\.(wasm|tflite)$/.test(name) ? 'max-age=86400' : 'no-cache')
       res.setHeader('Accept-Ranges', 'bytes')

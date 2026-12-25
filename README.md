@@ -217,7 +217,7 @@ npx wrangler@4 deploy
 npx wrangler@4 secret put ADMIN_KEY   # once, the password of the admin page
 ```
 
-Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend.
+Then in Vercel set `NOBAR_WS_ORIGIN=wss://nobars.koriebruh.workers.dev` and `NOBAR_OPEN=1`, and redeploy the frontend. To point the site back at your own server, remove `NOBAR_OPEN` too.
 
 **Admin page:** <https://nobars.vercel.app/admin.html>. Sign in with `ADMIN_KEY` (use a long random value, for example `openssl rand -hex 32`) to:
 
@@ -277,7 +277,8 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
 - After changing frontend JavaScript, run `npm run build`.
-- After changing the worker, the Dockerfile or the Playwright version, run `npm run browser`.
+- After changing `browser/worker.mjs`, `tabs.mjs`, `filter.mjs`, `start.sh`, the Dockerfile or the Playwright version, run `npm run browser`.
+- A new booth frame needs a server restart, and for the hosted site `npx wrangler@4 deploy` plus a frontend redeploy.
 - A new frame only needs to be added to `public/booth/`, followed by a server restart.
 - `npm run wasm` rebuilds the Rust module (needs stable Rust and the `wasm32-unknown-unknown` target).
 
@@ -296,5 +297,5 @@ npm run test:booth
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
-npm run test:demo          # the Cloudflare demo server
+npm run test:extension     # uses xvfb-run
 ```

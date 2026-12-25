@@ -1,4 +1,4 @@
-/* One grid for every state: stage, two people, chat. Positions change, DOM does not. */
+/* One grid for every state: stage, people, chat. Positions change, DOM does not. */
 body {
   --gap: 12px;
   --side: clamp(230px, 22vw, 340px);

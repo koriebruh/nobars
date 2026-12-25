@@ -2,7 +2,7 @@
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 
-export const counts = [3, 4, 6]
+const counts = [3, 4, 6]
 const timers = [3, 5, 10]
 const SHOT = [800, 600],
   // frames for the moving picture: small, grabbed during the last second of each countdown

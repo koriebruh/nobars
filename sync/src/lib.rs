@@ -37,17 +37,6 @@ pub extern "C" fn rate(drift: f64) -> f64 {
     1.0 + (drift * 0.15).clamp(-0.05, 0.05)
 }
 
-/// Desired live playhead in seconds. Avoid tiny seeks while the jitter buffer is healthy.
-#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
-pub extern "C" fn live_target(current: f64, buffered_end: f64) -> f64 {
-    const MAX_DELAY: f64 = 0.70;
-    const BUFFER: f64 = 0.20;
-    if buffered_end - current > MAX_DELAY {
-        return buffered_end - BUFFER;
-    }
-    current
-}
-
 /// Convert a pointer position to media coordinates, excluding the letterbox.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn relative(position: f64, container_size: f64, rendered_size: f64) -> f64 {
@@ -71,9 +60,7 @@ mod tests {
         assert_eq!(target(19., 2000., 1, 20., 1.), 20.);
     }
     #[test]
-    fn live_buffer_and_letterboxing() {
-        assert_eq!(live_target(2.0, 2.3), 2.0);
-        assert_eq!(live_target(2.0, 4.2), 4.0);
+    fn letterboxing() {
         assert_eq!(relative(100., 200., 100.), 0.5);
         assert_eq!(relative(50., 200., 100.), 0.);
         assert!(relative(10., 200., 100.) < 0.);
