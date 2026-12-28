@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, proofOf, randomId, roomLink } from './lobby'
+import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
@@ -128,6 +128,9 @@ let name = localStorage.nobarName || 'Kamu',
 const send = (m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m))
 }
+// what the server calls a room that nobody named (rooms.mjs)
+const NEW_ROOM = 'Movie Night'
+let unnamed = false
 const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local, sticker: rtc.worn() })
 function edit(room) {
   modal(
@@ -142,8 +145,10 @@ function edit(room) {
     e.preventDefault()
     const value = input.value.trim()
     if (!value) return
-    if (room) send({ type: 'title', title: value })
-    else {
+    if (room) {
+      if (value === NEW_ROOM && !server) planNamed(key)
+      send({ type: 'title', title: value })
+    } else {
       name = value
       remember('nobarName', name)
       profile()
@@ -1136,6 +1141,7 @@ function connect() {
         offset = m.now - Date.now()
         ice = m.iceServers
         myId = m.id
+        unnamed = m.title === NEW_ROOM
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
@@ -1190,6 +1196,9 @@ function connect() {
       case 'roles':
         rtc.sharer(m.sharer)
         permissions(m)
+        // a planned room gets the title of the plan, unless somebody named it already
+        if (m.host && unnamed && !server && planTitle(key)) send({ type: 'title', title: planTitle(key) })
+        if (m.host) unnamed = false
         break
       case 'features':
         features(m)
@@ -1245,6 +1254,7 @@ function connect() {
         break
     }
     if (m.title) {
+      if (m.type === 'title') unnamed = false
       $('#room span').textContent = m.title
       document.title = "Nobar's — " + m.title
     }

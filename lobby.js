@@ -120,6 +120,18 @@ export function plans(stored, now = Date.now()) {
 const myPlans = () => plans(localStorage.nobarSchedule)
 export const proofOf = (key) => myPlans().find((p) => p.key === key)?.secret
 const savePlans = (list) => (localStorage.nobarSchedule = JSON.stringify(list))
+// the name for the room of a plan of this browser, as long as the server takes it
+export const planTitle = (key) => {
+  const plan = myPlans().find((p) => p.key === key)
+  // no half an emoji at the end
+  return plan && !plan.named ? plan.title.slice(0, 36).replace(/[\uD800-\uDBFF]$/, '').trim() : ''
+}
+// somebody chose the name a new room has: from now on it is no longer a sign of a new room
+export function planNamed(key) {
+  try {
+    if (planTitle(key)) savePlans(myPlans().map((p) => (p.key === key ? { ...p, named: true } : p)))
+  } catch {} // full storage: at worst the title comes back
+}
 
 const when = (at, options = { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }) =>
   new Intl.DateTimeFormat('id-ID', options).format(at)
