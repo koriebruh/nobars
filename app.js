@@ -4,6 +4,8 @@ import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
 import { photoBooth } from './booth'
+import { createAlbum } from './kenangan'
+import { dateIdeas } from './kencan'
 import { createRTC } from './rtc'
 import { setupDevices, backgrounds, chooseBackdrop } from './devices'
 import { browserUI, needsVp8, soundControl } from './browser/client'
@@ -21,11 +23,18 @@ all('[data-i]').forEach((i) => i.replaceWith(icon(i.dataset.i)))
 const dialog = $('dialog'),
   content = $('#content'),
   toast = $('#toast')
+// nothing outside the element that fills the screen is seen
+function toastHome() {
+  const home = document.fullscreenElement || document.body
+  if (toast.parentNode !== home) home.append(toast)
+}
+document.addEventListener('fullscreenchange', toastHome)
 let timer
 function notify(text) {
   clearTimeout(timer)
   toast.textContent = text
   toast.hidden = false
+  toastHome()
   timer = setTimeout(() => (toast.hidden = true), 4000)
 }
 function modal(title, html) {
@@ -72,8 +81,9 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
+const album = createAlbum({ modal, notify })
 // `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
-let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal })
+let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, close: () => dialog.close() })
 let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
@@ -271,6 +281,7 @@ function chat(open) {
     $('#chat').classList.remove('unread')
     $('#messages').scrollTop = 1e8
   }
+  sayang.moved()
 }
 $('#chat').onclick = () => {
   const closed = document.body.classList.contains('closed')
@@ -315,6 +326,12 @@ function post(text) {
   send({ type: 'chat', id, text })
   return true
 }
+$('#ideas').onclick = () =>
+  dateIdeas({
+    modal,
+    close: () => dialog.close(),
+    post: (text) => post(text) && (notify('Ide kencan dikirim ke chat.'), true),
+  })
 // the switched off field lets a press through to here
 $('#composer').onclick = (e) => {
   if (locked('chat')) e.preventDefault()
@@ -1427,6 +1444,7 @@ function wireMenu(tile) {
 wireMenu($('#self'))
 
 const booth = photoBooth({
+  album,
   send,
   icon,
   notify,

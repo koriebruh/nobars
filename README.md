@@ -21,6 +21,8 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 | 📹 | Video call and chat | Camera, microphone, messages |
 | 🪄 | Camera backgrounds | Blur, colour, green screen, scenery, your own picture |
 | 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
+| 💞 | For two | Reactions that float over everyone's screen, **Kirim sayang** (a hug, a kiss, a heart you hold together), a day counter, date ideas |
+| 🗂️ | Album (**Kenangan**) | Photo booth cards kept in your own browser |
 | 📅 | Scheduled rooms | Pick a time, share the link, add it to a calendar |
 
 ## 🧱 Architecture
@@ -175,6 +177,7 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
 4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
+6. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch does it for every card. The album is on the home page too. Clearing the site's data deletes it.
 
 ### 🪄 Camera backgrounds
 
@@ -314,6 +317,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `scenes.js` | the booth's shared backgrounds, also checked by the server |
+| `sayang.js`, `kenangan.js`, `jadian.js`, `kencan.js` | reactions and hugs, album, day counter, date ideas |
 | `effects.js`, `effects-worker.js` | camera backgrounds |
 | `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
@@ -338,6 +342,7 @@ npm run test:e2e
 npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
+npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
