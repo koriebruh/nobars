@@ -241,6 +241,8 @@ function drawItem(ctx, item, w, h) {
 // The whole decoration on a see-through picture of w x h pixels, to lay over the card.
 export async function overlay(state, w, h) {
   await ready(state)
+  // let go of in the meantime: better no picture than one with a sticker missing
+  if (state.items.some((item) => item.art && !pictures.get(item.art)?.image)) throw Error('sticker gone')
   const out = canvasOf(w, h),
     ctx = out.getContext('2d')
   // the doodle comes first, so the eraser cannot touch anything else
@@ -444,8 +446,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     root.classList.toggle('drawing', mode === 1)
     repaint()
     // a button that has just been switched off gives the focus to the page behind
-    const on = document.activeElement
-    if (!root.contains(on) || on.disabled) ink.focus({ preventScroll: true })
+    if (document.activeElement?.disabled) ink.focus({ preventScroll: true })
   }
   function settle() {
     const next = draft

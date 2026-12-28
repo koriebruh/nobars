@@ -241,6 +241,7 @@ try {
   await a.waitForTimeout(100)
   const short = await seen(a)
   await a.getByLabel('Tulisan').press('Tab')
+  assert.ok(await a.evaluate(() => document.activeElement.matches('.decoAdd')), 'Tab after typing went somewhere else')
   // emptied letter by letter: it stays as it was
   await a.getByLabel('Tulisan').focus()
   for (let i = 0; i < 6; i++) await a.keyboard.press('Backspace')
@@ -341,6 +342,29 @@ try {
   step('a new card by a friend closes the editor and keeps the decorated card')
 
   await a.unroute('**/deco-*.webp')
+
+  // ---- a saved card whose stickers do not load any more: said once, and no card without them
+  await act(a, 'decorate')
+  await press(a, 'Bintang')
+  await a.waitForSelector('.decoFrame:not([hidden])')
+  await deco(a, 'done')
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  await save(a)
+  await a.click('.boothCard > .boothClose')
+  let refused = 0
+  await a.route('**/deco-*.webp', (r) => (refused++, r.abort()))
+  await a.click('#boothOpen')
+  await finished(a)
+  await a.getByText('Hiasan gagal dimuat.', { exact: true }).waitFor()
+  const tries = refused
+  await a.waitForTimeout(3000)
+  assert.ok(tries > 0 && refused === tries, 'it keeps asking: ' + refused)
+  const nothing = a.waitForEvent('download', { timeout: 2500 }).then(() => false, () => true)
+  await act(a, 'save')
+  await a.getByText('Hiasan gagal dimuat. Coba simpan lagi.').waitFor()
+  assert.ok(await nothing, 'a card without its stickers was saved')
+  await a.unroute('**/deco-*.webp')
+  step('stickers that do not load any more are said, not left out')
 
   // ---- the editor on the new card
   await act(a, 'decorate')

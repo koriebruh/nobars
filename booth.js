@@ -592,9 +592,8 @@ export function photoBooth({
       },
       (error) => {
         console.warn('decoration', error)
-        if (trim !== mine) return
-        trim = null // tried again with the next change
-        if (!root.hidden) notify('Hiasan gagal dimuat.')
+        // stays marked as asked for: tried again after a change or when the booth is opened again, not on every paint
+        if (trim === mine && !root.hidden) notify('Hiasan gagal dimuat.')
       },
     )
   }
