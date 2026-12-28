@@ -323,6 +323,15 @@ try {
   const inside = (id) =>
     a.evaluate((id) => document.querySelector(id).getBoundingClientRect().right <= document.querySelector('#player').getBoundingClientRect().right, id)
   assert.ok(await inside('#full'), 'the full screen button is cut off')
+  await a.setViewportSize({ width: 844, height: 390 })
+  await a.waitForTimeout(300)
+  const row = await a.evaluate(() =>
+    [...document.querySelectorAll('#controls .row > :not(.push)')].filter((e) => e.checkVisibility()).map((e) => [e.id, e.getBoundingClientRect().left, e.getBoundingClientRect().right]),
+  )
+  assert.ok(row.length > 3 && !row.some(([id]) => id === 'theater'), 'player buttons: ' + row)
+  for (const [i, [id, x]] of row.slice(1).entries()) assert.ok(x >= row[i][2] + 2, `${row[i][0]} touches ${id}`)
+  assert.ok(await inside('#full'), 'the full screen button is cut off on its side')
+  if (shots) await a.screenshot({ path: shots + '/games-film-side.png' })
   await a.setViewportSize({ width: 1366, height: 768 })
   step('sizes from 320 px to full HD')
 
