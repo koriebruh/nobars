@@ -33,9 +33,9 @@ model.then(
 let stamp = 0,
   previous
 onmessage = async ({ data: frame }) => {
-  const segmenter = await model
   try {
-    segment(segmenter, frame)
+    // frames may be waiting for a model that never comes
+    segment(await model, frame)
   } catch (error) {
     postMessage({ error: String(error) })
   }
