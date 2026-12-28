@@ -345,6 +345,12 @@ try {
   await titled.goto(base)
   await plan(titled, 'Malam minggu berdua di rumah nenek 💜 sampai pagi', 3 * HOUR)
   await titled.click('#close')
+  for (const [width, height] of [[1366, 768], [390, 844]]) {
+    await titled.setViewportSize({ width, height })
+    const at = await titled.evaluate(() => [scrollY, document.querySelector('#plans strong').getBoundingClientRect().bottom, document.querySelector('.strips').getBoundingClientRect().top])
+    assert.ok(at[0] === 0 && at[1] < height && at[1] < at[2], `the plan is out of sight at ${width}: ${at}`)
+  }
+  step('a planned date is on the first screen')
   await titled.locator('#plans li button').first().click()
   await connected(titled)
   await until(async () => (await roomName(titled)) === 'Malam minggu berdua di rumah nenek', 'the room has the title of the plan')
