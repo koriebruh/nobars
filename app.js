@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, randomId, roomLink } from './lobby'
+import { enterRoom, proofOf, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
@@ -1093,6 +1093,8 @@ function connect() {
       // the admin page leaves a seat of its own in the tab it opens (demo server only)
       token: (!server && sessionStorage['admin-' + key]) || seat(id),
       tab: tabId,
+      // a room planned here belongs to us; the secret is for our own server only
+      proof: server ? undefined : proofOf(key),
       vp8: needsVp8(),
       // an automatic retry takes over its own dead socket, but never the seat of a newer tab,
       // even when that happens before the first answer

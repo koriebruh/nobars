@@ -180,9 +180,14 @@ function accept(s) {
     s.vp8 = auth.vp8 === true
     s.rejoin = auth.rejoin === true
     s.tab = typeof auth.tab === 'string' && tokenPattern.test(auth.tab) ? auth.tab : ''
-    join(s, key, auth.token)
+    join(s, key, auth.token, planned(key, auth.proof))
   })
 }
+
+// The key of a scheduled room is the start of the SHA-256 of a secret that only the planner's browser has
+// (newPlan in lobby.js). Whoever knows it is the host, also when a guest was quicker to open the room.
+const planned = (key, proof) =>
+  typeof proof === 'string' && tokenPattern.test(proof) && createHash('sha256').update(proof).digest('hex').slice(0, 32) === key
 
 function newRoom(key, token, at = Date.now(), banned = []) {
   return {
@@ -208,13 +213,33 @@ function newRoom(key, token, at = Date.now(), banned = []) {
 const affections = new Set(['heart', 'hug', 'kiss', 'kangen', 'hold', 'release'])
 const diagnostics = new Set(['call-failed', 'call-disconnected', 'camera-stalled', 'camera-muted'])
 
-function join(s, key, token) {
+function join(s, key, token, proven) {
   const room = rooms.get(key) ?? newRoom(key, token)
   s.staff = staff(key, token)
-  if (room.banned.has(token)) return s.close(room.banned.get(token))
+  // the admin's own seat never becomes the host
+  const claims = proven && !s.staff && token !== room.host
+  // a guest who took the planner's place may have thrown them out; the admin of the server still can
+  if (room.banned.has(token) && !(claims && room.banned.get(token) === 4009)) return s.close(room.banned.get(token))
   const old = [...room.members].find((c) => c.token === token)
   // a page reconnecting after another tab of the same person took over stays out
   if (s.rejoin && room.tabs.has(token) && room.tabs.get(token) !== s.tab) return s.close(4010)
+  if (claims) {
+    // whoever was thrown out was thrown out by somebody who had no right to
+    for (const [out, code] of room.banned) if (code === 4009) room.banned.delete(out)
+    const others = [...room.members].filter((c) => c.token !== token && !c.staff),
+      before = others.find((c) => c.token === room.host)
+    if (room.guests.size < 100) room.guests.add(room.host)
+    room.host = room.controller = token
+    room.lent = null
+    // in a full room the seat of the host is the one to give up
+    if (before && others.length >= limits.users) {
+      before.leave()
+      before.close(4002)
+      setTimeout(() => before.terminate(), 1000).unref?.()
+    }
+    room.browser?.write({ action: 'release' })
+    onRoom(key, saved(room))
+  }
   if (old) {
     old.leave()
     old.close(4010)
@@ -229,8 +254,9 @@ function join(s, key, token) {
   s.token = token
   if (s.tab) room.tabs.set(token, s.tab)
   s.id = randomBytes(6).toString('hex')
-  const host = token === room.host
-  if (host) {
+  // asked every time: the planner may take the room over
+  const isHost = () => token === room.host
+  if (isHost()) {
     clearTimeout(room.hostTimer)
     room.hostTimer = null
   } else if (room.guests.size < 100) room.guests.add(token)
@@ -292,7 +318,7 @@ function join(s, key, token) {
     try {
       const m = JSON.parse(raw),
         type = m.type
-      const control = room.controller === token || host
+      const control = room.controller === token || isHost()
       if (type === 'ack' && Number.isSafeInteger(m.bytes)) return void (s.acked = m.bytes)
       if (type === 'ping') return send(s, { type, now: Date.now(), time: m.time })
       if (type === 'profile') {
@@ -305,7 +331,7 @@ function join(s, key, token) {
         s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam, sticker }
         broadcast({ type, peer: s.info })
       }
-      if (type === 'title' && host && m.title.trim())
+      if (type === 'title' && isHost() && m.title.trim())
         broadcast({ type, title: (room.title = m.title.trim().slice(0, 36)) }, true)
       if (type === 'chat' && !off.noChat && m.text.trim()) {
         // a page resends what it is not sure arrived
@@ -434,12 +460,12 @@ function join(s, key, token) {
         if (room.noDirect.size >= 50) room.noDirect.delete(room.noDirect.values().next().value)
         room.noDirect.add(m.src)
       }
-      if (type === 'exit' && host) {
+      if (type === 'exit' && isHost()) {
         room.browser?.stop()
         return
       }
       if (type === 'browser') {
-        if (m.action === 'close' && (control || host)) {
+        if (m.action === 'close' && control) {
           room.browser?.stop()
           return
         }
@@ -465,7 +491,7 @@ function join(s, key, token) {
         }
         return
       }
-      if (type === 'grant' && host && typeof m.to === 'string') {
+      if (type === 'grant' && isHost() && typeof m.to === 'string') {
         const target = [...room.members].find((c) => c.id === m.to)
         if (target) {
           room.browser?.write({ action: 'release' })
@@ -478,7 +504,7 @@ function join(s, key, token) {
         s.lastDiag = Date.now()
         console.warn(new Date().toISOString(), 'seat', s.seat, m.what)
       }
-      if (type === 'kick' && host && typeof m.to === 'string') {
+      if (type === 'kick' && isHost() && typeof m.to === 'string') {
         const target = [...room.members].find((c) => c.id === m.to && c.token !== room.host)
         if (target) ban(room, target, 4009)
       }
@@ -499,7 +525,7 @@ function join(s, key, token) {
       }
       if (
         (type === 'share' && m.on === false && room.owner === s) ||
-        (type === 'stopShare' && host && room.owner)
+        (type === 'stopShare' && isHost() && room.owner)
       ) {
         if (type === 'stopShare') send(room.owner, { type: 'stopShare' })
         endShare(room)
@@ -543,7 +569,7 @@ function join(s, key, token) {
       const left = [...room.members]
       if (left.length && !left.some((c) => !!c.vp8 === !!s.vp8)) room.browser?.stream()
     }, 30000).unref?.()
-    if (host && room.browser) {
+    if (isHost() && room.browser) {
       room.hostTimer = setTimeout(() => {
         room.browser?.stop()
         room.hostTimer = null
@@ -554,7 +580,7 @@ function join(s, key, token) {
       broadcast({ type: 'share', on: false })
     }
     if (!room.owner) room.armed = false
-    if (room.controller === token && !host) {
+    if (room.controller === token && !isHost()) {
       room.controller = room.host
       room.lent = { token, at: Date.now() }
     }

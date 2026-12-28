@@ -98,7 +98,16 @@ export function icsFile({ key, title, at, link }, now = Date.now()) {
     .join('')
 }
 
-// The rooms this browser planned: [{ key, at, title }]. Being in here is the right to open the room.
+// The key of a planned room is made from a secret that stays in this browser: whoever has it is the host,
+// also when somebody else with the link opened the room first (`planned` in rooms.mjs).
+export async function newPlan() {
+  const secret = randomId()
+  // missing on a page without https: a plain key then, as before
+  if (!crypto.subtle) return { key: randomId() }
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))
+  return { key: Array.from(new Uint8Array(hash, 0, 16), (v) => v.toString(16).padStart(2, '0')).join(''), secret }
+}
+// The rooms this browser planned: [{ key, secret, at, title }]. Being in here is the right to open the room.
 export function plans(stored, now = Date.now()) {
   let list
   try {
@@ -109,6 +118,7 @@ export function plans(stored, now = Date.now()) {
     .sort((a, b) => a.at - b.at)
 }
 const myPlans = () => plans(localStorage.nobarSchedule)
+export const proofOf = (key) => myPlans().find((p) => p.key === key)?.secret
 const savePlans = (list) => (localStorage.nobarSchedule = JSON.stringify(list))
 
 const when = (at, options = { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }) =>
@@ -307,7 +317,7 @@ function askPlan(ui, changed) {
     time.setCustomValidity('')
     zone()
   }
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault()
     const at = new Date(date.value + 'T' + time.value).getTime(),
       name = title.value.trim()
@@ -318,11 +328,13 @@ function askPlan(ui, changed) {
     if (!name) return refuse(title, 'Kasih judul dulu.')
     if (!(at > Date.now())) return refuse(time, 'Waktunya sudah lewat.')
     if (at > Date.now() + 366 * DAY) return refuse(time, 'Paling jauh setahun dari sekarang.')
-    const list = myPlans()
-    if (list.length >= 20) return refuse(title, 'Sudah ada 20 jadwal. Hapus satu dulu.')
-    const plan = { key: randomId(), at, title: name }
+    if (myPlans().length >= 20) return refuse(title, 'Sudah ada 20 jadwal. Hapus satu dulu.')
+    const button = form.querySelector('button')
+    button.disabled = true // pressed twice is still one plan
+    const plan = { ...(await newPlan()), at, title: name }
+    button.disabled = false
     try {
-      savePlans([...list, plan])
+      savePlans([...myPlans(), plan])
     } catch {
       // without it this browser could never open the room
       return refuse(title, 'Penyimpanan browser penuh, jadwalnya gagal disimpan.')
@@ -336,6 +348,13 @@ function askPlan(ui, changed) {
 // Invitation and creator secrets live in fragments, never in HTTP request paths.
 // `ui` holds the dialog of app.js.
 export async function enterRoom(ui) {
+  try {
+    void (localStorage.length + sessionStorage.length)
+  } catch {
+    // names, seats and planned rooms all live there: say so instead of showing buttons that do nothing
+    gate('Penyimpanan browser diblokir', 'Nobar butuh penyimpanan situs buat ingat nama dan kursimu. Izinkan cookie dan data situs untuk alamat ini di pengaturan browser, lalu muat ulang.')
+    return new Promise(() => {})
+  }
   const fragment = location.hash.slice(1),
     link = parseLink(fragment)
   const { key, host, server, at } = link || {}
