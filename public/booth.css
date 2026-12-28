@@ -266,6 +266,28 @@
   .boothSide .boothTimers button {
     min-height: 36px;
   }
+  /* fewer rows below a finished card, so the frames above them stay in reach */
+  .boothSide .boothDone :is([data-do='decorate'], [data-do='retake'][hidden] + [data-do='again']) {
+    grid-column: auto;
+  }
+  .boothDone [data-do='retake']:not([hidden]) + [data-do='again'],
+  .boothDressed {
+    grid-column: 1 / -1;
+  }
+  .boothDressed {
+    order: -1;
+  }
+  .boothSide .boothKeep button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .boothSide .boothFoot .boothKeep .boothLink {
+    padding: 0;
+  }
+  .boothKeep .check {
+    order: 1;
+  }
 }
 @media (max-width: 700px), (max-height: 560px) {
   .boothPeople {
