@@ -208,6 +208,20 @@ try {
   await tidy(b, 'phone-kenal-revealed')
   await a.click(key('next'))
   await text(a, 'Tebak jawaban Bima')
+  // a name is text, also where it goes into a question
+  await a.click('#me')
+  await a.fill('#content input', "$& Kamuflase $`")
+  await a.click('#content button')
+  await b.waitForFunction(() => document.querySelector('.peer .tag span').textContent.startsWith('$&'))
+  await a.click(key('pick-0'))
+  await b.click(key('pick-0'))
+  await b.click(key('next'))
+  await text(b, 'Tebak jawaban $& Kamuflase $`')
+  assert.ok((await b.textContent('.gameAsk')).includes('$& Kamuflase $`'), await b.textContent('.gameAsk'))
+  await a.click('#me')
+  await a.fill('#content input', 'Rani')
+  await a.click('#content button')
+  await b.waitForFunction(() => document.querySelector('.peer .tag span').textContent === 'Rani')
   step('one answers, the other guesses, and the roles switch')
 
   // truth or dare, then deep talk
