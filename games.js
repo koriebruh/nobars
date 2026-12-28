@@ -311,7 +311,7 @@ export function createGames({ send, icon, notify, myName, people }) {
   // a button replaced between press and release would swallow the click: a friend's answer waits for it
   let pressing = false,
     late = false
-  root.addEventListener('pointerdown', () => (pressing = true))
+  root.addEventListener('pointerdown', (e) => (pressing = e.button === 0)) // a context menu may never report the release
   for (const type of ['pointerup', 'pointercancel'])
     addEventListener(type, () => {
       if (!pressing) return
