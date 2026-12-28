@@ -632,3 +632,16 @@ body:has(#games:not([hidden])).closed main {
     height: 76px;
   }
 }
+/* the smallest phones: the panel scrolls sooner, so that the chat keeps its message box */
+@media (max-height: 600px) and (orientation: portrait) {
+  #games {
+    max-height: 40dvh;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .gameHead h2 {
+    font-size: 16px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+}
