@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,decorate,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).
@@ -34,6 +34,8 @@ because the server lacks them or its admin switched them off).
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
   the cards (server only, sent as text; so deploy the Worker after changing them).
+- `decorate.js` + `public/decorate.css` "Hias foto", the editor for a finished booth card, bundled apart and loaded on its first use;
+  `stamps.js` its stickers (files under `public/`, parts of the face add-ons, or SVG text).
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
@@ -43,7 +45,7 @@ because the server lacks them or its admin switched them off).
 
 ## Rules
 
-- Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker,face}.js`,
+- Generated, never edit or commit: `public/app.js`, `public/booth/decorate.js`, `public/vision/{effects,worker,face}.js`,
   `public/vision/vision_wasm_internal.*`.
 - Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`, games in `referee.mjs`).
   Keep it that way for new message types.

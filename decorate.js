@@ -305,7 +305,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       <div class="decoFrame" hidden><button type="button" class="decoTurn" tabindex="-1" aria-hidden="true"></button></div>
     </div></div>
     <div class="decoTools">
-      <p class="decoNote">Hiasan ini cuma di kartumu. Temanmu bisa hias kartunya sendiri.</p>
+      <p class="decoNote">Cuma di kartumu, temanmu menghias kartunya sendiri.</p>
       <div class="decoBar" role="group" aria-label="Yang dipilih">
         ${tool('other', 'Pilih yang lain')}${tool('smaller', 'Kecilkan')}${tool('bigger', 'Besarkan')}${tool('left', 'Putar ke kiri')}${tool('right', 'Putar ke kanan')}${tool('front', 'Taruh paling depan')}${tool('remove', 'Hapus')}
       </div>
@@ -400,7 +400,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   const repaint = () => (due ||= requestAnimationFrame(paint))
 
   function resize() {
-    if (closed || !view.clientWidth) return
+    if (closed || !view.clientWidth || !view.clientHeight) return
     fit = Math.min(view.clientWidth, (view.clientHeight * w) / h)
     paper.style.width = fit * zoom + 'px'
   }
@@ -757,12 +757,14 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     resize()
     repaint()
   })
+  // first hides the other tabs, or there is no room left to measure
+  refresh()
   resize()
   // a long strip would be too narrow to work on: start as wide as the screen allows
   if (fit < 220) zoom = clamp((view.clientWidth * 0.94) / fit, 1, 360 / fit)
   resize()
   watch.observe(view)
-  refresh()
+  refresh() // the zoom buttons
   q('.decoTabs button').focus({ preventScroll: true })
   // the first letters drawn with a font that is still loading would be another font
   for (const font of Object.values(fonts)) document.fonts.load(font).then(repaint, () => {})

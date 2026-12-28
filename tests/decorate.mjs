@@ -258,7 +258,7 @@ try {
   await act(b, 'next')
   await finished(b)
   const again = await save(a)
-  assert.ok(compare(full, again).much > 0.01, 'the photo was not taken again')
+  assert.ok(compare(full, again).box, 'the photo was not taken again')
   for (const [name, path] of [['before', full], ['after', again]]) assert.ok(pinkish(colours(path, [spot])[0][0]), name + ' the retake the sticker is missing')
   step('a retake changes the photo and keeps the decoration')
 

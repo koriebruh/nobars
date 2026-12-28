@@ -157,6 +157,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 10px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -170,12 +171,13 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
   gap: 6px;
+  align-content: start;
 }
 .decoStamps[hidden] {
   display: none !important;
 }
 .decoStamps button {
-  aspect-ratio: 1;
+  height: 62px;
   min-width: 0;
   padding: 6px;
   border-radius: 14px;
@@ -203,6 +205,7 @@
   border-radius: 13px;
   background: var(--soft);
   font-size: 13px;
+  white-space: nowrap;
 }
 .decoRow button[aria-pressed='true']:not(.decoColour) {
   border-color: var(--focus);
@@ -216,17 +219,22 @@
   background: currentColor;
 }
 .decoRow button[data-font='bulat'] {
-  font-family: CherryBomb;
-  font-size: 17px;
+  font: 400 17px CherryBomb;
 }
 .decoRow button[data-font='santai'] {
   font: 800 16px Grandstander;
 }
+.decoRow:has(> .decoColour) {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 3px;
+}
 .decoRow .decoColour {
+  flex: 0 1 34px;
   min-width: 0;
   min-height: 0;
-  width: 33px;
-  height: 33px;
+  height: auto;
+  aspect-ratio: 1;
   padding: 0;
   border: 2px solid var(--line);
   border-radius: 50%;
@@ -240,8 +248,14 @@
   flex: 1;
   min-width: 0;
   height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--soft);
   /* 16px, or iPhones zoom in on it */
   font-size: 16px;
+}
+.decoRow.decoIdeas button {
+  flex: 1 0 auto;
 }
 .decoWipe {
   flex: none;
@@ -256,7 +270,10 @@
     grid-template-areas: 'top' 'view' 'tools';
   }
   .decoPanel {
-    height: 164px;
+    height: 196px;
+  }
+  .decoNote {
+    font-size: 11px !important;
   }
 }
 @media (max-width: 380px) {
@@ -272,6 +289,11 @@
   .decoEditor .decoTop button,
   .decoEditor .decoBar button {
     min-width: 36px;
+  }
+}
+@media (max-width: 350px) {
+  .decoTop h2 {
+    font-size: 14px;
   }
 }
 /* a phone on its side */
