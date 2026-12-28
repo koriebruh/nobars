@@ -316,6 +316,32 @@ try {
   await until(async () => (await movie(host)).paused && (await movie(phone)).paused, 'pause reaches both')
   step(`a pasted video plays in step (${a.at.toFixed(2)} and ${b.at.toFixed(2)} s) and pauses on both`)
 
+  await host.click('#gameOpen')
+  await game(host, 'other').click()
+  await game(host, 'start-gambar').click()
+  await phone.tap('#gameOpen')
+  await game(phone, 'join').tap()
+  await game(host, 'pick-0').click()
+  await phone.locator('.guessing .gameBoard').waitFor()
+  const word = (await host.locator('.drawing .gameAsk').textContent()).replace('Gambar: ', '')
+  const paper = await host.locator('.gameBoard').boundingBox()
+  await host.mouse.move(paper.x + 40, paper.y + 40)
+  await host.mouse.down()
+  await host.mouse.move(paper.x + 150, paper.y + 120, { steps: 10 })
+  await host.mouse.up()
+  await until(
+    () => phone.evaluate(() => document.querySelector('.gameBoard').getContext('2d').getImageData(0, 0, 1000, 750).data.some((v, i) => i % 4 === 0 && v < 100)),
+    'the drawing reaches the phone',
+  )
+  await phone.fill('.gameGuess input', word)
+  await phone.press('.gameGuess input', 'Enter')
+  for (const page of [host, phone]) await page.getByText('Jawabannya: ' + word).waitFor()
+  await game(host, 'quit').click()
+  for (const page of [host, phone]) await page.locator('.gameGallery li').waitFor()
+  await host.click('#gameOpen')
+  await phone.tap('#gameOpen')
+  step('a drawing travels through this server, and is guessed')
+
   await host.click('#source')
   await host.click('#demo')
   await until(async () => (await movie(phone)).src.endsWith('/night.m4a'), 'the demo reaches the phone')
