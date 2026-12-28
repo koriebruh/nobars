@@ -13,6 +13,9 @@
   color: var(--ink);
   overscroll-behavior: contain;
 }
+.decoEditor:focus {
+  outline: none;
+}
 .decoTop {
   grid-area: top;
   display: flex;

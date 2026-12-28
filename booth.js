@@ -128,6 +128,8 @@ export function photoBooth({
     decor = null,
     dressed = true,
     editor = null,
+    opening = false,
+    decorateTools = null,
     // the decoration at preview size, and of which card it is
     trim = null,
     timer,
@@ -564,7 +566,7 @@ export function photoBooth({
     compose(canvas, PREVIEW, { guides: true, trimming: trimmed(key) })
   }
 
-  const loadDecorate = () => import(new URL('./booth/decorate.js', import.meta.url).href)
+  const loadDecorate = async () => (decorateTools ??= await import(new URL('./booth/decorate.js', import.meta.url).href))
   // The decoration to lay over a card drawn at `size`, or nothing. It is only asked for with a card done.
   async function trimming(size) {
     if (!decor || decor.empty) return
@@ -585,7 +587,12 @@ export function photoBooth({
         mine.canvas = made
         paint()
       },
-      (error) => console.warn('decoration', error),
+      (error) => {
+        console.warn('decoration', error)
+        if (trim !== mine) return
+        trim = null // tried again with the next change
+        if (!root.hidden) notify('Hiasan gagal dimuat.')
+      },
     )
   }
   function dropTrim() {
@@ -593,16 +600,21 @@ export function photoBooth({
     trim = null
   }
   async function decorate() {
+    if (opening || editor) return
+    opening = true
     const now = run,
       { width, height } = current(),
       key = theme + '-' + total,
-      still = () => now === run && !root.hidden && complete() && step === null && !editor && key === theme + '-' + total
+      still = () => now === run && !root.hidden && complete() && step === null && key === theme + '-' + total
     try {
       const [{ createDecor, openEditor }] = await Promise.all([loadDecorate(), artReady()])
       if (!still()) return
       const card = document.createElement('canvas')
       // sharp enough to zoom in on, small enough for a phone to hold a few of them
-      if (!compose(card, Math.max(width, height) * Math.min(1, Math.sqrt(1.5e6 / (width * height))))) throw Error('frame art')
+      if (!compose(card, Math.max(width, height) * Math.min(1, Math.sqrt(1.5e6 / (width * height))))) {
+        art.clear() // fetched again next time
+        throw Error('frame art')
+      }
       decor ??= createDecor()
       const names = [...new Set([...Array(total).keys()].flatMap((i) => boxPeople(i)).map((f) => f.name))].filter((name) => name !== 'Kamu')
       const opened = await openEditor({
@@ -624,11 +636,13 @@ export function photoBooth({
         },
       })
       editor = opened
-      // a new photo or card came while it was opening
-      if (now !== run || root.hidden || !complete()) opened.close()
+      // a new photo, card or frame came while it was opening
+      if (!still()) opened.close()
     } catch (error) {
       console.warn('decorate', error)
       notify('Hias foto gagal dibuka. Coba lagi.')
+    } finally {
+      opening = false
     }
   }
 
@@ -991,7 +1005,8 @@ export function photoBooth({
     editor?.close()
     stop()
     dropTrim()
-    if (decor) loadDecorate().then((m) => root.hidden && m.free(), () => {})
+    // not while they are needed for a card that is not saved: they might not load again
+    if (!unsaved) decorateTools?.free()
     dropCutter()
     trouble = false
     art.clear()
@@ -1126,18 +1141,25 @@ export function photoBooth({
     update()
   }
   q('[data-do=again]').onclick = async () => {
-    if (unsaved) previous = await render()
+    if (unsaved) {
+      const file = await render()
+      if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
+      previous = file
+    }
     clear()
     selected = null
     update()
   }
   q('[data-do=save]').onclick = async () => {
     const plain = !dressed && decor && !decor.empty,
+      at = decor?.now,
+      turn = run,
       file = await render(dressed)
     if (file?.bare) return notify('Bingkai gagal dimuat. Coba simpan lagi.')
     if (file?.undressed) return notify('Hiasan gagal dimuat. Coba simpan lagi.')
     // the card without its decoration does not count as saving the decoration
-    if (file && !plain) unsaved = false
+    // and neither does a card that changed in the meantime
+    if (file && !plain && at === decor?.now && turn === run) unsaved = false
     download(file)
   }
   q('[data-do=decorate]').onclick = decorate
@@ -1175,7 +1197,11 @@ export function photoBooth({
     }
     // someone else starting again must not wipe a card that was never saved
     editor?.close()
-    if (unsaved && complete()) previous = await render()
+    if (unsaved && complete()) {
+      previous = await render()
+      if (previous?.undressed) previous = await render()
+      if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
+    }
     clear()
     theme = template
     total = n

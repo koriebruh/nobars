@@ -204,6 +204,19 @@ try {
   await press(a, 'Neon')
   await press(a, 'Hijau')
   await drag(a, await at(a, 0.2, 0.62), await at(a, 0.8, 0.66))
+  // undo while the pen is down waits its turn, and the line goes on
+  await a.mouse.move(...(await at(a, 0.2, 0.75)))
+  await a.mouse.down()
+  await a.mouse.move(...(await at(a, 0.4, 0.75)), { steps: 4 })
+  await a.keyboard.press('Control+z')
+  await a.mouse.move(...(await at(a, 0.8, 0.75)), { steps: 4 })
+  await a.mouse.up()
+  await a.waitForTimeout(100)
+  assert.equal((await inkAt(a, 0.7, 0.75))[3], 255, 'undo during a line cut it off')
+  await deco(a, 'undo')
+  // a click beside the controls must not hand the keyboard to the room, where it steers the film
+  await a.click('.decoEditor h2')
+  assert.ok(await a.evaluate(() => !!document.activeElement.closest('.decoEditor')), 'the focus left the editor')
   // a single tap is a dot
   await a.mouse.click(...(await at(a, 0.5, 0.9)))
   await a.waitForTimeout(100)
@@ -227,6 +240,13 @@ try {
   await a.getByLabel('Tulisan').fill('Kangen')
   await a.waitForTimeout(100)
   const short = await seen(a)
+  await a.getByLabel('Tulisan').press('Tab')
+  // emptied letter by letter: it stays as it was
+  await a.getByLabel('Tulisan').focus()
+  for (let i = 0; i < 6; i++) await a.keyboard.press('Backspace')
+  assert.equal(await a.getByLabel('Tulisan').inputValue(), '')
+  await a.waitForTimeout(100)
+  close((await seen(a)).wide, short.wide, 0.001, 'an emptied text')
   await press(a, 'Oke')
   assert.ok(short.wide < 0.98)
   assert.ok(await a.getByRole('tab', { name: 'Teks' }).isVisible())
@@ -275,6 +295,17 @@ try {
   await a.waitForSelector('.decoFrame:not([hidden])')
   await a.waitForTimeout(200)
   const star = await seen(a)
+  // closing the booth with it unsaved, and a connection that fails afterwards
+  await deco(a, 'done')
+  await a.click('.boothCard > .boothClose')
+  await a.route('**/deco-*.webp', (r) => r.abort())
+  await a.click('#boothOpen')
+  await finished(a)
+  // pressed twice: one editor
+  await a.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('[data-do=decorate]').click() })
+  await a.waitForSelector('.decoEditor')
+  await a.waitForTimeout(300)
+  assert.equal(await a.locator('.decoEditor').count(), 1, 'two editors')
   await act(b, 'again')
   await shootAll(b, [a])
   assert.ok(await a.locator('.decoEditor').count() === 0)
@@ -286,7 +317,9 @@ try {
   assert.ok(await b.locator('.boothDressed').isHidden(), 'the friend got the decoration')
   step('a new card by a friend closes the editor and keeps the decorated card')
 
-  // ---- leaving the room with the editor open
+  await a.unroute('**/deco-*.webp')
+
+  // ---- the editor on the new card
   await act(a, 'decorate')
   await a.waitForSelector('.decoEditor')
 

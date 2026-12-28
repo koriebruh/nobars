@@ -217,7 +217,7 @@ function drawItem(ctx, item, w, h) {
   ctx.translate(x, y)
   ctx.rotate(turn)
   if (item.art) {
-    const { image } = pictures.get(item.art)
+    const image = pictures.get(item.art)?.image
     // not there yet: only in the editor, which draws again when it is
     if (image) {
       ctx.imageSmoothingQuality = 'high'
@@ -276,21 +276,22 @@ const swatches = (name) =>
 
 let sheet
 const style = () =>
-  (sheet ??= new Promise((done) => {
+  (sheet ??= new Promise((done, failed) => {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: home + 'decorate.css', onload: done })
     link.onerror = () => {
       link.remove()
       sheet = null
-      done()
+      failed(Error('decorate.css'))
     }
     document.head.append(link)
   }))
 
 // host: where it is shown; card: a picture of the card without decoration, which is emptied on closing
 export async function openEditor({ host, decor, card, suggestions, onChange, onClose }) {
-  await Promise.all([style(), ready(decor.now).catch(() => {})])
+  await Promise.all([style(), ready(decor.now)])
   const root = document.createElement('div')
   root.className = 'decoEditor'
+  root.tabIndex = -1 // a click beside the controls stays in here, not on the page behind
   root.setAttribute('role', 'dialog')
   root.setAttribute('aria-modal', 'true')
   root.setAttribute('aria-label', 'Hias foto')
@@ -442,6 +443,9 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     if (text && document.activeElement !== input) input.value = text.text
     root.classList.toggle('drawing', mode === 1)
     repaint()
+    // a button that has just been switched off gives the focus to the page behind
+    const on = document.activeElement
+    if (!root.contains(on) || on.disabled) ink.focus({ preventScroll: true })
   }
   function settle() {
     const next = draft
@@ -478,9 +482,11 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       [x, y] = toCard(seen.left + seen.width / 2, seen.top + seen.height / 2, paper.getBoundingClientRect()),
       shift = ((serial++ % 5) - 2) * 0.05
     const made = { id: Date.now() + '-' + serial, x: clamp(x + shift, 0.1, 0.9), y: clamp(y + shift / 2, 0.05, 0.95), turn: 0, ...it }
+    // a sticker that took long to load: what is being drawn or dragged ends here
+    gesture = null
     settle()
     change({ ...state(), items: [...state().items, made] })
-    selected = made.id
+    selected = mode === 1 ? null : made.id
     say(name(made) + ' ditambahkan.')
     refresh()
     ink.focus({ preventScroll: true })
@@ -527,7 +533,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button')
-    if (!b) return
+    if (!b || (gesture && b.dataset.deco !== 'done')) return
     const { deco, art, idea } = b.dataset
     if (deco) actions[deco]()
     else if (art) stamp(art)
@@ -561,8 +567,9 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   input.oninput = () => {
     const it = item(),
       text = cleanText(input.value)
-    if (it?.text === undefined || !text.trim()) return
-    draft = swap({ ...it, text })
+    if (it?.text === undefined) return
+    // emptied: it stays as it was
+    draft = text.trim() ? swap({ ...it, text }) : null
     repaint()
   }
   input.onchange = () => {
@@ -593,6 +600,11 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   }
   ink.onpointerdown = (e) => {
     if (e.pointerType === 'mouse' && e.button) return
+    // the hand came down before the pen
+    if (e.pointerType === 'pen' && !points().some((p) => p.pen)) {
+      pointers.clear()
+      gesture = draft = null
+    }
     // the hand that rests next to a pen, and a third finger
     if (points().some((p) => p.pen) || pointers.size > 1) return
     e.preventDefault()
@@ -695,6 +707,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   root.addEventListener('keydown', (e) => {
     // nothing here is for the room behind
     e.stopPropagation()
+    if (gesture && e.key !== 'Tab') return e.preventDefault()
     const typing = e.target === input,
       key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     if (e.key === 'Escape') {
@@ -704,7 +717,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     if (e.key === 'Tab') {
       const stops = all('button, input, canvas[tabindex]').filter((s) => s.tabIndex >= 0 && !s.disabled && s.offsetParent),
         edge = e.shiftKey ? stops[0] : stops.at(-1)
-      if (document.activeElement !== edge) return
+      if (document.activeElement !== edge && !(e.shiftKey && document.activeElement === root)) return
       e.preventDefault()
       return (e.shiftKey ? stops.at(-1) : stops[0]).focus()
     }
