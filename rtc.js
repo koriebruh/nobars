@@ -267,9 +267,11 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       throw Object.assign(Error('background effect'), { effectFailed: true })
     }
   }
-  const open = async (name, id) => {
-    const media = await acquire(name, id)
-    return name === 'cam' ? dressed(media) : media
+  const open = async (name, id, get = acquire) => {
+    const started = generation,
+      media = await get(name, id)
+    // the room was left while the browser asked for permission: capture() closes it at once
+    return name === 'cam' && started === generation ? dressed(media) : media
   }
   // key: nobarEffect, nobarFilter or nobarSticker
   async function decorate(key, value) {
@@ -336,7 +338,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     // open the new device first, so a failure keeps the old one running
     const ok = await replace(
       name,
-      () => (name === 'cam' ? request(name, id).then(dressed) : request(name, id)),
+      () => open(name, id, request),
       'Gagal mengganti perangkat. Perangkat lama tetap dipakai.',
     )
     if (ok) save()

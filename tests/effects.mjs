@@ -30,6 +30,7 @@ async function open(url, saved = {}) {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (c) => {
       if (window.cameraBusy) throw new DOMException('busy', 'NotReadableError')
+      await window.permission
       const media = await real(c)
       window.opened.push(...media.getVideoTracks())
       return media
@@ -180,6 +181,18 @@ try {
   await leaver.waitForTimeout(300)
   assert.ok(await lightsOff(leaver), 'the camera stays on after leaving')
   await leaver.context().close()
+  // or while the browser still asks for permission
+  const asking = await open(base, { nobarEffect: 'blur' })
+  await asking.route('**/vision/worker.js', () => {})
+  await asking.evaluate(() => void (window.permission = new Promise((done) => (window.allow = done))))
+  await asking.click('#cam')
+  await asking.click('#leave')
+  await asking.click('#content button')
+  await asking.evaluate(() => window.allow())
+  await asking.waitForFunction(() => window.opened.length)
+  await asking.waitForTimeout(500)
+  assert.ok(await lightsOff(asking), 'permission given after leaving opens the camera')
+  await asking.context().close()
   step('leaving while a background loads turns the camera off')
 
   // 1c. a browser whose storage is full still hides the room
