@@ -108,15 +108,16 @@ function autoSwitch(notify, changed) {
 function sure(button, text, act) {
   const label = button.textContent
   let timer
-  button.onclick = () => {
+  const calm = () => {
     clearTimeout(timer)
-    if (button.dataset.sure) return act()
+    delete button.dataset.sure
+    button.textContent = label
+  }
+  button.onclick = () => {
+    if (button.dataset.sure) return calm(), act()
     button.dataset.sure = '1'
     button.textContent = text
-    timer = setTimeout(() => {
-      delete button.dataset.sure
-      button.textContent = label
-    }, 4000)
+    timer = setTimeout(calm, 4000)
   }
 }
 

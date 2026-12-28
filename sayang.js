@@ -22,12 +22,12 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const visible = (el) => el?.offsetWidth > 0 && (el.checkVisibility?.({ visibilityProperty: true }) ?? getComputedStyle(el).visibility !== 'hidden')
 const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text })
 
-// The tallest strip of the screen without anything to press in it: [top, height].
-function freeStrip(root) {
+// The tallest strip between `left` and `right` without anything to press in it: [top, height].
+function freeStrip(root, left, right) {
   const taken = [...root.querySelectorAll('button, input, select, a')]
     .filter(visible)
     .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.bottom > 0 && r.top < innerHeight)
+    .filter((r) => r.bottom > 0 && r.top < innerHeight && r.right > left && r.left < right)
     .sort((a, b) => a.top - b.top)
   let best = [0, 0],
     from = 0
@@ -76,14 +76,24 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
   }
   // finds room for it, also when the page changes underneath; false when there is none
   function place() {
-    const root = document.fullscreenElement || document.body,
-      [top, free] = freeStrip(root),
-      height = Math.min(free, 320)
+    const root = document.fullscreenElement || document.body
+    let left = 0,
+      right = innerWidth,
+      [top, free] = freeStrip(root, left, right)
+    // a phone on its side: buttons at every height somewhere, but the video itself has room
+    if (free < 90) {
+      const stage = document.querySelector('.stage').getBoundingClientRect(),
+        inside = freeStrip(root, stage.left, stage.right)
+      if (stage.width && inside[1] > free) [left, right, [top, free]] = [stage.left, stage.right, inside]
+    }
+    const height = Math.min(free, 320)
     if (free < 34) return clear(), false
     // symbol and words next to each other: a phone on its side, playing a video
     layer.classList.toggle('slim', height < 90)
     layer.style.top = top + (free - height) / 2 + 'px'
     layer.style.height = height + 'px'
+    layer.style.left = left + 'px'
+    layer.style.width = right - left + 'px'
     if (layer.parentNode !== root) root.append(layer)
     return true
   }

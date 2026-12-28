@@ -126,7 +126,7 @@ const uncovered = (page) =>
     for (const el of document.querySelectorAll('button, input, select, a')) {
       const r = el.getBoundingClientRect()
       if (!r.width || !el.checkVisibility({ visibilityProperty: true }) || r.bottom < 0 || r.top > innerHeight) continue
-      if (layer && r.bottom > layer.top + 1 && r.top < layer.bottom - 1) bad.push('animation over ' + (el.id || el.title))
+      if (layer && r.bottom > layer.top + 1 && r.top < layer.bottom - 1 && r.right > layer.left + 1 && r.left < layer.right - 1) bad.push('animation over ' + (el.id || el.title))
       for (const f of document.querySelectorAll('.float, .float *')) f.style.pointerEvents = 'auto'
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       for (const f of document.querySelectorAll('.float, .float *')) f.style.pointerEvents = ''
@@ -381,7 +381,7 @@ async function home() {
   await a.setViewportSize({ width: 844, height: 390 })
   const friend = await a.evaluate(() => document.querySelector('.peer').id.slice(5))
   await a.evaluate((from) => window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' }), friend)
-  await a.locator('.sayang.slim').waitFor()
+  await a.locator('.sayang').waitFor()
   assert.deepEqual(await uncovered(a), [])
   await sleep(1200)
   if (shots) await a.screenshot({ path: shots + '/hug-sideways.png' })
@@ -492,7 +492,6 @@ async function album() {
     return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id === 'toast' && r.bottom <= innerHeight
   }), 'the message cannot be read')
   await page.evaluate(() => (IDBFactory.prototype.open = window.open_))
-  await sleep(4100)
   await page.getByRole('button', { name: 'Hapus', exact: true }).click()
   assert.ok(await page.locator('.albumCard').count(), 'one press only asks')
   await page.getByRole('button', { name: 'Yakin hapus?' }).click()
