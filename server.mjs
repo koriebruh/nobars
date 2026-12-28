@@ -70,7 +70,7 @@ const server = createServer(async (req, res) => {
   const path = hosting.rewrites.find((r) => r.source === address)?.destination || address
   const name = path === '/' ? 'index.html' : path.slice(1)
   const type = mime[name.split('.').pop()]
-  if (type && /^((booth|vision)\/)?[\w-]+\.\w+$/.test(name))
+  if (type && /^((booth|home|vision)\/)?[\w-]+\.\w+$/.test(name))
     try {
       const data = await readFile(new URL('./public/' + name, import.meta.url))
       res.setHeader('Content-Type', type)
