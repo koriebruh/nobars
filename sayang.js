@@ -100,6 +100,9 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
   const again = () => layer.isConnected && place()
   document.addEventListener('fullscreenchange', again)
   addEventListener('resize', again)
+  // a video that starts or a chat that opens moves the controls without a word to the window
+  const moved = new ResizeObserver(again)
+  for (const el of document.querySelectorAll('.stage, #player, #controls, aside')) moved.observe(el)
   function play(what, text) {
     clear()
     if (!still() && localStorage.nobarBuzz !== '0')

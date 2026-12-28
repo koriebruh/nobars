@@ -90,6 +90,34 @@ test('one connection writes at most four rows, and refusals write none', async (
   assert.ok(counted.writes - before <= 1, 'refused connections were written down')
 })
 
+test('a planner who takes a scheduled room back costs one write, and stays the host after a restart', async () => {
+  const { createHash } = await import('node:crypto')
+  const proof = hex(77),
+    room = createHash('sha256').update(proof).digest('hex').slice(0, 32)
+  const enter = async (object, n, extra) => {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.send = (text) => {
+      const m = JSON.parse(text)
+      if (m.type === 'roles') socket.host = m.host
+    }
+    socket.hear({ type: 'auth', room, token: hex(n), ...extra })
+    return socket
+  }
+  const { object, counted } = await hub()
+  const thief = await enter(object, 1, { create: true })
+  assert.equal(thief.host, true)
+  assert.equal(counted.writes, 1)
+  for (let n = 0; n < 3; n++) assert.equal((await enter(object, 2, { create: true, proof })).host, true)
+  assert.equal(thief.host, false)
+  assert.equal(counted.writes, 2)
+  assert.ok(!JSON.stringify([...counted.data]).includes(proof), 'the secret is stored')
+  const { object: next, counted: later } = await hub(Object.fromEntries(counted.data))
+  assert.equal((await enter(next, 1)).host, false)
+  assert.equal((await enter(next, 2)).host, true)
+  assert.equal(later.writes, 0)
+})
+
 // not a Request: that drops some of these headers
 const visitor = (ip) => ({
   url: 'https://server.example/room',

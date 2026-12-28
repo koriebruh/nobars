@@ -120,7 +120,9 @@ async function hold(page) {
 const gone = (page) => until(async () => !(await page.locator('.sayang, .float').count()), 'everything is taken away again')
 // everything that can be pressed is still on top, and still where a click lands
 const uncovered = (page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    // what just moved is drawn first
+    for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame)
     const layer = document.querySelector('.sayang')?.getBoundingClientRect(),
       bad = []
     for (const el of document.querySelectorAll('button, input, select, a')) {
@@ -390,10 +392,18 @@ async function home() {
     }).map((el) => el.id || el.title).concat(document.documentElement.scrollWidth > innerWidth ? 'sideways' : [])), [], width + ' px')
   }
   // a phone on its side with a video has little room: still an animation, over no control
-  await a.click('#source')
-  await a.click('#demo')
-  await a.setViewportSize({ width: 844, height: 390 })
   const friend = await a.evaluate(() => document.querySelector('.peer').id.slice(5))
+  await a.setViewportSize({ width: 844, height: 390 })
+  await sleep(300) // the resize event comes later, and would put the hug right
+  // the video starts right after the hug did: the controls come to where it is
+  await a.evaluate((from) => {
+    window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' })
+    window.sock.send(JSON.stringify({ type: 'state', src: 'demo', pos: 0, play: false }))
+  }, friend)
+  await a.waitForSelector('#player.demo')
+  await a.locator('.sayang').waitFor()
+  assert.deepEqual(await uncovered(a), [], 'the hug stays where the controls are now')
+  await gone(a)
   await a.evaluate((from) => window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' }), friend)
   await a.locator('.sayang').waitFor()
   assert.deepEqual(await uncovered(a), [])
