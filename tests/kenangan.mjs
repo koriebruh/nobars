@@ -1,5 +1,5 @@
 // Reactions that float, "Kirim sayang", the album, "Hari jadian" and "Ide kencan". Server on port 3000
-// (BASE_URL). One part only: node tests/kenangan.mjs room | home | album
+// (BASE_URL). One part only: node tests/kenangan.mjs room | home | album | booth
 import { chromium, devices } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -272,6 +272,20 @@ async function room() {
   await gone(a)
   const to = await b.evaluate(() => document.querySelector('.peer').id.slice(5))
   await sleep(1100)
+  // the menus behind the heart, the camera button and "Filter" work from the keyboard
+  const inside = (id) => b.waitForFunction((id) => document.querySelector(id).contains(document.activeElement), id)
+  await heart(b).focus()
+  await b.keyboard.press('Enter')
+  await inside('#deviceMenu')
+  await b.keyboard.press('Escape')
+  assert.ok(await heart(b).evaluate((el) => el === document.activeElement), 'the focus does not go back to the heart')
+  await b.focus('#camMenu')
+  await b.keyboard.press('Enter')
+  await inside('#deviceMenu')
+  await b.locator('#deviceMenu button', { hasText: 'Filter' }).focus()
+  await b.keyboard.press('Enter')
+  await inside('#looks')
+  await b.keyboard.press('Escape')
   await b.evaluate((to) => {
     for (let n = 0; n < 20; n++) window.sock.send(JSON.stringify({ type: 'sayang', what: n ? 'kiss' : 'hug', to }))
     for (const m of [{}, { to: 1 }, { to, what: ['hug'] }, { to, what: 'both' }]) window.sock.send(JSON.stringify({ type: 'sayang', ...m }))
@@ -416,6 +430,58 @@ async function look(page) {
   await page.getByRole('button', { name: 'Lihat Kenangan' }).click()
   await page.locator('.album ul').waitFor({ state: 'attached' })
 }
+// The booth from the keyboard, and photos that exist nowhere but in this page
+async function booth() {
+  const page = await enter(base)
+  const focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.className)
+  await page.click('#cam')
+  await page.focus('#boothOpen')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#booth [data-do=start]:visible')
+  assert.equal(await focus(), 'boothCard')
+  for (let n = 0; n < 40; n++) {
+    await page.keyboard.press('Tab')
+    assert.ok(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('#booth')), 'the keyboard is behind the booth: ' + (await focus()))
+  }
+  // Escape takes the dialog on top first
+  await page.evaluate(() => document.querySelector('.boothKeep .boothLink').click())
+  await page.locator('dialog[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  assert.ok(await page.locator('#booth').isVisible(), 'Escape closed the booth along with the album')
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#booth').isHidden(), 'Escape leaves the booth open')
+  assert.equal(await focus(), 'boothOpen')
+  await page.click('#mic')
+  step('the booth takes the keyboard, and gives it back')
+
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  assert.equal(await asks(), false)
+  await page.click('#boothOpen')
+  await shoot(page)
+  const question = page.waitForEvent('dialog')
+  await page.evaluate(() => void setTimeout(() => location.reload()))
+  assert.equal((await question).type(), 'beforeunload')
+  await (await question).dismiss()
+  await page.getByRole('button', { name: 'Simpan ke Kenangan' }).click()
+  await kept(page)
+  assert.equal(await asks(), false, 'it asks about a card that is in the album')
+  await look(page)
+  await page.getByRole('button', { name: 'Hapus semua' }).click()
+  await page.getByRole('button', { name: 'Yakin hapus 1 kartu?' }).click()
+  await page.getByText('Belum ada kartu').waitFor()
+  assert.ok(await asks(), 'the only copy was deleted')
+  await page.click('#close')
+  await page.keyboard.press('Escape')
+  await page.click('#leave')
+  await page.click('#content button')
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Unduh foto booth' }).click()])
+  assert.equal((await readFile(await file.path())).subarray(1, 4).toString(), 'PNG')
+  assert.equal(await asks(), false)
+  await page.context().close()
+  step('a card that was not saved is asked about, also after leaving')
+}
+
 async function album() {
   const today = new Date()
   const written = () => {
@@ -527,7 +593,9 @@ async function album() {
   assert.ok(await keep.isEnabled())
   await look(page)
   assert.equal(await cards(page).count(), 2)
-  await page.getByRole('button', { name: 'Hapus semua' }).click()
+  await page.getByRole('button', { name: 'Hapus semua' }).dblclick()
+  await sleep(300)
+  assert.equal(await cards(page).count(), 2, 'a double click wiped the album')
   await page.getByRole('button', { name: 'Yakin hapus 2 kartu?' }).click()
   await page.getByText('Belum ada kartu').waitFor()
   await page.click('#close')
@@ -603,6 +671,7 @@ try {
   if (wanted('room')) await room()
   if (wanted('home')) await home()
   if (wanted('album')) await album()
+  if (wanted('booth')) await booth()
 
   assert.deepEqual(errors, [])
   console.log('Kenangan passed')

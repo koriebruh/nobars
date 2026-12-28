@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
 import { scenes, stickers } from './scenes.js'
-import { play, away, view } from './referee.mjs'
+import { play, away, view, tick, drawings } from './referee.mjs'
 
 export function createRooms({
   frames,
@@ -29,6 +29,7 @@ function drop(key) {
   const room = rooms.get(key)
   if (!room) return
   clearTimeout(room.timer)
+  clearTimeout(room.clock)
   room.browser?.stop()
   rooms.delete(key)
   onDrop(key)
@@ -90,7 +91,27 @@ function endShare(room) {
 }
 // everybody gets their own copy: an answer is hidden from the others until it is revealed
 function tellGame(room, only) {
-  for (const c of only ? [only] : room.members) send(c, { type: 'game', play: view(room, c) })
+  const all = only ? [only] : [...room.members],
+    g = room.game
+  // the drawings go ahead of the end they are shown at, once
+  if (!only && g?.phase === 'end' && !g.shown) {
+    g.shown = true
+    for (const c of all) tellDrawings(room, c)
+  }
+  for (const c of all) send(c, { type: 'game', play: view(room, c) })
+  if (only) return
+  wind(room)
+}
+// the clock of a drawing
+function wind(room) {
+  clearTimeout(room.clock)
+  if (!room.game?.until || rooms.get(room.key) !== room) return
+  room.clock = setTimeout(() => (tick(room) ? tellGame(room) : wind(room)), Math.max(0, room.game.until - Date.now()) + 20)
+  room.clock.unref?.()
+}
+function tellDrawings(room, c) {
+  const sheets = drawings(room)
+  if (sheets) send(c, { type: 'game', ...sheets })
 }
 // `off` changed: tell every page, and end what is no longer allowed
 function switched() {
@@ -239,6 +260,7 @@ function join(s, key, token) {
     noBrowser: !room.allowBrowser,
     noSearch: !searchYouTube,
     games: true, // an older server does not say, and would never answer
+    drawing: true, // "Tebak gambar" came later
     ...off,
     now: Date.now(),
     iceServers,
@@ -250,7 +272,10 @@ function join(s, key, token) {
     room.lent = null
   }
   roles(room)
-  if (room.game) tellGame(room)
+  if (room.game) {
+    tellDrawings(room, s)
+    tellGame(room)
+  }
   if (room.browser) {
     send(s, room.browser.info)
     room.browser.stream(s)
@@ -386,8 +411,9 @@ function join(s, key, token) {
         }
         // forty in ten seconds is more than any hand does; said once, then silence
         if (++s.gameCount > 40) return void (s.gameCount === 41 && send(s, { type, wait: true }))
-        const changed = play(room, s, m)
-        if (changed === 'wait') send(s, { type, wait: true })
+        const changed = play(room, s, m, !off.noChat)
+        if (changed === 'ink') broadcast({ type, id: m.id, step: m.step, ink: m.ops })
+        else if (changed === 'wait') send(s, { type, wait: true })
         else tellGame(room, changed ? undefined : s)
       }
       if (type === 'ytsearch') {

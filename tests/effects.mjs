@@ -30,6 +30,7 @@ async function open(url, saved = {}) {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getUserMedia = async (c) => {
       if (window.cameraBusy) throw new DOMException('busy', 'NotReadableError')
+      await window.permission
       const media = await real(c)
       window.opened.push(...media.getVideoTracks())
       return media
@@ -168,6 +169,50 @@ try {
   assert.equal(await pictures(b), 0, 'the friend saw the room')
   assert.ok(await lightsOff(a), 'the camera is still open')
   step('a background that fails to load keeps the camera off')
+
+  // 1b. leaving while the background still loads
+  const leaver = await open(base, { nobarEffect: 'blur' })
+  await leaver.route('**/vision/worker.js', () => {}) // never answers
+  await leaver.click('#cam')
+  await leaver.waitForFunction(() => window.opened.length)
+  await leaver.waitForTimeout(500)
+  await leaver.click('#leave')
+  await leaver.click('#content button')
+  await leaver.waitForTimeout(300)
+  assert.ok(await lightsOff(leaver), 'the camera stays on after leaving')
+  await leaver.context().close()
+  // or while the browser still asks for permission
+  const asking = await open(base, { nobarEffect: 'blur' })
+  await asking.route('**/vision/worker.js', () => {})
+  await asking.evaluate(() => void (window.permission = new Promise((done) => (window.allow = done))))
+  await asking.click('#cam')
+  await asking.click('#leave')
+  await asking.click('#content button')
+  await asking.evaluate(() => window.allow())
+  await asking.waitForFunction(() => window.opened.length)
+  await asking.waitForTimeout(500)
+  assert.ok(await lightsOff(asking), 'permission given after leaving opens the camera')
+  await asking.context().close()
+  step('leaving while a background loads turns the camera off')
+
+  // 1c. a browser whose storage is full still hides the room
+  const full = await open(base)
+  const guest = await open(full.url())
+  await full.click('#cam')
+  await seesCamera(guest)
+  await full.evaluate(() => {
+    let text = 'x'.repeat(1e6)
+    for (let n = 0; text; n++)
+      try {
+        localStorage['fill' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await background(full, 'Pink')
+  await until(guest, ({ corner: [r, g, b] }) => r > 235 && Math.abs(g - 209) < 22 && Math.abs(b - 227) < 22, 'the background with a full storage')
+  for (const page of [full, guest]) await page.context().close()
+  step('a full storage does not keep a background off')
 
   // 2. only the explicit choice shows the real camera
   await a.getByRole('button', { name: 'Tampilkan kamera asli' }).click()

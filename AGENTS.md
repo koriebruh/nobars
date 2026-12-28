@@ -35,7 +35,8 @@ because the server lacks them or its admin switched them off).
   counter, `kencan.js` date ideas, all three on the visitor's device only,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
-  the cards (server only, sent as text; so deploy the Worker after changing them).
+  the cards (server only, sent as text; so deploy the Worker after changing them). "Tebak gambar": `sketchpad.js` the sheet on the page,
+  `sketch.js` drawing format and limits for both sides (its numbers decide the messages per game, see `tests/quota.mjs`).
 - `decorate.js` + `public/decorate.css` "Hias foto", the editor for a finished booth card, bundled apart and loaded on its first use;
   `stamps.js` its stickers (files under `public/`, parts of the face add-ons, or SVG text).
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)

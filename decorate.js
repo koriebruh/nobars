@@ -713,7 +713,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       key = e.key.length === 1 ? e.key.toLowerCase() : e.key
     if (e.key === 'Escape') {
       e.preventDefault()
-      return selected ? (pick(null), ink.focus({ preventScroll: true })) : close()
+      return back()
     }
     if (e.key === 'Tab') {
       const stops = all('button, input, canvas[tabindex]').filter((s) => s.tabIndex >= 0 && !s.disabled && s.offsetParent),
@@ -794,5 +794,19 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     root.remove()
     onClose()
   }
-  return { close }
+  // Escape: first lets go of what is picked, then leaves
+  function back() {
+    if (gesture) return
+    if (!selected) return close()
+    pick(null)
+    ink.focus({ preventScroll: true })
+  }
+  return {
+    close,
+    back,
+    // something is being drawn, dragged or typed
+    get busy() {
+      return !!draft
+    },
+  }
 }

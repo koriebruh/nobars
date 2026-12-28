@@ -257,7 +257,6 @@ try {
   // ---- closing lets go of the memory; the booth keeps the decoration
   const canvases = await a.evaluateHandle(() => [...document.querySelectorAll('.decoEditor .decoPaper canvas')])
   await a.keyboard.press('Escape')
-  await a.keyboard.press('Escape')
   await a.waitForSelector('.decoEditor', { state: 'detached' })
   assert.deepEqual(await canvases.evaluate((list) => list.map((c) => c.width)), [0, 0])
   await a.click('.boothCard > .boothClose')
@@ -320,7 +319,12 @@ try {
   await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
   assert.equal((await albumCards())[0][1], decorated[1])
   step('the album keeps the card as it is on the screen')
-  // closing the booth with it unsaved, and a connection that fails afterwards
+  // closing the booth with a change that is not saved, and a connection that fails afterwards
+  await a.locator('.boothKeep .check').click()
+  await act(a, 'decorate')
+  await press(a, 'Dua hati')
+  await a.waitForSelector('.decoFrame:not([hidden])')
+  await deco(a, 'done')
   await a.click('.boothCard > .boothClose')
   await a.route('**/deco-*.webp', (r) => r.abort())
   await a.click('#boothOpen')
@@ -344,6 +348,7 @@ try {
   await a.unroute('**/deco-*.webp')
 
   // ---- a saved card whose stickers do not load any more: said once, and no card without them
+  await a.locator('.boothKeep .check').click()
   await act(a, 'decorate')
   await press(a, 'Bintang')
   await a.waitForSelector('.decoFrame:not([hidden])')
@@ -366,16 +371,86 @@ try {
   await a.unroute('**/deco-*.webp')
   step('stickers that do not load any more are said, not left out')
 
-  // ---- the editor on the new card
+  // ---- Escape with the keyboard outside the editor: the pick, then the editor, never the booth with it
+  const asks = () => a.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  const blur = () => a.evaluate(() => document.activeElement.blur())
+  const add = async (name) => {
+    await act(a, 'decorate')
+    await press(a, name)
+    await a.waitForSelector('.decoFrame:not([hidden])')
+  }
+  await act(a, 'decorate')
+  await deco(a, 'other')
+  await blur()
+  await a.keyboard.press('Escape')
+  await a.waitForTimeout(100)
+  assert.ok(await a.locator('.decoFrame').isHidden() && (await a.locator('.decoEditor').count()) === 1)
+  await blur()
+  await a.keyboard.press('Escape')
+  assert.equal(await a.locator('.decoEditor').count(), 0)
+  assert.ok(await a.locator('#booth .boothCard').isVisible(), 'Escape closed the booth along with the editor')
+  assert.equal(await a.evaluate(() => document.activeElement.dataset.do), 'decorate')
+  step('Escape leaves the editor, not the booth')
+
+  // ---- only the decoration is unsaved, and the album has the card without it
+  // by hand, so it is certain what is in the album
+  await a.locator('.boothKeep .check').click()
+  assert.equal(await asks(), false)
+  await add('Hati')
+  assert.ok(await asks(), 'nobody asks about a decoration that is not saved')
+  const last = await seen(a)
+  await deco(a, 'done')
+  await a.getByLabel('Pakai hiasan').uncheck()
+  await a.getByRole('button', { name: 'Simpan ke Kenangan' }).click()
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  assert.ok(await asks(), 'the plain card in the album counts as saving the decoration')
+  await a.getByLabel('Pakai hiasan').check()
+  await a.getByRole('button', { name: 'Simpan ke Kenangan' }).click()
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  assert.equal(await asks(), false)
+  step('a plain card in the album does not count as saving the decoration')
+
+  // ---- a friend repeats a photo while the editor is open: the keyboard stays in the booth, and goes back after it
   await act(a, 'decorate')
   await a.waitForSelector('.decoEditor')
+  const stage = await b.locator('#booth .boothStage canvas').boundingBox()
+  await b.locator('#booth .boothStage canvas').click({ position: { x: stage.width / 2, y: stage.height * 0.27 } })
+  await act(b, 'retake')
+  await a.waitForSelector('.decoEditor', { state: 'detached' })
+  assert.ok(await a.evaluate(() => !!document.activeElement.closest('#booth')), 'the keyboard left the booth')
+  for (const page of [a, b]) {
+    await verdict(page, 1)
+    await act(page, 'next')
+    await finished(page)
+  }
+  await a.getByLabel('Pakai hiasan').uncheck()
+  const undecorated = await save(a)
+  await a.click('.boothCard > .boothClose')
+  assert.equal(await a.evaluate(() => document.activeElement.id), 'boothOpen')
+  assert.equal(await a.locator('main').evaluate((el) => el.inert), false)
+  step('the keyboard stays in the booth and goes back to its button')
+
+  // ---- leaving the room: the last chance to download has the decoration on it, also when it was not shown
+  await a.click('#leave')
+  await a.click('#content button')
+  const [goodbye] = await Promise.all([a.waitForEvent('download'), a.getByRole('button', { name: 'Unduh foto booth' }).click()])
+  const farewell = join(folder, 'farewell.png')
+  await goodbye.saveAs(farewell)
+  const parting = compare(undecorated, farewell)
+  assert.ok(parting.box && parting.box[0] < last.x && parting.box[2] > last.x && parting.box[1] < last.y && parting.box[3] > last.y, 'the goodbye photo lost its decoration')
+  assert.equal(await asks(), false)
+  step('the photo offered after leaving has the decoration')
+
+  // ---- the editor on the new card
+  await act(b, 'decorate')
+  await b.waitForSelector('.decoEditor')
 
   // ---- a sticker that cannot be loaded
-  await a.route('**/deco-ticket.webp', (r) => r.abort())
-  await press(a, 'Tiket')
-  await a.getByText('Stikernya gagal dimuat').waitFor()
-  assert.ok(await a.locator('.decoFrame').isHidden())
-  await deco(a, 'done')
+  await b.route('**/deco-ticket.webp', (r) => r.abort())
+  await press(b, 'Tiket')
+  await b.getByText('Stikernya gagal dimuat').waitFor()
+  assert.ok(await b.locator('.decoFrame').isHidden())
+  await deco(b, 'done')
   step('a sticker that does not load is not added')
   for (const page of [a, b]) await page.context().close()
 

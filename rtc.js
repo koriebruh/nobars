@@ -1,5 +1,6 @@
 import { filters } from './filters'
 import { stickers } from './scenes'
+import { remember } from './storage'
 
 // Fixed transceiver order, identical on both peers
 const slots = ['mic', 'cam', 'screen', 'screenAudio']
@@ -45,7 +46,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
   async function economy(low) {
     preset = low ? presets.low : presets.normal
-    localStorage.nobarLow = low ? '1' : '0'
+    remember('nobarLow', low ? '1' : '0')
     for (const key of ['cam', 'screen'])
       if (local[key]) {
         await local[key]
@@ -194,7 +195,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   let backdrop = localStorage.nobarEffect || '',
     ornament = saved('nobarSticker', stickers),
     tone = saved('nobarFilter', filters),
-    fx
+    fx,
+    fitting // the camera that waits for its effects, not in `local` yet
   const effect = () => backdrop,
     sticker = () => ornament,
     filter = () => tone
@@ -220,6 +222,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
         notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
       }
     if (!raw || (!mode && !filter() && !sticker())) return media
+    fitting = raw
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
       const made = await createEffect(raw, {
@@ -265,16 +268,18 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       throw Object.assign(Error('background effect'), { effectFailed: true })
     }
   }
-  const open = async (name, id) => {
-    const media = await acquire(name, id)
-    return name === 'cam' ? dressed(media) : media
+  const open = async (name, id, get = acquire) => {
+    const started = generation,
+      media = await get(name, id)
+    // the room was left while the browser asked for permission: capture() closes it at once
+    return name === 'cam' && started === generation ? dressed(media) : media
   }
   // key: nobarEffect, nobarFilter or nobarSticker
   async function decorate(key, value) {
-    localStorage[key] = value
     if (key === 'nobarEffect') backdrop = value
     else if (key === 'nobarSticker') ornament = value
     else tone = value
+    remember(key, value)
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
     if (!local.cam) return
@@ -321,7 +326,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       notify('Tunggu, perangkat masih dibuka.')
       return false
     }
-    const save = () => (localStorage[deviceKeys[name]] = id)
+    const save = () => remember(deviceKeys[name], id)
     if (!local[name]) {
       save()
       return true
@@ -329,7 +334,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     // open the new device first, so a failure keeps the old one running
     const ok = await replace(
       name,
-      () => (name === 'cam' ? request(name, id).then(dressed) : request(name, id)),
+      () => open(name, id, request),
       'Gagal mengganti perangkat. Perangkat lama tetap dipakai.',
     )
     if (ok) save()
@@ -337,7 +342,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
 
   async function setAudioProcessing(key, on) {
-    localStorage['nobar_' + key] = on ? '1' : '0'
+    remember('nobar_' + key, on ? '1' : '0')
     const old = local.mic
     if (busy.mic) {
       notify('Berlaku setelah mikrofon dimatikan lalu dinyalakan lagi.')
@@ -559,6 +564,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
 
   function stop() {
     generation++
+    fitting?.stop() // its light must not stay on while a model loads for a room that was left
     stopScreen()
     set('mic', null)
     set('cam', null)

@@ -3,6 +3,7 @@
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
 import { cardDate } from './jadian.js'
+import { remember } from './storage.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -24,7 +25,7 @@ export function photoBooth({
   const root = document.createElement('div')
   root.id = 'booth'
   root.hidden = true
-  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth">
+  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth" tabindex="-1">
     <div class="boothStage"><canvas></canvas></div>
     <div class="boothSide">
       <h2>Photo booth</h2>
@@ -754,7 +755,7 @@ export function photoBooth({
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
-        localStorage.nobarBoothCount = n
+        remember('nobarBoothCount', n)
         settle()
       })
       // photos already taken belong to this count
@@ -764,7 +765,8 @@ export function photoBooth({
       if (!key.endsWith('-' + total)) continue
       const name = key.slice(0, key.lastIndexOf('-'))
       const b = choice(q('.boothThemes'), '', name === theme, () => {
-        theme = localStorage.nobarBooth = name
+        theme = name
+        remember('nobarBooth', name)
       })
       // a tiny picture of the frame, from the same files the card is drawn with
       const thumb = document.createElement('span')
@@ -826,7 +828,7 @@ export function photoBooth({
     for (const n of timers)
       choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
         seconds = n
-        localStorage.nobarBoothTimer = n
+        remember('nobarBoothTimer', n)
       })
     const inside = new Set()
     for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)
@@ -902,8 +904,14 @@ export function photoBooth({
   }
   // One countdown, one photo; what comes next is up to whoever is looking at it. A box keeps its
   // old photo until the new one is taken.
+  // a new photo or card: what was made in the editor is kept, and the keyboard stays in the booth
+  function leaveEditor() {
+    if (!editor) return
+    editor.close()
+    q('.boothCard').focus({ preventScroll: true })
+  }
   async function shoot(i, delay) {
-    editor?.close()
+    leaveEditor()
     const mine = ++run
     busy = true
     step = i
@@ -976,9 +984,27 @@ export function photoBooth({
     dropTrim()
   }
 
+  // the room under the booth cannot be seen, so the keyboard does not go there either
+  let before
+  function behind(on) {
+    if (on) before = document.activeElement
+    for (const el of document.querySelectorAll('main, footer, #games, #dockHandle')) el.inert = on
+    if (on) q('.boothCard').focus({ preventScroll: true })
+    else (before?.isConnected && before !== document.body ? before : document.querySelector('#boothOpen')).focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', (e) => {
+    // an open dialog or menu lies on top and takes it first
+    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open'))
+      editor ? editor.back() : close()
+  })
+  // photos exist nowhere else until they are downloaded or in the album
+  const atRisk = () => (unsaved || !!editor?.busy) && complete()
+  addEventListener('beforeunload', (e) => atRisk() && e.preventDefault())
+
   async function open() {
     if (!root.hidden) return
     root.hidden = false
+    behind(true)
     controls()
     if (!Object.keys(layouts).length)
       layouts = await fetch('booth/layout.json')
@@ -1014,7 +1040,10 @@ export function photoBooth({
     dropCutter()
     trouble = false
     art.clear()
-    root.hidden = true
+    if (!root.hidden) {
+      root.hidden = true
+      behind(false)
+    }
     clearInterval(timer)
   }
 
@@ -1096,10 +1125,18 @@ export function photoBooth({
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
+  // the card is shown without the decoration it has
+  const plain = () => !dressed && !!decor && !decor.empty
+  let filed
   const keeping = album.mount(q('.boothKeep'), async () => {
     // as it is on the screen, and never without a decoration that failed to load
+    filed = decor?.now
     const file = await render(dressed)
     return file?.undressed ? null : file
+  }, (kept) => {
+    // without its decoration it does not count, and neither does one that changed in the meantime
+    if (!kept) unsaved = true
+    else if (!plain() && filed === decor?.now) unsaved = false
   })
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
@@ -1160,18 +1197,19 @@ export function photoBooth({
     selected = null
     update()
   }
-  q('[data-do=save]').onclick = async () => {
-    const plain = !dressed && decor && !decor.empty,
+  async function saveCard(withDecor) {
+    const whole = withDecor || !plain(),
       at = decor?.now,
       turn = run,
-      file = await render(dressed)
+      file = await render(withDecor)
     if (file?.bare) return notify('Bingkai gagal dimuat. Coba simpan lagi.')
     if (file?.undressed) return notify('Hiasan gagal dimuat. Coba simpan lagi.')
     // the card without its decoration does not count as saving the decoration
     // and neither does a card that changed in the meantime
-    if (file && !plain && at === decor?.now && turn === run) unsaved = false
+    if (file && whole && at === decor?.now && turn === run) unsaved = false
     download(file)
   }
+  q('[data-do=save]').onclick = () => saveCard(dressed)
   q('[data-do=decorate]').onclick = decorate
   q('.boothDressed input').onchange = (e) => {
     dressed = e.target.checked
@@ -1206,7 +1244,7 @@ export function photoBooth({
       return shoot(only, message.seconds)
     }
     // someone else starting again must not wipe a card that was never saved
-    editor?.close()
+    leaveEditor()
     if (unsaved && complete()) {
       previous = await render()
       if (previous?.undressed) previous = await render()
@@ -1238,6 +1276,9 @@ export function photoBooth({
     generation = 0
   return {
     open,
+    unsaved: atRisk,
+    // the last chance to have it, so with everything that is on it
+    save: () => saveCard(true),
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++
