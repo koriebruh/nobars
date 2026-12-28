@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { mkdtemp, cp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { named } from './tests/named.mjs'
 // Temporary copy with permission for one synthetic page in place of a manual toolbar gesture.
 const dir = await mkdtemp(join(tmpdir(), 'nobar-e2e-'))
 await cp('extension', dir, { recursive: true })
@@ -27,6 +28,7 @@ const ctx = await chromium.launchPersistentContext('', {
 })
 try {
   ctx.setDefaultTimeout(9000)
+  await named(ctx)
   const target = ctx.pages()[0]
   target.on('dialog', async (d) => {
     console.log(d.message())

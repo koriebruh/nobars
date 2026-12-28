@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
+import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'https://nobars.vercel.app'
@@ -98,7 +99,7 @@ function media(route, path, extra) {
   })
 }
 async function context(options = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options })
+  const ctx = await named(await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }))
   ctx.setDefaultTimeout(20000)
   await ctx.exposeBinding('reportCsp', (_, text) => errors.push('CSP ' + text))
   await ctx.addInitScript(() => {

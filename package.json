@@ -27,6 +27,7 @@
     "test:layout": "node tests/layout.mjs",
     "test:group": "node tests/group.mjs",
     "test:booth": "node tests/booth.mjs",
+    "test:lobby": "node tests/lobby.mjs",
     "test:demo": "node tests/demo.mjs",
     "test:locked": "node tests/locked.mjs"
   },

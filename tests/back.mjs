@@ -2,8 +2,9 @@
 // Needs network access; server on port 3000.
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
-const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+const page = await named(await browser.newPage({ viewport: { width: 1366, height: 768 } }))
 page.setDefaultTimeout(40000)
 const playing = () => page.waitForSelector('iframe#youtube, #youtube iframe')
 try {

@@ -1,11 +1,12 @@
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const browser = await firefox.launch()
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const id = process.env.VIDEO_ID || 'M7lc1UVf-VE'
 const errors = []
 async function client(url) {
-  const p = await browser.newPage({ viewport: { width: 1300, height: 850 } })
+  const p = await named(await browser.newPage({ viewport: { width: 1300, height: 850 } }))
   p.setDefaultTimeout(25000)
   p.on('pageerror', (e) => errors.push(e))
   await p.goto(url)

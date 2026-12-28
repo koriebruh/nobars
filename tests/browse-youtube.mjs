@@ -1,7 +1,8 @@
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
-const page = await browser.newPage({ viewport: { width: 1440, height: 960 } })
+const page = await named(await browser.newPage({ viewport: { width: 1440, height: 960 } }))
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const errors = []
 page.on('pageerror', (e) => errors.push(e))
