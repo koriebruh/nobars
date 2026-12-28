@@ -35,6 +35,11 @@ function modal(title, html) {
 // What this server does not have (shared browser), or its admin switched off. Such a control stays in
 // sight, crossed out by layout.css, and pressing it says why. True when it is not available.
 const lacks = (what) => document.body.classList.contains('no' + what)
+// Search and browsing are not offered where they cannot work; this one line stands in for them.
+const lackNote = () =>
+  lacks('browser')
+    ? `<p class="lackNote">${lacks('search') ? 'Cari video dan browser bersama' : 'Browser bersama'} butuh server sendiri.</p>`
+    : ''
 function locked(what) {
   if (!lacks(what)) return false
   if (what === 'browser') {
@@ -723,6 +728,7 @@ function ytShow(error) {
   }
   if (!error && box.childElementCount) return
   note(error || 'Tidak ada hasil.')
+  if (lacks('browser')) return
   const fallback = Object.assign(document.createElement('button'), {
     type: 'button',
     className: 'secondary browseSearch',
@@ -736,20 +742,23 @@ function ytShow(error) {
 }
 function youtubeSearch() {
   if (!can()) return access()
+  // a link can still be pasted there
+  if (lacks('search')) return $('#source').click()
   modal(
     'YouTube',
     `<form><input required maxlength="200" id="youtubeInput" placeholder="Cari judul atau tempel link YouTube" autocomplete="off"><button class="primary">Cari</button></form>
  <div id="ytResults"></div>
- <button class="secondary" id="browseYoutube">Jelajahi YouTube di browser bersama</button>`,
+ ${lackNote() || '<button class="secondary" id="browseYoutube">Jelajahi YouTube di browser bersama</button>'}`,
   )
   const input = $('#youtubeInput')
   input.value = ytQuery
   input.focus()
   if (ytItems.length) ytShow()
-  $('#browseYoutube').onclick = () => {
-    dialog.close()
-    web.open('https://www.youtube.com/', true)
-  }
+  if ($('#browseYoutube'))
+    $('#browseYoutube').onclick = () => {
+      dialog.close()
+      web.open('https://www.youtube.com/', true)
+    }
   $('#content form').onsubmit = (e) => {
     e.preventDefault()
     const value = input.value.trim()
@@ -775,20 +784,22 @@ $('#source').onclick = () => {
     'Pilih tontonan',
     `<form><input required maxlength="2048" placeholder="${lacks('browser') ? 'Tempel link video…' : 'Cari atau tempel link video…'}"><button class="primary">Buka</button></form>
  <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat.${lacks('browser') ? '' : ' Situs lain terbuka di browser bersama.'}</p>
- <button id="searchYoutube" class="secondary">Cari di YouTube</button>
- <button id="browse" class="secondary">Beranda browser</button>
+ ${lacks('search') ? '' : '<button id="searchYoutube" class="secondary">Cari di YouTube</button>'}
+ ${lacks('browser') ? '' : '<button id="browse" class="secondary">Beranda browser</button>'}
  <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
  <button id="demo" class="secondary">Langit Senja · Piano 2 menit</button>
- ${lacks('browser') ? '' : '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
+ ${lackNote() || '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
   )
-  $('#searchYoutube').onclick = () => {
-    dialog.close()
-    youtubeSearch()
-  }
-  $('#browse').onclick = () => {
-    dialog.close()
-    update(0, false, '')
-  }
+  if ($('#searchYoutube'))
+    $('#searchYoutube').onclick = () => {
+      dialog.close()
+      youtubeSearch()
+    }
+  if ($('#browse'))
+    $('#browse').onclick = () => {
+      dialog.close()
+      update(0, false, '')
+    }
   $('#tab').onclick = () => {
     dialog.close()
     $('#share').click()
@@ -1031,8 +1042,12 @@ function connect() {
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
+        // finding videos needs no shared browser; a server that does not say is asked, and answers
+        document.body.classList.toggle('nosearch', m.noSearch === true)
+        $('#startPage .lackNote')?.remove()
+        $('.sites').insertAdjacentHTML('afterend', lackNote())
         if (m.noBrowser === true) {
-          $('#search').placeholder = 'Tempel link YouTube, MP4, atau WebM'
+          $('#search').placeholder = $('#search').ariaLabel = 'Tempel link YouTube, MP4, atau WebM'
           $('#searchForm button').title = 'Putar'
         }
         features(m)

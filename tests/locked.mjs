@@ -1,6 +1,6 @@
 // Controls for what a server does not have, or its admin switched off: crossed out, and pressing one
 // says why. The page is served by server.mjs on port 3302. Its rooms run on the demo server
-// (`wrangler dev`, port 8787), and then on server.mjs itself, where nothing may be crossed out.
+// (`wrangler dev`, port 8787 or DEMO_PORT), and then on server.mjs itself, where nothing may be crossed out.
 // Needs nothing else running.
 import { chromium, devices } from 'playwright'
 import { build } from 'esbuild'
@@ -12,7 +12,8 @@ import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'http://localhost:3302'
-const local = 'http://127.0.0.1:8787'
+const port = process.env.DEMO_PORT || '8787'
+const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
 const temp = mkdtempSync(join(tmpdir(), 'nobars-locked-'))
 const vars = join(root, '.dev.vars')
@@ -52,7 +53,8 @@ async function stop() {
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stop().then(() => process.exit(1)))
 
 const errors = []
-async function open(app, url, options = {}) {
+// `older`: the server has no shared browser and does not say whether it can search
+async function open(app, url, { older, ...options } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: 1366, height: 768 },
     bypassCSP: true, // the demo server is on plain ws:// here
@@ -63,6 +65,23 @@ async function open(app, url, options = {}) {
   await ctx.route(film, (route) =>
     route.fulfill({ contentType: 'video/webm', body: readFileSync(join(root, 'tests/playback.webm')) }),
   )
+  if (older)
+    await ctx.addInitScript(() => {
+      window.WebSocket = class extends WebSocket {
+        set onmessage(handle) {
+          window.receive = (m) => handle({ data: JSON.stringify(m) })
+          super.onmessage = (e) => {
+            if (typeof e.data !== 'string') return handle(e)
+            const m = JSON.parse(e.data)
+            if (m.type === 'init') {
+              m.noBrowser = true
+              delete m.noSearch
+            }
+            window.receive(m)
+          }
+        }
+      }
+    })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
@@ -99,13 +118,13 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/locked-$
 const noBrowser = 'Browser bersama belum ada'
 
 try {
-  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  assert.ok(!(await fetch(local).catch(() => null)), 'port ' + port + ' is in use')
   assert.ok(!(await fetch(site).catch(() => null)), 'port 3302 is in use')
   writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
   ownsVars = true
   start(
     'npx',
-    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state'), '--var', `WEB_ORIGIN:${site}`],
+    ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', join(temp, 'state'), '--var', `WEB_ORIGIN:${site}`],
     { WRANGLER_SEND_METRICS: 'false' },
   )
   start(process.execPath, ['server.mjs'], { PORT: '3302' })
@@ -123,7 +142,7 @@ try {
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--auto-select-tab-capture-source-by-title=Nobar'],
   })
 
-  const demo = await bundle('ws://127.0.0.1:8787')
+  const demo = await bundle('ws://127.0.0.1:' + port)
   const host = await open(demo, site)
   const phone = await open(demo, await invitation(host), devices['iPhone 13'])
   const pages = [
@@ -157,22 +176,36 @@ try {
   assert.equal(await title(host), noBrowser)
   await close(host)
   // pinning somebody and letting go again shows the start page
-  for (const page of [host, phone]) {
+  const noSearch = 'Cari video dan browser bersama butuh server sendiri.'
+  for (const [page, name] of pages) {
     await page.evaluate(() => document.querySelector('#self .pin').click())
     await page.evaluate(() => document.querySelector('#self .pin').click())
-    await explains(page, '[data-site*=netflix]', noBrowser)
-    await close(page)
-    await explains(page, '[data-site*=bing]', noBrowser)
-    await close(page)
+    // nothing to press that cannot work: one line instead, and the field takes a link
+    await page.locator('#search').waitFor()
+    assert.equal(await page.locator('.sites button:visible').count(), 0)
+    assert.equal(await page.locator('#startPage .lackNote').innerText(), noSearch)
+    assert.equal(await page.getAttribute('#search', 'placeholder'), 'Tempel link YouTube, MP4, atau WebM')
     await page.fill('#search', 'kucing lucu')
     await page.press('#search', 'Enter')
     assert.equal(await title(page), noBrowser)
     await close(page)
+    if (page === phone) continue // without control
+    await page.click('#source')
+    await shot(page, name + '-pick')
+    assert.equal(await page.locator('#content .lackNote').innerText(), noSearch)
+    // (the first one is the form's own)
+    assert.deepEqual(await page.locator('#content button').allInnerTexts(), ['Buka', 'Bagikan tab dari perangkat ini', 'Langit Senja · Piano 2 menit'])
+    await close(page)
   }
   await shot(host, 'desktop-start')
   await shot(phone, 'phone-start')
-  await host.click('[data-site*=youtube]')
-  assert.ok(await host.locator('#browseYoutube').isHidden())
+  // back from a YouTube video used to open its search
+  await host.click('#source')
+  await host.fill('#content input', 'https://youtu.be/aqz-KE-bpKQ')
+  await host.press('#content input', 'Enter')
+  await until(() => host.evaluate(() => !document.querySelector('#back').hidden), 'the YouTube video is on the stage')
+  await host.evaluate(() => document.querySelector('#back').click())
+  assert.equal(await title(host), 'Pilih tontonan')
   await close(host)
   await host.fill('#search', film)
   await host.press('#search', 'Enter')
@@ -229,6 +262,29 @@ try {
   await host.locator('#booth').waitFor()
   console.log('ok chat, photo booth and screen share are crossed out, explained and back, live')
 
+  // ---- no shared browser, but YouTube search: also what a server that sends no flag looks like
+  const older = await open(await bundle(''), site, { older: true, ...devices['iPhone 13'] })
+  await become(older, ['browser'], 'the globe is crossed out')
+  await older.evaluate(() => document.querySelector('#self .pin').click())
+  await older.evaluate(() => document.querySelector('#self .pin').click())
+  assert.deepEqual((await older.locator('.sites button:visible').allInnerTexts()).map((t) => t.trim()), ['YouTube'])
+  assert.equal(await older.locator('#startPage .lackNote').innerText(), 'Browser bersama butuh server sendiri.')
+  await shot(older, 'phone-search')
+  await older.click('[data-site*=youtube]')
+  assert.ok(await older.locator('#youtubeInput').isVisible())
+  assert.equal(await older.locator('#browseYoutube').count(), 0)
+  await shot(older, 'phone-youtube')
+  // no answer found: no way out through the browser that is not there
+  await older.evaluate(() => window.receive({ type: 'ytresults', q: '', items: [] }))
+  await older.getByText('Tidak ada hasil.').waitFor()
+  assert.equal(await older.locator('.browseSearch').count(), 0)
+  await close(older)
+  await older.click('#source')
+  assert.ok(await older.locator('#searchYoutube').isVisible())
+  assert.equal(await older.locator('#browse').count(), 0)
+  await close(older)
+  console.log('ok search stays on a server that has it, or does not say')
+
   // ---- a server of your own
   const own = await open(await bundle(''), site)
   assert.deepEqual(await crossed(own), [])
@@ -237,6 +293,8 @@ try {
   assert.equal(await own.getAttribute('#webPower', 'title'), 'Tutup browser')
   await own.click('#source')
   assert.ok(await own.locator('#browse').isVisible())
+  assert.ok(await own.locator('#searchYoutube').isVisible())
+  assert.equal(await own.locator('.lackNote').count(), 0)
   assert.match(await own.locator('#content').innerText(), /Situs lain terbuka di browser bersama/)
   await close(own)
   await own.click('#chat')

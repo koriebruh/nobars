@@ -1,5 +1,5 @@
 // The hosted site (nobars.vercel.app) with the free demo server, both run locally: the frontend is
-// served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787.
+// served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787 (DEMO_PORT).
 // Needs nothing else running. Not covered: Cloudflare's own network and connect-src for the socket,
 // which Playwright replaces before the page's policy is asked.
 import { chromium, devices } from 'playwright'
@@ -13,7 +13,8 @@ import { extname, join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'https://nobars.vercel.app'
-const local = 'http://127.0.0.1:8787'
+const port = process.env.DEMO_PORT || '8787'
+const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
 const temp = mkdtempSync(join(tmpdir(), 'nobars-demo-'))
 const shots = process.env.SHOTS
@@ -42,12 +43,12 @@ await build({
 let wrangler, browser
 const vars = join(root, '.dev.vars')
 async function startServer() {
-  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  assert.ok(!(await fetch(local).catch(() => null)), 'port ' + port + ' is in use')
   writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
   // its own state, so earlier rooms, limits and settings do not leak in
   wrangler = spawn(
     'npx',
-    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
+    ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
     { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
   )
   let log = ''
@@ -274,12 +275,10 @@ try {
   step('the shared browser explains that it needs another server')
 
   await press(host, 'Putar link video')
-  await press(host, 'Cari di YouTube')
-  await host.fill('#youtubeInput', 'big buck bunny')
-  await press(host, 'Cari')
-  await says(host, 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
+  assert.equal(await host.locator('#content .lackNote').innerText(), 'Cari video dan browser bersama butuh server sendiri.')
+  assert.equal(await host.getByRole('button', { name: 'Cari di YouTube' }).count(), 0)
   await host.click('#close')
-  step('YouTube search says it needs another server')
+  step('YouTube search is not offered, and says it needs another server')
 
   // ---- watching together
   await pickSource(host, film)

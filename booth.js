@@ -46,7 +46,7 @@ export function photoBooth({
           <div role="group"><span>Pilih kotak (atau klik di gambar)</span><div class="boothSlots"></div></div>
           <div role="group"><span class="boothAsk"></span><div class="boothPeople"></div></div>
           <div role="group"><span>Latar bareng</span><div class="boothScenes"></div></div>
-          <p class="boothSceneHint">Semua dipotong dari kamarnya dan ditaruh di satu latar, begitu fotonya diambil.</p>
+          <p class="boothSceneHint" aria-live="polite"></p>
         </section>
         <section data-pane="camera">
           <video class="boothMe" muted autoplay playsinline hidden></video>
@@ -104,6 +104,17 @@ export function photoBooth({
     scene = '',
     // finds the people for it, a promise; kept only while a card is being shot
     cutter,
+    // the newest cut-out of each camera, for the preview; whoever has none stands on it in a frame
+    cuts = new Map(),
+    cutting = false,
+    // a first look was taken, so the cutter is ready
+    looked = false,
+    rest = 0,
+    // nobody can be cut out on this device
+    trouble = false,
+    // the background asked for, until the server answers; the clock says that it never did
+    asked,
+    unanswered,
     // the people of a photo that was just taken, while they are being cut out
     held = null,
     tab = 'frame',
@@ -188,13 +199,19 @@ export function photoBooth({
     const cw = w / people.length
     ctx.fillStyle = '#e9e4ff'
     ctx.fillRect(0, 0, w, h)
-    if (people.some((person) => person.cut)) backdrop(ctx, w, h)
+    ctx.save()
+    // an outstretched arm stays inside the photo
+    ctx.beginPath()
+    ctx.rect(0, 0, w, h)
+    ctx.clip()
+    if (scene) backdrop(ctx, w, h)
     people.forEach((person, i) => {
       const x = i * cw,
-        v = person.video
-      if (person.cut) stand(ctx, person, x, cw, h)
-      else if (person.still) cover(ctx, person.still, person.still.width, person.still.height, x, 0, cw, h, person.mirrored)
-      else if (filming(person)) cover(ctx, v, v.videoWidth, v.videoHeight, x, 0, cw, h, person.mirrored)
+        source = person.still || (filming(person) && person.video),
+        // a photo has its own cut-outs (null: not found), the preview the newest ones
+        cut = scene && source && (person.cut === undefined ? cuts.get(person.id) : person.cut)
+      if (cut) stand(ctx, cut, person.mirrored, x, cw, h, w)
+      else if (source) (scene ? framed : cover)(ctx, source, source.videoWidth || source.width, source.videoHeight || source.height, x, 0, cw, h, person.mirrored)
       else {
         ctx.fillStyle = '#c9b8ff'
         ctx.fillRect(x + 4, 4, cw - 8, h - 8)
@@ -204,14 +221,43 @@ export function photoBooth({
         ctx.fillText(person.name, x + cw / 2, h / 2 + h / 30, cw - 30)
       }
     })
+    ctx.restore()
   }
 
-  const scenery = new Image()
+  // Somebody who is not cut out: their camera as a picture hung on the shared background.
+  function framed(ctx, source, sw, sh, x, y, w, h, mirrored) {
+    const edge = w * 0.07,
+      wide = w - edge * 2,
+      tall = Math.min(h - edge * 2, wide * 1.2),
+      top = y + (h - tall) / 2
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(x + edge, top, wide, tall, edge)
+    ctx.lineWidth = edge * 0.7
+    ctx.strokeStyle = 'white'
+    ctx.stroke()
+    ctx.clip()
+    cover(ctx, source, sw, sh, x + edge, top, wide, tall, mirrored)
+    ctx.restore()
+  }
+
+  let scenery = new Image(),
+    sceneryOf = ''
+  // fetched as soon as it is chosen; one that failed is fetched again the next time
+  function loadScenery() {
+    if (!scene || scene.startsWith('#') || (sceneryOf === scene && !(scenery.complete && !scenery.naturalWidth))) return
+    sceneryOf = scene
+    scenery = new Image()
+    scenery.onload = () => root.hidden || paint()
+    scenery.src = scene + '.webp'
+  }
   function backdrop(ctx, w, h) {
     if (scene.startsWith('#')) {
       ctx.fillStyle = scene
       return ctx.fillRect(0, 0, w, h)
     }
+    // not there yet, or not to be had: the plain colour underneath
+    if (sceneryOf !== scene || !scenery.naturalWidth) return
     // day and night have a drawn couple on the right, so only their left is used
     const { naturalWidth: sw, naturalHeight: sh } = scenery,
       part = scene === 'day' || scene === 'night' ? 0.66 : 1,
@@ -220,18 +266,42 @@ export function photoBooth({
     ctx.drawImage(scenery, left, 0, w / scale, h / scale, 0, 0, w, h)
   }
   // One cut-out person in their part of the box. They may reach into their neighbour's part, as
-  // shoulders do, but the edges of their own camera picture never show inside theirs.
-  function stand(ctx, { cut, mirrored }, x, cw, h) {
+  // shoulders do. `box` is the width of the whole box.
+  const faded = document.createElement('canvas')
+  function stand(ctx, cut, mirrored, x, cw, h, box) {
     const { picture } = cut,
       scale = Math.max(cw / picture.width, h / picture.height),
       w = picture.width * scale,
       tall = picture.height * scale,
       middle = (mirrored ? 1 - cut.middle : cut.middle) * w,
       clamp = (value, low, high) => Math.min(high, Math.max(low, value))
+    const left = clamp(x + cw / 2 - middle, x + cw - w, x),
+      soft = w * 0.12
+    // an arm or shoulder that leaves the camera picture ends in the middle of the box: fade it out there
+    let shown = picture
+    if (left > 1 || left + w < box - 1) {
+      if (faded.width !== Math.ceil(w) || faded.height !== Math.ceil(tall)) {
+        faded.width = Math.ceil(w)
+        faded.height = Math.ceil(tall)
+      }
+      const ink = faded.getContext('2d'),
+        fade = ink.createLinearGradient(0, 0, w, 0),
+        [start, end] = mirrored ? [left + w < box - 1, left > 1] : [left > 1, left + w < box - 1]
+      fade.addColorStop(0, start ? 'transparent' : 'black')
+      fade.addColorStop(soft / w, 'black')
+      fade.addColorStop(1 - soft / w, 'black')
+      fade.addColorStop(1, end ? 'transparent' : 'black')
+      ink.globalCompositeOperation = 'copy'
+      ink.drawImage(picture, 0, 0, w, tall)
+      ink.globalCompositeOperation = 'destination-in'
+      ink.fillStyle = fade
+      ink.fillRect(0, 0, faded.width, faded.height)
+      shown = faded
+    }
     ctx.save()
-    ctx.translate(clamp(x + cw / 2 - middle, x + cw - w, x), clamp(h * 0.06 - cut.top * tall, h - tall, 0))
+    ctx.translate(left, clamp(h * 0.06 - cut.top * tall, h - tall, 0))
     if (mirrored) ctx.transform(-1, 0, 0, 1, w, 0)
-    ctx.drawImage(picture, 0, 0, w, tall)
+    ctx.drawImage(shown, 0, 0, w, tall)
     ctx.restore()
   }
 
@@ -253,41 +323,107 @@ export function photoBooth({
   function dropCutter() {
     cutter?.then((c) => c.stop()).catch(() => {})
     cutter = null
+    looked = false
+    cuts.clear()
   }
-  // The same moments with everyone cut out, the photo first; null when someone in it is not found.
-  async function cutOut(moments) {
-    const { cut } = await loadCutter()
-    if (!scene.startsWith('#')) {
-      scenery.src = scene + '.webp'
-      await scenery.decode()
+  // Everybody on the card cut out a few times a second, so the background is seen before the
+  // countdown. It rests as long as it works, which leaves a slow phone room for the call.
+  async function follow() {
+    if (cutting || trouble || !scene || held || performance.now() < rest) return
+    const shown = new Map()
+    for (const i of step === null ? Array(total).keys() : busy ? [step] : [])
+      for (const person of boxPeople(i)) if (filming(person)) shown.set(person.id, person)
+    // a camera that comes back starts afresh
+    const on = new Set(faces().filter(filming).map((person) => person.id))
+    for (const id of cuts.keys()) if (!on.has(id)) cuts.delete(id)
+    if (!shown.size || (step === null && complete())) return
+    cutting = true
+    const began = performance.now(),
+      mine = loadCutter()
+    try {
+      const { cut } = await mine
+      for (const person of shown.values()) {
+        // the photo goes first
+        if (held || mine !== cutter) break
+        if (!filming(person)) continue
+        const [{ still }] = freeze([person], 360),
+          found = await cut(still),
+          old = cuts.get(person.id)
+        still.width = 0
+        if (mine !== cutter) break
+        looked = true
+        // one missed look does not make somebody jump into a frame and back
+        if (!found && !(old && performance.now() - old.at > 1000)) continue
+        if (old) old.picture.width = 0
+        if (found) cuts.set(person.id, { ...found, at: performance.now() })
+        else cuts.delete(person.id)
+      }
+    } catch (error) {
+      if (mine === cutter) {
+        console.warn('shared background', error)
+        dropCutter()
+        trouble = true
+      }
     }
-    const done = []
-    for (const people of moments) {
+    cutting = false
+    rest = performance.now() + Math.min(1000, performance.now() - began)
+    sceneHint()
+  }
+  function sceneHint() {
+    const text = !scene
+      ? 'Semua dipotong dari kamarnya dan ditaruh di satu latar.'
+      : trouble
+      ? 'Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai di atas latar.'
+      : looked
+      ? 'Begini jadinya nanti. Yang tidak kebaca kamera tampil di bingkai.'
+      : faces().some(filming)
+      ? 'Menyiapkan potongan kalian… sementara ini tampil di bingkai.'
+      : 'Nyalakan kamera biar kalian kelihatan di latar ini.'
+    // only on a change, or a screen reader says it over and over
+    if (q('.boothSceneHint').textContent !== text) q('.boothSceneHint').textContent = text
+  }
+  // The photo and the moments before it, with everyone cut out. The background always stays: whoever
+  // is not found, or not in time, gets `cut: null` and is drawn in a frame on it.
+  async function share([photo, ...moments]) {
+    const mine = run
+    let failed
+    const cutOut = async (people, until) => {
       const all = []
-      for (const person of people) all.push(person.still ? { ...person, cut: await cut(person.still) } : person)
-      if (all.every((person) => !person.still || person.cut)) done.push(all)
-      // a moment of the GIF can be missed, the photo cannot
-      else if (!done.length) return null
+      for (const person of people) {
+        let cut = null,
+          timer
+        if (person.still && !failed && mine === run)
+          try {
+            const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), until - performance.now())))
+            cut = await Promise.race([loadCutter().then((c) => c.cut(person.still)), late])
+          } catch (error) {
+            failed = error
+            // a slow first download goes on, for the next photo
+            if (mine === run) console.warn('shared background', error)
+            if (mine === run && error.message !== 'timeout') {
+              dropCutter()
+              trouble = true
+            }
+          }
+        clearTimeout(timer)
+        all.push(person.still ? { ...person, cut } : person)
+      }
+      return all
+    }
+    const done = [await cutOut(photo, performance.now() + 30000)],
+      lost = done[0].filter((person) => person.cut === null).map(label)
+    if (mine !== run) return done
+    if (failed?.message === 'timeout') notify('Pemotong latarnya belum siap: ' + lost.join(', ') + ' tampil di bingkai. Coba ulang foto ini sebentar lagi.')
+    else if (failed) notify('Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai.')
+    else if (lost.length) notify(lost.join(', ') + ' tidak kebaca kamera, jadi tampil di bingkai.')
+    // The GIF gets what a slow phone manages in a while; moments that do not match the photo are left out.
+    const until = performance.now() + 8000
+    for (const people of moments) {
+      if (mine !== run || performance.now() > until) break
+      const next = await cutOut(people, until)
+      if (next.every((p) => !p.cut === !done[0].find((other) => other.id === p.id)?.cut)) done.push(next)
     }
     return done
-  }
-  // What to draw for a photo and the moments before it: on the shared background when that works,
-  // as they were when it does not.
-  async function share(moments) {
-    let timer
-    try {
-      const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), 30000)))
-      const done = await Promise.race([cutOut(moments), late])
-      if (done) return done
-      return { problem: 'Ada yang tidak kebaca kamera, jadi foto ini tanpa latar bareng.' }
-    } catch (error) {
-      console.warn('shared background', error)
-      // a slow first download goes on, for the next photo
-      if (error.message !== 'timeout') dropCutter()
-      return { problem: 'Latar bareng gagal dimuat, jadi foto ini pakai latar masing-masing.' }
-    } finally {
-      clearTimeout(timer)
-    }
   }
 
   const current = () => layouts[theme + '-' + total]
@@ -574,7 +710,11 @@ export function photoBooth({
       )
 
     for (const [key, text] of scenes) {
-      const b = choice(q('.boothScenes'), '', key === scene, () => (scene = key))
+      const b = choice(q('.boothScenes'), '', key === scene, () => {
+        scene = key
+        trouble = false
+        loadScenery()
+      })
       // one card, one background
       b.disabled = busy || shots.length > 0
       b.className = 'boothSwatch'
@@ -583,6 +723,8 @@ export function photoBooth({
       if (key.startsWith('#')) look.style.background = key
       b.append(look, text)
     }
+
+    sceneHint()
 
     const camera = q('[data-do=camera]'),
       mirror = q('[data-do=mirror]')
@@ -708,8 +850,9 @@ export function photoBooth({
     pace = delay
     selected = null
     update()
-    // loads during the countdown; a failure is dealt with once the photo is taken
-    if (scene) loadCutter().catch(() => {})
+    // whatever failed before is tried again for every photo
+    trouble = false
+    if (scene) loadScenery()
     // on a shared background these are the frozen people, drawn after the photo
     let clip = []
     for (let n = delay; n > 0; n--) {
@@ -731,19 +874,19 @@ export function photoBooth({
     if (scene) {
       held = people = freeze(people, 1080)
       update()
-      if (people.some((person) => person.still)) {
-        const result = await share([people, ...clip])
-        if (mine !== run) return
-        if (result.problem) notify(result.problem)
-        else [people, ...clip] = result
-      }
+      // the picture itself may still be on its way; without it the colour underneath is used
+      if (!scene.startsWith('#')) await Promise.race([scenery.decode().catch(() => {}), wait(5000)])
+      if (mine !== run) return
+      ;[people, ...clip] = await share([people, ...clip])
+      if (mine !== run) return
       clip = clip.map((moment) => grab(moment, shaped(i, CLIP)))
       held = null
     }
     shots[i] = grab(people, shaped(i, SHOT))
     clips[i] = [...clip, grab(people, shaped(i, CLIP))]
     busy = false
-    if (missing() === undefined) dropCutter()
+    // somebody in a frame may want to repeat this one, so a cutter that is still loading goes on
+    if (missing() === undefined && people.every((person) => person.cut !== null)) dropCutter()
     unsaved = true
     root.classList.add('flash')
     update()
@@ -761,8 +904,8 @@ export function photoBooth({
     const last = shots.findLastIndex(Boolean)
     step = last < 0 || shots.filter(Boolean).length === total ? null : last
   }
+  // the cutter stays: it may still be loading, for the card that starts now
   function clear() {
-    dropCutter()
     shots = []
     clips = []
     session = null
@@ -786,6 +929,7 @@ export function photoBooth({
     clearInterval(timer)
     timer = setInterval(() => {
       abandoned()
+      follow()
       const now = faces()
         .map((f) => f.id + f.name + f.on + f.mirrored)
         .join()
@@ -801,6 +945,7 @@ export function photoBooth({
   function close() {
     stop()
     dropCutter()
+    trouble = false
     art.clear()
     root.hidden = true
     clearInterval(timer)
@@ -889,7 +1034,15 @@ export function photoBooth({
     update()
   }
   const who = () => Array.from({ length: total }, (_, i) => boxPeople(i).map((f) => f.id))
-  q('[data-do=start]').onclick = () => send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
+  q('[data-do=start]').onclick = () => {
+    asked = scene
+    clearTimeout(unanswered)
+    unanswered = setTimeout(() => {
+      asked = undefined
+      notify('Server tidak menjawab. Coba lagi, atau pilih latar dan bingkai lain.')
+    }, 4000)
+    send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
+  }
   q('[data-do=retake]').onclick = () => shootBox(selected, seconds)
   const shootBox = (only, delay) =>
     send({ type: 'booth', template: theme, count: total, seconds: delay, who: who(), scene, session, only })
@@ -901,8 +1054,9 @@ export function photoBooth({
     update()
   }
   q('[data-do=abort]').onclick = () => {
-    // also ends a countdown that is under way
+    // also ends a countdown that is under way, and a photo that waits for the cutter
     stop()
+    dropCutter()
     clear()
     update()
   }
@@ -933,7 +1087,7 @@ export function photoBooth({
   q('[data-do=previous]').onclick = () => download(previous)
 
   // the server tells everyone at once, so the countdowns line up
-  async function follow(message) {
+  async function begin(message) {
     const { template, count: n, only } = message
     if (!counts.includes(n)) return
     if (only !== undefined) {
@@ -954,6 +1108,12 @@ export function photoBooth({
     plan = message.who.slice()
     session = message.session
     scene = scenes.some(([key]) => key === message.scene) ? message.scene : ''
+    // a server from before the shared backgrounds leaves it out: whoever asked still gets theirs
+    if (message.scene === undefined && asked) {
+      scene = asked
+      notify('Server ini versi lama, jadi latar bareng cuma ada di perangkatmu.')
+    }
+    asked = undefined
     selected = null
     const run = generation
     await open()
@@ -970,12 +1130,17 @@ export function photoBooth({
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++
+      clearTimeout(unanswered)
       close()
     },
     start(message) {
-      if (message.wait) return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
-      const asked = generation
-      queue = queue.then(() => asked === generation && follow(message)).catch((error) => console.warn('booth', error))
+      clearTimeout(unanswered)
+      if (message.wait) {
+        asked = undefined
+        return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
+      }
+      const now = generation
+      queue = queue.then(() => now === generation && begin(message)).catch((error) => console.warn('booth', error))
     },
   }
 }

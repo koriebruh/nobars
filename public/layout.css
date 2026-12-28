@@ -653,7 +653,8 @@ body.lounge .peerIcon {
   body[data-count='5']:not(.closed):not(.lounge):not(.webmin):not(.cinema) main .tile:not(.stage) { max-height: 10dvh; }
 }
 body.lounge[data-count='5'] main .cams > div.tile.tile { --card-width: min(calc(33.3cqw - var(--gap)), calc(66cqh - var(--gap))); }
-.nobrowser :is(#browseYoutube, .browseSearch, #browse),
+.nobrowser .sites button:not([data-site*='youtube']),
+.nosearch .sites button[data-site*='youtube'],
 .nochat :is(#reactions, #emoji, #picker, #welcome) { display: none; }
 
 /* not on this server, or switched off by its admin: crossed out like the icons in icons.js, and
@@ -680,8 +681,24 @@ body.lounge[data-count='5'] main .cams > div.tile.tile { --card-width: min(calc(
   background: #ff8fb1;
   box-shadow: 0 0 0 1.5px var(--ink);
 }
-/* these have words instead of an icon */
-.nobrowser .sites button:not([data-site*='youtube']),
+/* what stands in for search and browsing on a server without them */
+.lackNote {
+  padding: 9px 14px;
+  border: 1px dashed currentColor;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+/* on the picture of the start page */
+#startPage .lackNote {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: #10132bcc;
+  color: white;
+}
+/* this one has words instead of an icon */
 .noshare #tab {
   opacity: 0.6;
   text-decoration: line-through;
