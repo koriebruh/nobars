@@ -201,6 +201,7 @@ function paint(tile, p) {
   tag.classList.toggle('live', p.mic)
   tag.firstElementChild.replaceWith(icon(p.mic ? 'mic' : 'micOff'))
 }
+let onAir = false
 function render() {
   paint($('#self'), { ...local, name })
   for (const p of peers.values()) {
@@ -211,6 +212,10 @@ function render() {
     badge.textContent = p.name[0]?.toUpperCase() || ''
   }
   $('#self .avatar').hidden = local.cam
+  // said until camera or microphone was used once on this device
+  if ((local.cam || local.mic) && !onAir) remember('nobarOnAir', '1')
+  onAir ||= local.cam || local.mic || !!localStorage.nobarOnAir
+  $('#offNote').hidden = onAir
   $('#other').hidden = peers.size > 0 // later invites go through the people button
   $('#people span').textContent = peers.size + 1
   document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)

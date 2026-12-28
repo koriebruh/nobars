@@ -620,6 +620,23 @@ body.lounge .peerIcon {
     display: none;
   }
 }
+#offNote {
+  position: absolute;
+  inset: 14px 52px auto;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--muted);
+  pointer-events: none;
+}
+/* the avatar and the buttons need all of a small face */
+@container (max-width: 290px) {
+  .tile #offNote {
+    display: none;
+  }
+}
 @media (max-width: 850px) and (max-height: 740px) {
   .gaming :is(#access, #welcome) {
     display: none;

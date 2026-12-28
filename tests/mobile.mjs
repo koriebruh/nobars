@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { named } from './named.mjs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const errors = []
 const step = (text) => console.log('ok', text)
 async function open(context, url) {
@@ -36,6 +36,21 @@ try {
   const host = await open(phone, base)
   const friend = await open(await browser.newContext(devices['iPhone 13']), host.url())
   await host.waitForSelector('.peer')
+
+  // camera and microphone are off on arrival: said until one of them was used, and never again
+  const note = host.getByText('Kamera dan mikrofonmu masih mati')
+  assert.ok(await note.isVisible())
+  await host.click('#mic')
+  await host.waitForSelector('#mic.active')
+  assert.ok(!(await note.isVisible()))
+  await host.click('#mic')
+  await host.waitForSelector('#mic:not(.active)')
+  assert.ok(!(await note.isVisible()))
+  await host.reload()
+  await host.waitForSelector('.connected', { state: 'attached' })
+  await host.waitForSelector('.peer')
+  assert.ok(!(await note.isVisible()), 'the note is back after a reload')
+  step('camera and microphone being off is said until the first use')
 
   // the first minute: say what to do in words, with a way to ask for what only the other can do
   await host.click('#pickVideo')
