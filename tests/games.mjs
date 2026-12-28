@@ -68,6 +68,7 @@ async function tidy(page, name) {
 const start = async (page, game, mode = 'pasangan') => {
   if (!(await page.locator('#games .gameHead').isVisible())) await page.click('#gameOpen')
   await page.click(key('mode-' + mode))
+  await page.waitForTimeout(2000) // invitations are held back this long, and this script is quicker than people
   await page.click(key('start-' + game))
 }
 
@@ -210,7 +211,6 @@ try {
 
   // truth or dare, then deep talk
   await b.click(key('quit'))
-  await a.waitForTimeout(1500) // two starts in a row are held back
   for (const p of [a, b]) await p.click(key('other'))
   await start(b, 'berani')
   await a.click(key('join'))
