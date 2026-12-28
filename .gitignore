@@ -8,6 +8,7 @@ tests/fixture/sample.webm
 
 # built by `npm run build`
 public/app.js
+public/booth/decorate.js
 public/vision/effects.js
 public/vision/worker.js
 public/vision/face.js

@@ -147,6 +147,17 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* on a finished card without decoration it takes the whole row */
+.boothDone [data-do='decorate']:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+.boothDressed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+}
 /* with nothing picked to retake, "new session" takes the whole row */
 .boothDone [data-do='retake'][hidden] + [data-do='again'] {
   grid-column: 1 / -1;
