@@ -2,6 +2,7 @@ import { directSource } from './media'
 import { enterRoom, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
+import { createSayang, reactions } from './sayang'
 import { photoBooth } from './booth'
 import { createRTC } from './rtc'
 import { setupDevices, backgrounds, chooseBackdrop } from './devices'
@@ -157,6 +158,7 @@ function addPeer(p) {
   wireMenu(tile)
   $('#other').before(tile)
   addPin(tile)
+  sayang.addButton(tile)
   mountDevices.route(voice)
 }
 function removePeer(id) {
@@ -301,6 +303,7 @@ function message(text, mine, from) {
   if (box.childElementCount > 250) box.firstChild.remove()
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
+  if (reactions.includes(text.trim())) sayang.float(text.trim(), mine ? name : from || 'Teman')
 }
 let unsure = []
 function post(text) {
@@ -328,7 +331,7 @@ function emojis(parent, list, fn) {
     parent.append(b)
   }
 }
-emojis($('#reactions'), '❤️ 😂 😮 😢 😍 🔥', post)
+emojis($('#reactions'), reactions.join(' '), post)
 $('#emoji').onclick = () => {
   if ($('#picker')) return $('#picker').remove()
   const el = document.createElement('div')
@@ -341,17 +344,42 @@ $('#emoji').onclick = () => {
   })
 }
 const mountDevices = setupDevices({ rtc, notify })
+const sayang = createSayang({
+  send,
+  icon,
+  notify,
+  may() {
+    if (locked('chat')) return false
+    const why = lacks('sayang') ? 'Server ruang ini masih versi lama, jadi belum bisa kirim sayang.' : ws?.readyState !== 1 && 'Menunggu koneksi…'
+    if (why) notify(why)
+    return !why
+  },
+  openMenu(tile, button) {
+    const who = tile.querySelector('.tag span').textContent,
+      r = button.getBoundingClientRect()
+    deviceMenu.replaceChildren(
+      Object.assign(document.createElement('strong'), { textContent: 'Kirim sayang ke ' + who }),
+      sayang.row(tile.id.slice(5), who, () => deviceMenu.hidePopover()),
+      Object.assign(document.createElement('p'), { textContent: 'Tahan tombol hatinya bareng-bareng, nanti hati kalian ketemu.' }),
+    )
+    showMenu(r.left - 180, r.bottom + 4)
+  },
+})
 const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
     'Pengaturan',
-    '<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
+    `<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p>${navigator.vibrate ? '<label><input id="buzz" type="checkbox"> Getar waktu dikirimi sayang</label>' : ''}<p>Gunakan earphone untuk mengurangi gema saat nobar.</p>`,
   )
   const slot = document.createElement('div')
   content.prepend(slot)
   mountDevices(slot)
   $('#low').checked = localStorage.nobarLow === '1'
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
+  if ($('#buzz')) {
+    $('#buzz').checked = localStorage.nobarBuzz !== '0'
+    $('#buzz').onchange = (e) => (localStorage.nobarBuzz = e.target.checked ? '1' : '0')
+  }
   $('#rename').onclick = () => edit(false)
 }
 const deviceMenu = $('#deviceMenu')
@@ -989,6 +1017,7 @@ function features({ noChat, noBooth, noShare }) {
   $('#chat').title = noChat === true ? 'Chat tidak tersedia' : 'Chat'
   $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
+  if (noChat === true) sayang.quiet()
   // an explanation still on screen is wrong once the feature is back
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
@@ -1057,6 +1086,7 @@ function connect() {
           $('#searchForm button').title = 'Putar'
         }
         features(m)
+        document.body.classList.toggle('nosayang', m.sayang !== true)
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -1141,6 +1171,9 @@ function connect() {
         break
       case 'chat':
         message(m.text, false, m.name)
+        break
+      case 'sayang':
+        sayang.receive(m)
         break
     }
     if (m.title) {
@@ -1301,6 +1334,7 @@ function tileMenu(tile, x, y) {
     who = self ? name : tile.querySelector('.tag span').textContent
   deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
   if (!self) {
+    deviceMenu.append(sayang.row(id, who, () => deviceMenu.hidePopover()))
     const uid = tile.dataset.uid,
       sound = heard(uid)
     const label = Object.assign(document.createElement('label'), { className: 'volumeLabel' }),
@@ -1366,6 +1400,9 @@ function tileMenu(tile, x, y) {
         dialog.close()
       }
     })
+  showMenu(x, y)
+}
+function showMenu(x, y) {
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'

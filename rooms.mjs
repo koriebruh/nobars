@@ -178,6 +178,8 @@ function newRoom(key, token, at = Date.now(), banned = []) {
   }
 }
 
+// what one person can send another; both holding the heart at the same time makes it a shared one
+const affections = new Set(['heart', 'hug', 'kiss', 'kangen', 'hold', 'release'])
 const diagnostics = new Set(['call-failed', 'call-disconnected', 'camera-stalled', 'camera-muted'])
 
 function join(s, key, token) {
@@ -227,6 +229,7 @@ function join(s, key, token) {
     state: room.state,
     id: s.id,
     peers: [...room.members].map((c) => c.info),
+    sayang: true, // an older server does not say, and would never answer
     max: limits.users,
     noBrowser: !room.allowBrowser,
     noSearch: !searchYouTube,
@@ -277,6 +280,25 @@ function join(s, key, token) {
         if (id) room.said.add(id)
         if (room.said.size > 200) room.said.delete(room.said.values().next().value)
         broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      }
+      if (type === 'sayang' && !off.noChat && affections.has(m.what)) {
+        const now = Date.now(),
+          target = [...room.members].find((c) => c !== s && c.id === m.to),
+          tell = (to, by, what) => send(to, { type, what, from: by.id, name: by.info.name })
+        if (m.what === 'release') {
+          // only what is held can be let go, so this is as rare as holding
+          if (target && s.holding?.to === target.id) tell(target, s, m.what)
+          s.holding = null
+        } else if (target && now - (s.lastSayang || 0) >= 1000) {
+          s.lastSayang = now
+          if (m.what !== 'hold') return tell(target, s, m.what)
+          s.holding = { to: target.id, at: now }
+          // a page lets go after 10 seconds by itself
+          if (target.holding?.to !== s.id || now - target.holding.at > 12000) return tell(target, s, m.what)
+          s.holding = target.holding = null
+          tell(target, s, 'both')
+          tell(s, target, 'both')
+        }
       }
       if (type === 'rtc') {
         // signalling goes to one person only
