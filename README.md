@@ -158,11 +158,11 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 📸 Photo booth
 
-1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring, filters, add-ons and your own background).
    Some frames come with 3, 4 and 6 photos; the picture frames (Hollywood, Memories and others) each have either 3 or 4, so they show under that count.
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
 ### 🪄 Camera backgrounds
@@ -306,7 +306,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
-| `scenes.js` | the booth's shared backgrounds, also checked by the server |
+| `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
 | `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
 | `filters.js` | colour filter recipes |
 | `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |

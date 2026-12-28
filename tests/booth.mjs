@@ -606,6 +606,56 @@ try {
   assert.ok(pink(wall), 'the wall is still there: ' + wall)
   assert.ok(!pink(person), 'the person is gone')
   console.log('shared background: the real model cuts a person out')
+
+  // hearts float above the head, so the cutter loses them: put back here and on the friend's side
+  await abort(page)
+  const friend = await (await real.newContext()).newPage()
+  friend.setDefaultTimeout(40000)
+  friend.on('pageerror', (e) => errors.push(e.message))
+  await friend.goto(page.url())
+  await friend.waitForSelector('.connected', { state: 'attached' })
+  await tab(page, 'Isi kotak')
+  await pick(page, 'Presets', 'Semua bareng')
+  await tab(page, 'Kamera')
+  await tab(page, 'Hiasan')
+  await pick(page, 'Looks', 'Hati')
+  await friend.waitForFunction(() => document.querySelector('.peer video')?.videoWidth)
+  // the own picture keeps moving when the choice replaced the camera track
+  await page.waitForFunction(() => document.querySelector('.boothMe').srcObject?.getVideoTracks()[0]?.readyState === 'live')
+  await page.waitForTimeout(2000)
+  // how much of the box is as pink as the hearts, in thousandths, and the height of its middle
+  const hearts = (page) =>
+    page.evaluate(() => {
+      const c = document.querySelector('.boothView canvas'),
+        { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+      let n = 0,
+        sum = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] > 200 && data[i + 1] < 90 && data[i + 2] > 90) {
+          n++
+          sum += Math.floor(i / 4 / c.width)
+        }
+      return { much: (n / (c.width * c.height)) * 1000, y: sum / n / c.height }
+    })
+  await page.click('#booth [data-do=start]')
+  for (const [who, side] of [['own', page], ['friend', friend]]) {
+    await review(side, 1)
+    await side.screenshot({ path: `${shots}/booth-hearts-${who}.png` })
+    const seen = await hearts(side)
+    console.log('hearts,', who, 'side:', JSON.stringify(seen))
+    assert.ok(seen.much > 3 && seen.much < 12 && seen.y < 0.4, who + ' side: the hearts were cut off, or are there twice')
+  }
+  // without the face finder people are still cut out, they only miss their hearts
+  await abort(page)
+  await page.route('**/vision/face.js?still', (route) => route.abort())
+  await page.click('.boothCard > .boothClose')
+  await page.click('#boothOpen')
+  await page.click('#booth [data-do=start]')
+  await review(page, 1)
+  const bare = await page.evaluate(() => [...document.querySelector('.boothView canvas').getContext('2d').getImageData(20, 100, 1, 1).data].slice(0, 3))
+  assert.ok(pink(bare), 'the background is gone without the face finder: ' + bare)
+  assert.ok((await hearts(page)).much < 3)
+  console.log('shared background: what is worn on the head stays on, for friends too')
   assert.deepEqual(errors, [])
   console.log('Booth passed')
 } finally {

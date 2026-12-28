@@ -29,7 +29,7 @@ because the server lacks them or its admin switched them off).
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device menus, `looks.js` picker for filters, add-ons and backgrounds, `volume.js` per-friend volume, `booth.js` photo booth
-  (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,
+  (`scenes.js` shared backgrounds and the list of face add-ons, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
   one WebP with transparent holes over the photos and its `-thumb.webp`.
