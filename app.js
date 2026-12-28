@@ -1058,6 +1058,14 @@ let asked = !!waited,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
+let spare
+function seat(id) {
+  try {
+    return (localStorage[id] ??= randomId())
+  } catch {
+    return (spare ??= randomId()) // a full storage: the seat lasts as long as this page
+  }
+}
 function connect() {
   if (done) return
   unanswered = 0
@@ -1075,7 +1083,7 @@ function connect() {
       creator: sessionStorage['create-' + key] === '1' ? sessionStorage[creatorKey] : undefined,
       // one seat per person and browser, so a new or reloaded tab never shows up twice
       // the admin page leaves a seat of its own in the tab it opens (demo server only)
-      token: (!server && sessionStorage['admin-' + key]) || (localStorage[id] ??= randomId()),
+      token: (!server && sessionStorage['admin-' + key]) || seat(id),
       tab: tabId,
       vp8: needsVp8(),
       // an automatic retry takes over its own dead socket, but never the seat of a newer tab,

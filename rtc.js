@@ -273,10 +273,15 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
   // key: nobarEffect, nobarFilter or nobarSticker
   async function decorate(key, value) {
-    localStorage[key] = value
     if (key === 'nobarEffect') backdrop = value
     else if (key === 'nobarSticker') ornament = value
     else tone = value
+    try {
+      localStorage[key] = value
+    } catch (error) {
+      // a full storage only forgets the choice: a background must still hide the room now
+      console.warn('camera choice not saved', error)
+    }
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
     if (!local.cam) return

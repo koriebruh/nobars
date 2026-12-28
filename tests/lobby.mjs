@@ -178,6 +178,37 @@ try {
   await ayu.context().close()
   step('the admin is not asked; joining by link and a damaged link')
 
+  // ---- a full storage: a word about it, not a dead button
+  const full = await person()
+  await full.goto(base)
+  await full.evaluate(() => {
+    let text = 'x'.repeat(1e6)
+    for (let n = 0; text; n++)
+      try {
+        localStorage['fill' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await full.fill('#myName', 'Dodi')
+  await full.click('#createRoom')
+  assert.match(await message(full, '#myName'), /penuh/)
+  await full.evaluate(() => {
+    localStorage.removeItem('fill0')
+    localStorage.nobarName = 'Dodi'
+    for (let text = 'x'.repeat(1e6), n = 0; text; n++)
+      try {
+        localStorage['more' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await full.reload()
+  await full.click('#createRoom')
+  await connected(full)
+  await full.context().close()
+  step('a full storage is explained, and somebody with a name still gets in')
+
   // ---- photo booth
   const cici = await person({ name: 'Cici' })
   await cici.goto(base)

@@ -138,7 +138,13 @@ function takeName(field) {
     field.reportValidity()
     return false
   }
-  localStorage.nobarName = name
+  try {
+    localStorage.nobarName = name
+  } catch {
+    field.setCustomValidity('Penyimpanan browser penuh, namamu gagal disimpan. Hapus data situs yang nggak dipakai, lalu coba lagi.')
+    field.reportValidity()
+    return false
+  }
   return true
 }
 

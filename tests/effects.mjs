@@ -182,6 +182,25 @@ try {
   await leaver.context().close()
   step('leaving while a background loads turns the camera off')
 
+  // 1c. a browser whose storage is full still hides the room
+  const full = await open(base)
+  const guest = await open(full.url())
+  await full.click('#cam')
+  await seesCamera(guest)
+  await full.evaluate(() => {
+    let text = 'x'.repeat(1e6)
+    for (let n = 0; text; n++)
+      try {
+        localStorage['fill' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await background(full, 'Pink')
+  await until(guest, ({ corner: [r, g, b] }) => r > 235 && Math.abs(g - 209) < 22 && Math.abs(b - 227) < 22, 'the background with a full storage')
+  for (const page of [full, guest]) await page.context().close()
+  step('a full storage does not keep a background off')
+
   // 2. only the explicit choice shows the real camera
   await a.getByRole('button', { name: 'Tampilkan kamera asli' }).click()
   await seesCamera(b)
