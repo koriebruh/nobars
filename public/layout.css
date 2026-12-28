@@ -272,6 +272,11 @@ body.closed:has(#player:not(.ambient), #web:not([hidden]), #screen:not([hidden])
   background: var(--soft);
   border: 1px solid var(--line);
 }
+/* the dock lies over it; still there, or a pointer on its way would open the dock and lose its target */
+.dockOpen #dockHandle,
+footer:focus-within ~ #dockHandle {
+  opacity: 0;
+}
 #dockHandle svg.lucide {
   width: 16px;
   height: 16px;
@@ -297,6 +302,10 @@ body:has(#chat.unread) #dockHandle::after {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* only the host can change it */
+#room:disabled svg {
+  display: none;
 }
 .chatHead {
   height: 52px;
@@ -389,6 +398,11 @@ body:has(#chat.unread) #dockHandle::after {
   .divider,
   footer .themeToggle {
     display: none;
+  }
+  /* not over the message being typed */
+  #toast {
+    top: 14px;
+    bottom: auto;
   }
 }
 
@@ -596,6 +610,19 @@ body.lounge .peerIcon {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
+}
+
+/* tiny faces: the buttons would lie over each other, and the three dots hold these too */
+@container (max-width: 130px) {
+  .tile .pin[aria-pressed='false'],
+  .tile .tag,
+  .tile #access {
+    display: none;
+  }
+}
+/* beside a video or a game the chat is short, and there is something to do already */
+body:is(.gaming, :not(.lounge)) #welcome :is(svg, button) {
+  display: none;
 }
 
 /* a friend's camera shows only once it has a picture; the avatar is underneath */

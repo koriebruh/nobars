@@ -13,6 +13,8 @@ async function open(context, url) {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => {
     delete Element.prototype.requestFullscreen // iPhone has none
+    delete MediaDevices.prototype.getDisplayMedia
+    navigator.share = async (what) => void (window.shared = what)
     window.WebSocket = class extends WebSocket {
       constructor(u) {
         super(u)
@@ -34,6 +36,30 @@ try {
   const host = await open(phone, base)
   const friend = await open(await browser.newContext(devices['iPhone 13']), host.url())
   await host.waitForSelector('.peer')
+
+  // the first minute: say what to do in words, with a way to ask for what only the other can do
+  await host.click('#pickVideo')
+  await host.getByRole('heading', { name: 'Pilih tontonan' }).waitFor()
+  assert.equal(await host.locator('#tab').count(), 0, 'a phone cannot share a tab')
+  await host.click('#close')
+  await friend.click('#pickVideo')
+  await friend.getByRole('button', { name: 'Minta kontrol' }).click()
+  await host.getByRole('button', { name: 'Kasih kontrol' }).waitFor()
+  await host.click('#close')
+  step('a phone can pick a video, or ask for the control')
+
+  await host.click('#people')
+  await host.getByRole('button', { name: 'Undang teman' }).click()
+  await host.getByRole('button', { name: 'Bagikan' }).click()
+  assert.equal((await host.evaluate(() => window.shared)).url, host.url())
+  await host.click('#close')
+  step('the invitation goes out through the share sheet of the phone')
+
+  const upright = host.viewportSize()
+  await host.setViewportSize({ width: 360, height: 640 })
+  assert.ok(await host.locator('#reactions button').first().isVisible(), 'no quick reactions on a short phone')
+  await host.setViewportSize(upright)
+  step('a short phone keeps the quick reactions')
 
   await state(host, 'demo')
   await host.waitForSelector('#player.playing')
@@ -65,6 +91,19 @@ try {
   const input = await host.locator('#message').boundingBox()
   assert.ok(input && input.y >= 0 && input.y + input.height <= 390, `chat box off screen: ${JSON.stringify(input)}`)
   step('chat stays usable with the phone on its side')
+  await state(host, 'demo')
+  await host.waitForSelector('body:not(.lounge)')
+  const piled = await host.evaluate(() =>
+    [...document.querySelectorAll('.tile')].flatMap((tile) => {
+      const shown = [...tile.querySelectorAll('button, .tag')].filter((e) => e.checkVisibility()).map((e) => [e.className || e.id, e.getBoundingClientRect()])
+      return shown.flatMap(([a, x], i) =>
+        shown.slice(i + 1).filter(([, y]) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1).map(([b]) => a + ' over ' + b),
+      )
+    }),
+  )
+  assert.deepEqual(piled, [])
+  await state(host, '')
+  step('the buttons on small faces do not lie over each other')
   await host.setViewportSize(view)
 
   await host.evaluate(() => window.sock.close())
@@ -78,6 +117,15 @@ try {
   await newer.waitForTimeout(3000)
   assert.equal(await friend.locator('.peer').count(), 1)
   step('a second tab replaces the first instead of doubling the person')
+
+  await friend.click('#leave')
+  await friend.getByRole('button', { name: 'Keluar', exact: true }).click()
+  await friend.getByRole('button', { name: 'Ke beranda' }).click()
+  await friend.waitForSelector('#createRoom:visible')
+  await friend.setViewportSize({ width: 844, height: 390 })
+  const make = await friend.locator('#createRoom').boundingBox()
+  assert.ok(make.y + make.height <= 390, `the button to start is off screen: ${JSON.stringify(make)}`)
+  step('leaving goes home, where a phone on its side shows the button to start')
 
   // a link to a friend's server talks to that server only, and keeps its key from any other
   const page = await named(await (await browser.newContext()).newPage())
