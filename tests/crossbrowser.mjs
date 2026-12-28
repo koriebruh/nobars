@@ -2,6 +2,7 @@
 // (a reload, then a background). Needs the server on port 3000.
 import { chromium, firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const chrome = await chromium.launch({
@@ -15,7 +16,7 @@ const fox = await firefox.launch({
   },
 })
 async function open(browser, url) {
-  const page = await (await browser.newContext()).newPage()
+  const page = await named(await (await browser.newContext()).newPage())
   await page.goto(url)
   if (await page.locator('#createRoom:visible').count()) await page.click('#createRoom')
   await page.waitForSelector('.connected', { state: 'attached' })

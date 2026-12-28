@@ -1,5 +1,6 @@
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const browser = await firefox.launch({
   firefoxUserPrefs: {
     'media.navigator.streams.fake': true,
@@ -8,7 +9,7 @@ const browser = await firefox.launch({
   },
 })
 try {
-  const page = await browser.newPage()
+  const page = await named(await browser.newPage())
   page.setDefaultTimeout(9000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e))

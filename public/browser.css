@@ -351,34 +351,6 @@ dialog:has(fieldset) {
 #player.demo {
   background: center/cover url(night.webp);
 }
-.landing > header,
-.landing > footer,
-.landing > main {
-  display: none;
-}
-body.landing {
-  min-height: 100dvh;
-  height: auto;
-}
-#lobby {
-  --wash-1: #0c0e20e8;
-  --wash-2: #100f2990;
-  --wash-3: #130e2340;
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background:
-    linear-gradient(90deg, var(--wash-1), var(--wash-2) 55%, var(--wash-3)),
-    var(--scene) center/cover;
-}
-.welcomeCard {
-  width: min(1040px, 100%);
-  display: grid;
-  justify-items: start;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
 .brandMark {
   display: flex;
   align-items: center;
@@ -387,45 +359,6 @@ body.landing {
   font-weight: 850;
   letter-spacing: -1px;
   margin-bottom: 20px;
-}
-.welcomeCard h1 {
-  font-size: clamp(40px, 6vw, 76px);
-  letter-spacing: -0.05em;
-  line-height: 1.06;
-  margin: 0;
-}
-.welcomeCard p {
-  color: var(--ink);
-  font-size: 16px;
-}
-#createRoom {
-  height: 50px;
-  padding: 0 24px;
-  font-size: 16px;
-  margin-top: 12px;
-}
-#joinRoom {
-  background: var(--glass);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 5px;
-  width: min(420px, 100%);
-}
-#inviteURL {
-  flex: 1;
-  padding: 0 12px;
-  outline: none;
-}
-#inviteURL::placeholder {
-  color: var(--muted);
-}
-#joinRoom:focus-within {
-  border-color: #ad96ff;
-}
-#joinRoom button {
-  background: var(--chip);
-  color: var(--chip-ink);
-  flex: none;
 }
 #tabBar,
 #tabs,
@@ -579,17 +512,4 @@ dialog:has(#ytResults) {
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-[data-theme='light'] #lobby {
-  --wash-1: #f4f7fff5;
-  --wash-2: #f4f7ffc4;
-  --wash-3: #f4f7ff26;
-}
-#lobby > .themeToggle {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-}
-.landing #lobby ~ * .themeToggle {
-  display: none;
 }

@@ -4,6 +4,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import { faceVideo, poses } from './fixture/face.mjs'
+import { named } from './named.mjs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const errors = []
@@ -21,7 +22,7 @@ const browser = await chromium.launch({
   ],
 })
 async function open(url, saved = {}) {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+  const context = await named(await browser.newContext({ viewport: { width: 1366, height: 768 } }))
   await context.addInitScript((saved) => {
     for (const key in saved) localStorage[key] ??= saved[key]
     // every camera opened, to check that its light goes out

@@ -1,6 +1,7 @@
 // A full room: four people see each other, a fifth is refused, and leaving frees the seat.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS || '/tmp'
 const browser = await chromium.launch({
@@ -8,7 +9,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const open = async (url, viewport = { width: 1366, height: 768 }) => {
-  const page = await (await browser.newContext({ viewport, permissions: ['camera', 'microphone'] })).newPage()
+  const page = await named(await (await browser.newContext({ viewport, permissions: ['camera', 'microphone'] })).newPage())
   page.setDefaultTimeout(30000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)

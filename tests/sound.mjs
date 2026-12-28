@@ -2,6 +2,7 @@
 // Needs the server on port 3000, but no Docker and no network: the page is fed a made-up session.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const browser = await chromium.launch()
@@ -9,7 +10,7 @@ const errors = []
 const step = (text) => console.log('ok', text)
 
 async function open(url, { iphone = false, ...options }) {
-  const page = await (await browser.newContext(options)).newPage()
+  const page = await named(await (await browser.newContext(options)).newPage())
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript((iphone) => {

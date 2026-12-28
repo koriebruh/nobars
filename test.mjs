@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { named } from './tests/named.mjs'
 const browser = await chromium.launch({
   args: [
     '--no-sandbox',
@@ -11,7 +12,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 async function page(url, width, height) {
-  const p = await browser.newPage({ viewport: { width, height } })
+  const p = await named(await browser.newPage({ viewport: { width, height } }))
   p.setDefaultTimeout(8000)
   p.on('pageerror', (e) => {
     console.error(e)
