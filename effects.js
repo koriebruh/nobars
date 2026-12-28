@@ -1,10 +1,11 @@
-// Camera backgrounds and face add-ons. Runs on the sender, so friends and the photo booth see the result.
+// Camera backgrounds, colour filters and face add-ons. Runs on the sender, so friends and the photo booth see the result.
 // Loaded only when an effect is switched on (MediaPipe is several megabytes).
 //
 // Finding the person runs in a worker, and each mask is laid on the frame it was made from. A
 // slow machine draws the live camera with the newest mask instead, trading a trailing outline
 // for a picture that does not stutter.
 
+import { createFilter } from './filters.js'
 import { createStickers } from './stickers.js'
 
 const base = new URL('.', import.meta.url).href
@@ -12,7 +13,7 @@ const canvas = (width, height) => Object.assign(document.createElement('canvas')
 
 // mode: the background, '' for none (it cannot be switched between none and some while running)
 // onFail: the background stopped working after it had started. Nothing more is drawn by then.
-export async function createEffect(track, { mode, sticker, onFail, onStickerFail }) {
+export async function createEffect(track, { mode, filter, sticker, onFail, onStickerFail }) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
   video.srcObject = new MediaStream([track])
   await video.play()
@@ -33,7 +34,8 @@ export async function createEffect(track, { mode, sticker, onFail, onStickerFail
   }
   backdrop()
 
-  const stickers = createStickers(video, onStickerFail)
+  const tint = createFilter(ctx),
+    stickers = createStickers(video, onStickerFail)
   const worker = mode ? new Worker(base + 'worker.js') : null
   // the frame the worker is looking at, kept so the mask can be laid on exactly that picture
   const held = canvas(out.width, out.height),
@@ -107,6 +109,11 @@ export async function createEffect(track, { mode, sticker, onFail, onStickerFail
     ctx.globalCompositeOperation = 'destination-over'
     background()
     ctx.globalCompositeOperation = 'source-over'
+    finish()
+  }
+  // the filter goes under the add-on, which keeps its own colours
+  function finish() {
+    tint(filter)
     stickers.draw(ctx)
   }
   let shown = -1
@@ -118,7 +125,7 @@ export async function createEffect(track, { mode, sticker, onFail, onStickerFail
       if (video.readyState < 2 || video.currentTime === shown) return
       shown = video.currentTime
       ctx.drawImage(video, 0, 0, out.width, out.height)
-      return stickers.draw(ctx)
+      return finish()
     }
     // nothing is sent before the first mask, so the real room never flashes up
     if (!masked || video.readyState < 2) return
@@ -166,8 +173,9 @@ export async function createEffect(track, { mode, sticker, onFail, onStickerFail
   return {
     track: output,
     hidesRoom: !!mode,
-    change(background, sticker) {
+    change(background, tone, sticker) {
       mode = background
+      filter = tone
       backdrop()
       stickers.set(sticker)
     },

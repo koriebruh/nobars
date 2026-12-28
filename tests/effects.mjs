@@ -1,4 +1,4 @@
-// Camera backgrounds and face add-ons, seen from the friend's side. Server on port 3000.
+// Camera backgrounds, colour filters and face add-ons, seen from the friend's side. Server on port 3000.
 // A broken background must never show friends the real room.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -62,12 +62,43 @@ const seesCamera = (page) => page.waitForFunction(() => {
 const seesNothing = (page) => page.waitForFunction(() => !document.querySelector('.peer video')?.srcObject)
 const lightsOff = (page) => page.evaluate(() => window.opened.every((t) => t.readyState === 'ended'))
 const asked = (page) => page.getByRole('heading', { name: 'Latar belakang gagal' }).waitFor()
-const background = async (page, name) => {
-  await page.click('#camMenu')
-  await page.locator('#deviceMenu').getByRole('button', { name, exact: true }).click()
-  await page.evaluate(() => document.querySelector('#deviceMenu').hidePopover()) // Escape could close the question
+const pick = (tab) => async (page, name) => {
+  await page.click('.looksOpen')
+  await page.locator('#looks').getByRole('tab', { name: tab }).click()
+  await page.locator('#looks').getByRole('button', { name, exact: true }).click()
+  await page.evaluate(() => document.querySelector('#looks').hidePopover()) // Escape could close the question
 }
-const sticker = background
+const [filter, sticker, background] = ['Filter', 'Hiasan', 'Latar'].map(pick)
+// The friend's picture as numbers: its corner, how much colour it has, and the red pixels
+const sample = (page) =>
+  page.evaluate(() => {
+    const ctx = new OffscreenCanvas(160, 90).getContext('2d')
+    ctx.drawImage(document.querySelector('.peer video'), 0, 0, 160, 90)
+    const { data } = ctx.getImageData(0, 0, 160, 90)
+    let colour = 0,
+      red = 0,
+      low = 255,
+      high = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = data.subarray(i, i + 3)
+      colour = Math.max(colour, r > 150 && g < 90 ? 0 : Math.max(r, g, b) - Math.min(r, g, b))
+      if (r > 150 && g < 90 && b < 90) red++
+      low = Math.min(low, g)
+      high = Math.max(high, g)
+    }
+    return { corner: [...data.subarray(4 * 325, 4 * 325 + 3)], colour, red, spread: high - low }
+  })
+async function until(page, test, label) {
+  let seen
+  for (let i = 0; i < 60; i++) {
+    if (test((seen = await sample(page)))) return seen
+    await page.waitForTimeout(250)
+  }
+  assert.fail(label + ': ' + JSON.stringify(seen))
+}
+const grey = (s) => s.colour < 14
+const plain = (page) =>
+  page.waitForFunction(() => window.opened.includes(document.querySelector('#local').srcObject?.getVideoTracks()[0]))
 // What the friend sees: for each pose the middle of the pixels of one colour, in 640 x 360.
 // The wall colour in the corner tells the pose; -1 when a background hides it.
 const find = (page, colour) =>
@@ -122,7 +153,8 @@ function follows(seen, [px, py], label) {
 
 try {
   // 1. saved background that cannot load
-  const a = await open(base, { nobarEffect: 'blur' })
+  // with a filter on, which must not let anything through either
+  const a = await open(base, { nobarEffect: 'blur', nobarFilter: 'soft' })
   const b = await open(a.url())
   await a.waitForSelector('.peer', { state: 'attached' })
   await watch(b)
@@ -188,22 +220,92 @@ try {
   assert.ok(await a.evaluate(() => localStorage.nobarEffect === 'blur' && !document.querySelector('dialog').open))
   step('trying again works')
 
-  // 5. face add-ons, on a fresh pair
+  // the worker finds nobody, so all a friend may see is the plain colour: a filter that read the
+  // camera instead of the finished picture would show the room here
+  await a.route('**/vision/worker.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `postMessage({ ready: true })
+        onmessage = ({ data: { width, height } }) => postMessage({ mask: new Uint8ClampedArray(width * height * 4), width, height })`,
+    }),
+  )
+  await a.click('#cam')
+  await seesNothing(b)
+  await background(a, 'Pink')
+  await a.click('#cam')
+  await seesCamera(b)
+  await b.waitForTimeout(1000)
+  for (const name of ['Halus', 'Pink manis', 'Cerah']) {
+    await filter(a, name)
+    await b.waitForTimeout(700)
+    const { spread } = await sample(b)
+    assert.ok(spread < 14, `the room shines through ${name}: ${spread}`)
+  }
+  step('a filter never shows the room behind a background')
+
+  // 5. filters and face add-ons, on a fresh pair
   const c = await open(base)
   const d = await open(c.url())
   await c.click('#cam')
   await seesCamera(d)
   await c.waitForTimeout(500)
   assert.deepEqual(c.files.filter((f) => f.includes('/vision/')), [], 'something loads while everything is off')
-  step('nothing is loaded while add-ons and backgrounds are off')
+  step('nothing is loaded while everything is off')
 
-  await sticker(c, 'Hidung badut')
+  const before = await sample(d)
+  assert.ok(!grey(before), 'the test camera has no colour')
+  await filter(c, 'Hitam putih')
+  await until(d, grey, 'the friend does not see the filter')
+  assert.ok(!c.files.some((f) => /vision\/(?!effects|tick)/.test(f)), 'a model was loaded for a filter')
+  step('the friend sees a filter on its own, without loading a model')
+
+  // another camera: the filter comes along, on a new track
+  const last = await c.evaluate(() => window.opened.length)
+  await c.click('#camMenu')
+  await c.locator('#deviceMenu button').nth(1).click()
+  await c.waitForFunction((n) => window.opened.length > n, last)
+  await c.evaluate(() => document.querySelector('#deviceMenu').hidePopover())
+  await c.waitForTimeout(1500)
+  await until(d, grey, 'the filter is lost with another camera')
+  step('it survives a camera switch')
+
+  await filter(c, 'Asli')
+  await plain(c)
+  await until(d, (s) => !grey(s), 'the filter stays on')
+  step('off again is the plain camera')
+
+  // chosen while the camera is off
+  await c.click('#cam')
+  await seesNothing(d)
+  await c.click('.looksOpen')
+  await c.getByText('Kameramu mati').waitFor()
+  await c.locator('#looks').getByRole('tab', { name: 'Filter' }).click()
+  await c.locator('#looks').getByRole('button', { name: 'Hitam putih' }).click()
+  await c.locator('#looks').getByRole('button', { name: 'Nyalakan kamera' }).click()
+  await seesCamera(d)
+  await until(d, grey, 'the choice made with the camera off is lost')
+  await c.getByText('Kameramu mati').waitFor({ state: 'hidden' })
+  await c.evaluate(() => document.querySelector('#looks').hidePopover())
+  step('a choice made while the camera is off is used once it is on')
+
+  // all three: a grey green screen, darker than every wall, and a nose that is still red
+  await background(c, 'Green screen')
+  await sticker(c, 'Badut')
+  await until(d, ({ corner: [r, g, b], red }) => Math.max(Math.abs(r - g), Math.abs(g - b)) < 10 && g < 150 && red > 15, 'filter, add-on and background together')
+  step('filter, add-on and background work together')
+  await background(c, 'Asli')
+  await sticker(c, 'Tanpa')
+  await filter(c, 'Asli')
+  await plain(c)
+  c.files.length = 0
+
+  await sticker(c, 'Badut')
   await d.waitForTimeout(3000)
   follows(await find(d, 'red'), [250, 415], 'clown nose')
   assert.ok(!c.files.some((f) => /worker\.js|selfie/.test(f)), 'the background model was loaded for an add-on')
   step('the friend sees the clown nose follow place, size and tilt')
 
-  await sticker(c, 'Topi pesta')
+  await sticker(c, 'Pesta')
   await d.waitForTimeout(1500)
   // where the violet of the drawing itself is
   const violet = await d.evaluate(async () => {
@@ -238,10 +340,10 @@ try {
   assert.ok((await find(d, 'violet'))[-1].n > 200, 'no hat with a background')
   step('add-on and background work together')
 
-  for (const name of ['Telinga kucing', 'Topi Santa', 'Topi pesta', 'Hidung badut', 'Pipi merona', 'Kacamata']) {
+  for (const name of ['Kucing', 'Santa', 'Pesta', 'Badut', 'Merona', 'Kacamata']) {
     await sticker(c, name)
     await d.waitForTimeout(1200)
-    await d.locator('.peer video').screenshot({ path: `${shots}/nobar-hiasan-${name.replace(' ', '-')}.png` })
+    await d.locator('.peer video').screenshot({ path: `${shots}/nobar-hiasan-${name}.png` })
   }
 
   // 6. remembered, and a broken add-on never switches the camera or the background off
@@ -257,8 +359,8 @@ try {
 
   // 7. off again: the plain camera, not a canvas
   await background(c, 'Asli')
-  await sticker(c, 'Tanpa hiasan')
-  await c.waitForFunction(() => window.opened.includes(document.querySelector('#local').srcObject.getVideoTracks()[0]))
+  await sticker(c, 'Tanpa')
+  await plain(c)
   step('off means the plain camera')
 
   assert.deepEqual(errors, [])

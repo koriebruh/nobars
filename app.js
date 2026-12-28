@@ -4,7 +4,8 @@ import { createVolume, heard } from './volume'
 import icons from './icons'
 import { photoBooth } from './booth'
 import { createRTC } from './rtc'
-import { setupDevices, backgrounds, chooseBackdrop } from './devices'
+import { setupDevices } from './devices'
+import { createLooks, backgrounds, chooseBackdrop } from './looks'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
@@ -334,7 +335,15 @@ $('#emoji').onclick = () => {
     $('#message').focus()
   })
 }
-const mountDevices = setupDevices({ rtc, notify })
+const looks = createLooks({ rtc, notify, tile: $('#self'), popover: $('#looks') })
+const mountDevices = setupDevices({
+  rtc,
+  notify,
+  openLooks() {
+    deviceMenu.hidePopover()
+    looks.open()
+  },
+})
 const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
