@@ -645,3 +645,9 @@ body:has(#games:not([hidden])).closed main {
     white-space: normal;
   }
 }
+/* beside the cameras a phone's player only has room for the buttons that matter */
+@media (max-width: 500px) {
+  body.gaming :is(#volume, #clock, #speed, #theater) {
+    display: none;
+  }
+}

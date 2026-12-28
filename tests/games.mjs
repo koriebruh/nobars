@@ -276,6 +276,14 @@ try {
     await tidy(a, 'size-' + width)
   }
   await a.setViewportSize({ width: 1366, height: 768 })
+  await a.click('#source')
+  await a.click('#demo')
+  await a.setViewportSize({ width: 360, height: 640 })
+  await tidy(a, 'phone-film')
+  const inside = (id) =>
+    a.evaluate((id) => document.querySelector(id).getBoundingClientRect().right <= document.querySelector('#player').getBoundingClientRect().right, id)
+  assert.ok(await inside('#full'), 'the full screen button is cut off')
+  await a.setViewportSize({ width: 1366, height: 768 })
   step('sizes from 320 px to full HD')
 
   // a server from before the games: explained at once, nothing hangs
