@@ -42,7 +42,7 @@ try {
   )
   await target.goto('https://watch.test/')
   const host = await ctx.newPage()
-  await host.goto('http://localhost:3000')
+  await host.goto(process.env.BASE_URL || 'http://localhost:3000')
   if (await host.locator('#createRoom:visible').count()) await host.click('#createRoom')
   await host.waitForSelector('.connected')
   const peer = await ctx.newPage()

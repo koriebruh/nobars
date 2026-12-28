@@ -371,14 +371,30 @@ try {
   // ---- how it looks
   for (const [width, height] of [[360, 740], [768, 1024], [1366, 768], [1920, 1080]])
     for (const colorScheme of ['dark', 'light']) {
-      const page = await person({ name: 'Ayu', viewport: { width, height }, colorScheme, reducedMotion: 'reduce' })
+      // as on the real site: the demo note, and somebody with a plan
+      const page = await person({ name: 'Ayu', app: demo, viewport: { width, height }, colorScheme, reducedMotion: 'reduce' })
+      await page.addInitScript((key) => (localStorage.nobarSchedule = JSON.stringify([{ key, at: Date.now() + 7200000, title: 'Malam minggu berdua' }])), key)
       const images = new Set()
       page.on('request', (r) => r.resourceType() === 'image' && images.add(new URL(r.url()).pathname))
       await page.addInitScript(() => {
         window.shift = 0
         new PerformanceObserver((list) => list.getEntries().forEach((e) => (window.shift += e.value))).observe({ type: 'layout-shift', buffered: true })
       })
-      await page.goto(base, { waitUntil: 'networkidle' })
+      // hold the script back, to compare the page before and after it
+      let go
+      await page.route('**/app.js', (route) => (go = () => route.fallback()))
+      await page.goto(base, { waitUntil: 'commit' })
+      const top = () => page.evaluate(() => document.querySelector('.strips').getBoundingClientRect().top)
+      await page.locator('.strips').waitFor()
+      await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())))
+      const before = await top()
+      await until(() => go, 'the script is asked for')
+      go()
+      await page.locator('#plans li').waitFor()
+      assert.ok(await page.locator('#demoNote').isVisible())
+      console.log('   strips move', (await top()) - before)
+      assert.ok(Math.abs((await top()) - before) < 3, `the page jumps by ${(await top()) - before}px`)
+      await page.waitForLoadState('networkidle')
       const size = [...images].reduce((sum, path) => sum + readFileSync(new URL('../public' + path, import.meta.url)).length, 0)
       const look = await page.evaluate(() => ({
         shift: window.shift,
@@ -394,6 +410,34 @@ try {
         await page.evaluate(() => Promise.all([...document.images].map((i) => ((i.loading = 'eager'), i.decode().catch(() => {})))))
         await page.screenshot({ path: `${shots}/home-${width}-${colorScheme}.png`, fullPage: true })
       }
+      await page.context().close()
+    }
+  // the page clips what sticks out, so scrollWidth says nothing here
+  const fits = (page) =>
+    page.evaluate(() => [...document.querySelectorAll('.enter, #plans, .features, .brandMark, .gateCard, .gateCard > *')].every((el) => el.getBoundingClientRect().right <= innerWidth))
+    for (const colorScheme of ['dark', 'light']) {
+      const page = await person({ colorScheme, viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' })
+      const shot = async (name) => {
+        assert.ok(await fits(page), name + ' sticks out')
+        if (shots) await page.screenshot({ path: `${shots}/${name}-${colorScheme}.png` })
+      }
+      await page.goto(roomLink({ key, at: Math.ceil((Date.now() + DAY) / MINUTE) * MINUTE }, base))
+      await page.locator('#gateName').waitFor()
+      await shot('name')
+      await page.fill('#gateName input', 'Bima')
+      await page.press('#gateName input', 'Enter')
+      await page.locator('#gateClock').waitFor()
+      await shot('early')
+      // one line, whatever the digits: it would jump every second
+      assert.ok(await page.$eval('#gateClock', (el) => ((el.textContent = '88 hari 08:08:08'), el.offsetHeight < 40)))
+      await page.click('#gate .brandMark')
+      await page.click('#planRoom')
+      await shot('form')
+      assert.ok(await page.evaluate(() => document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth))
+      await page.fill('#planForm [name=title]', 'Malam minggu berdua')
+      await page.click('#planForm button')
+      await page.locator('[data-do=ics]').waitFor()
+      await shot('result')
       await page.context().close()
     }
   step('light to load, nothing jumps, no sideways scrolling, still when asked')

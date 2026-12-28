@@ -427,6 +427,7 @@ function home(ui, { broken, server, creatorKey }) {
     }
     if (localStorage.nobarSchedule) savePlans(myPlans())
     list()
+    delete document.documentElement.dataset.plans
     // another tab planned or removed one
     addEventListener('storage', (e) => e.key === 'nobarSchedule' && $('#plans') && list())
     $('#planRoom').onclick = () => askPlan(ui, list)
