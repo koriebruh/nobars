@@ -441,6 +441,11 @@ function exit(title) {
     title,
     '<button class="primary">Buat ruang baru</button><button class="secondary">Gabung lagi</button>',
   )
+  if (booth.unsaved()) {
+    const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Unduh foto booth' })
+    b.onclick = booth.save
+    content.append(b)
+  }
   $('#content .primary').onclick = newRoom
   $('#content .secondary').onclick = () => location.reload()
   $('#close').hidden = true

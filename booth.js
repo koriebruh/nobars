@@ -894,6 +894,9 @@ export function photoBooth({
     // an open dialog or menu lies on top and takes it first
     if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open')) close()
   })
+  // photos exist nowhere else until they are downloaded or in the album
+  const atRisk = () => unsaved && complete()
+  addEventListener('beforeunload', (e) => atRisk() && e.preventDefault())
 
   async function open() {
     if (!root.hidden) return
@@ -997,7 +1000,7 @@ export function photoBooth({
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
-  const keeping = album.mount(q('.boothKeep'), render)
+  const keeping = album.mount(q('.boothKeep'), render, (kept) => (unsaved = !kept))
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -1115,6 +1118,8 @@ export function photoBooth({
     generation = 0
   return {
     open,
+    unsaved: atRisk,
+    save: () => q('[data-do=save]').click(),
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++
