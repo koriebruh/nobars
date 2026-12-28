@@ -115,7 +115,6 @@ export function createGames({ send, icon, notify, myName, people }) {
   }
 
   function options() {
-    const answer = g.game === 'kenal' && g.revealed ? g.players.find((p) => p.uid === g.turn.uid)?.pick : undefined
     return el(
       'div',
       { className: 'gameOptions' + (g.card.options.length > 2 ? ' four' : ''), role: 'group', ariaLabel: 'Pilihan' },
@@ -124,7 +123,7 @@ export function createGames({ send, icon, notify, myName, people }) {
         const b = button('pick-' + choice, 'gameOption', () => g.mine === undefined && !g.revealed && ask('pick', { choice }), el('span', {}, text))
         b.setAttribute('aria-pressed', g.mine === choice)
         if (g.mine !== undefined || g.revealed) b.setAttribute('aria-disabled', 'true')
-        if (g.revealed && (g.game === 'kenal' ? choice === answer : g.matched && pickers.length)) b.classList.add('hit')
+        if (g.revealed && (g.game === 'kenal' ? choice === g.answer : g.matched && pickers.length)) b.classList.add('hit')
         if (pickers.length) b.append(el('small', {}, names(pickers)))
         return b
       }),
@@ -133,8 +132,7 @@ export function createGames({ send, icon, notify, myName, people }) {
   const verdicts = {
     pilih: () => (g.matched ? 'Sehati! 💜' : g.players.length > 2 ? 'Beda-beda, jadi seru!' : 'Beda selera, saling melengkapi!'),
     kenal() {
-      const answer = g.players.find((p) => p.uid === g.turn.uid)?.pick
-      const right = g.players.filter((p) => p.uid !== g.turn.uid && p.pick !== undefined && p.pick === answer)
+      const right = g.players.filter((p) => p.uid !== g.turn.uid && p.pick !== undefined && p.pick === g.answer)
       return right.length ? `${names(right)} tepat! Kenal banget 💜` : 'Belum tepat. Jadi tahu hal baru!'
     },
   }

@@ -63,6 +63,8 @@ function finish(room) {
 }
 function reveal(g) {
   g.revealed = true
+  g.step++ // two people pressing "Lanjut dulu" must not skip the result
+  g.answer = g.picks.get(g.turn?.token) // also after the person it is about has gone
   const { hit } = g.score
   if (g.game === 'pilih') {
     const chosen = [...g.picks]
@@ -79,7 +81,7 @@ function reveal(g) {
   } else
     for (const p of g.players)
       if (p !== g.turn && g.picks.has(p.token)) {
-        const right = g.picks.get(p.token) === g.picks.get(g.turn.token)
+        const right = g.picks.get(p.token) === g.answer
         p.of++
         g.score.of++
         if (right) p.right++, g.score.hit++
@@ -104,7 +106,13 @@ function begin(room) {
 }
 function join(room, s) {
   const g = room.game
-  if (!g || g.phase === 'end' || playerOf(room, s) || g.players.length >= 5) return false
+  if (!g || g.phase === 'end' || playerOf(room, s)) return false
+  if (g.players.length >= 5) {
+    // seats kept for people who are gone make way for somebody who is here
+    const gone = g.players.find((p) => !here(room, p))
+    if (!gone) return false
+    quit(room, gone.token)
+  }
   g.players.push({
     token: s.token,
     uid: s.info.uid,
@@ -154,7 +162,7 @@ export function play(room, s, m) {
       game: m.game,
       mode: m.mode,
       phase: 'lobby', // then play, then end
-      step: 0, // counts every new card: an action for an older one is refused
+      step: 0, // counts every new card and reveal: an action for an older one is refused
       round: 0,
       total: 0, // 0: until they stop
       level: 0,
@@ -229,8 +237,8 @@ export function play(room, s, m) {
 export function away(room, s) {
   const p = playerOf(room, s)
   if (p) p.name = s.info.name
+  // a reload also looks like this, so nothing starts or is revealed because of it
   if (p && room.banned.has(s.token)) quit(room, s.token)
-  else settle(room)
 }
 // the game as this person may see it: who has answered, but not what
 export function view(room, s) {
@@ -243,6 +251,7 @@ export function view(room, s) {
     me: s.info.uid,
     mine: g.picks.get(s.token),
     left: g.left,
+    answer: revealed ? g.answer : undefined,
     turn: g.turn && { uid: g.turn.uid, name: g.turn.name },
     same: phase === 'end' ? g.same.slice(0, 3) : undefined,
     best:

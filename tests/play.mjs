@@ -68,7 +68,7 @@ test('this or that: hidden until both have chosen, ten rounds, a score', (t) => 
     const early = b.got.slice(from).map((x) => JSON.parse(x).play)
     assert.equal(early.length, 1)
     assert.deepEqual(early[0].players.map((p) => p.done), [true, false])
-    assert.ok(early[0].players.every((p) => !('pick' in p)))
+    assert.ok(early[0].players.every((p) => !('pick' in p)) && !('answer' in early[0]))
     assert.ok(!('mine' in early[0]) && !early[0].revealed)
     b.do('pick', { choice: n % 2 })
     assert.deepEqual(b.game().players.map((p) => p.pick), [1, n % 2])
@@ -313,6 +313,52 @@ test('leaving, coming back and joining late', (t) => {
   t.mock.timers.setTime(1e12 + 8000)
   again.do('start', { game: 'pilih', mode: 'pasangan' })
   assert.equal(again.game().mode, 'pasangan')
+})
+
+test('two people going on without a third see the result, and one press does not skip it', (t) => {
+  const [, a, b, c] = started(t, 'pilih', 'bcd')
+  a.do('pick', { choice: 0 })
+  b.do('pick', { choice: 0 })
+  c.leave()
+  const { id, step } = a.game()
+  for (const p of [a, b, a]) p.say({ type: 'game', do: 'next', id, step })
+  assert.equal(b.game().revealed, true)
+  assert.equal(b.game().round, 1)
+})
+
+test('a reload of somebody undecided does not start the game', (t) => {
+  const [rooms, a, b, c] = table(t, 'bcd')
+  a.do('start', { game: 'kenal', mode: 'teman' })
+  b.do('join')
+  const again = enter(rooms, 'd') // the same person, a new page
+  assert.equal(c.code, 4010)
+  assert.equal(a.game().phase, 'lobby')
+  again.do('join')
+  assert.equal(a.game().total, 9)
+})
+
+test('seats of people who are gone do not keep somebody out', (t) => {
+  const [rooms, a] = started(t, 'pilih')
+  for (const token of ['d', 'e', 'f']) {
+    const s = enter(rooms, token)
+    s.do('join')
+    s.leave()
+  }
+  assert.equal(a.game().players.length, 5)
+  const late = enter(rooms, '1')
+  late.do('join')
+  assert.ok(late.game().players.some((p) => p.uid === late.game().me))
+  assert.equal(a.game().players.length, 5)
+})
+
+test('the answer stays when the person it is about stops after the reveal', (t) => {
+  const [, a, b, c] = started(t, 'kenal', 'bcd')
+  for (const p of [a, b, c]) p.do('pick', { choice: 1 })
+  a.do('quit')
+  assert.equal(b.game().answer, 1)
+  assert.equal(b.game().matched, true)
+  b.do('next')
+  assert.equal(b.game().answer, undefined)
 })
 
 test('somebody the host removes is out of the game too', (t) => {
