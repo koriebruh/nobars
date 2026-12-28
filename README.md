@@ -167,11 +167,15 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+In the **Latar** tab of the **Filter** button on your own camera, and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### ✨ Colour filters
+
+Press **Filter** on your own camera (or the button in the camera arrow menu) and pick one by its picture: smooth, bright, sweet pink, warm, cool, vintage, black and white or film. Friends and the photo booth see it too. Filters need no download, work with a background and an add-on at the same time, and are remembered on this device. With the camera off you can choose first; it applies when the camera goes on.
 
 ### 🎀 Face add-ons (Hiasan)
 
-In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
+In the **Hiasan** tab of the same panel: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -303,7 +307,9 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `scenes.js` | the booth's shared backgrounds, also checked by the server |
-| `effects.js`, `effects-worker.js` | camera backgrounds |
+| `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
+| `filters.js` | colour filter recipes |
+| `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
 | `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
