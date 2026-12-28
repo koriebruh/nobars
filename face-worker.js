@@ -28,8 +28,8 @@ onmessage = async ({ data: frame }) => {
     postMessage({
       face: face && {
         width: face.boundingBox.width / frame.width,
-        // the person's right eye (left in the picture), left eye, nose tip
-        points: face.keypoints.slice(0, 3).map(({ x, y }) => [x, y]),
+        // the person's right eye (left in the picture), left eye, nose tip, mouth, right ear, left ear
+        points: face.keypoints.map(({ x, y }) => [x, y]),
       },
     })
   } catch (error) {

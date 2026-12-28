@@ -1,10 +1,28 @@
 // Face add-ons ("Hiasan"): draws one picture on the face, following its place, size and tilt.
 //
 // Every public/vision/sticker-<id>.webp is 1000 x 1120, twice the size used here, and drawn for the
-// same face: in a picture of 500 x 560 the eyes are at (200, 360)
-// and (300, 360), nose tip at (250, 415), top of the head near y = 180.
-const EYES = [250, 360],
-  NOSE = [250, 415],
+// same face: in a picture of 500 x 560 the eyes are at (200, 360) and (300, 360), the nose tip is at
+// (250, 415) and the top of the head near y = 180.
+//
+// On a turned head the nose moves further than the eyes, and the hair hardly moves. So a picture is
+// drawn in bands, each hanging on its own point: [point, from y, to y].
+// The height of each point in the picture; what is worn on the head sits 15 lower, down into the hair.
+const on = { head: 345, eyes: 360, nose: 415 },
+  face = [['eyes', 0, 560]],
+  hat = [['head', 0, 560]],
+  animal = [['head', 0, 390], ['nose', 390, 560]],
+  bands = {
+    cat: animal,
+    bear: animal,
+    puppy: animal,
+    clown: [['nose', 0, 560]],
+    butterfly: [['head', 0, 320], ['eyes', 320, 560]],
+    blush: face,
+    freckles: face,
+    sparkle: face,
+    glasses: face,
+    heartglasses: face,
+  }, // everything else is worn on the head
   EVERY = 120, // ms between two looks at the face
   LOST = 5 // looks without a face before the add-on goes away
 
@@ -20,12 +38,14 @@ export function createStickers(video, onFail) {
     asked = 0,
     drawn = 0,
     missed = 0,
-    target, // where the face was last found: anchor x, y and the vector from eye to eye
+    region, // the part of the camera picture being looked at: x, y, width, height
+    near, // the same for the next look: around the face, as a small face is found but not measured well
+    target, // where the face was last found: x and y of head, eyes and nose, and the vector from eye to eye
     pose // what is drawn, gliding towards the target
 
   function stop() {
     worker?.terminate()
-    worker = art = target = pose = null
+    worker = art = target = pose = near = null
     id = ''
   }
   function fail(error) {
@@ -35,18 +55,28 @@ export function createStickers(video, onFail) {
   }
   function found(face) {
     if (!face) {
+      near = null
       if (++missed >= LOST) target = pose = null
       return
     }
     missed = 0
-    const [right, left, nose] = face.points.map(([x, y]) => [x * video.videoWidth, y * video.videoHeight])
-    const x = left[0] - right[0],
+    const [right, left, nose, , rightEar, leftEar] = face.points.map(([x, y]) => [
+        region[0] + x * region[2],
+        region[1] + y * region[3],
+      ]),
+      width = face.width * region[2],
+      middle = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      eyes = middle(left, right),
+      ears = middle(leftEar, rightEar),
+      x = left[0] - right[0],
       y = left[1] - right[1],
-      eyes = Math.hypot(x, y) || 1
-    // the eyes close up on a turned head, the box around the face does not
-    const size = Math.max(eyes, face.width * video.videoWidth * 0.38) / eyes
-    const at = id === 'clown' ? nose : [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2]
-    target = [...at, x * size, y * size]
+      apart = Math.hypot(x, y) || 1,
+      // the eyes close up on a turned head, the box around the face does not
+      size = Math.max(apart, width * 0.41) / apart,
+      // the middle of the head: level with the eyes, between the ears
+      aside = ((ears[0] - eyes[0]) * x + (ears[1] - eyes[1]) * y) / apart ** 2
+    target = [eyes[0] + x * aside, eyes[1] + y * aside, ...eyes, ...nose, x * size, y * size]
+    near = [eyes[0] - width, eyes[1] - width, width * 2, width * 2]
   }
 
   return {
@@ -54,8 +84,6 @@ export function createStickers(video, onFail) {
     set(next) {
       if (next === id) return
       const running = worker
-      pose = null // another add-on may hang on another point
-      target = null
       if (!next) return stop()
       id = next
       art = null
@@ -85,8 +113,10 @@ export function createStickers(video, onFail) {
       if (!worker || waiting || performance.now() - asked < EVERY) return
       waiting = true
       asked = performance.now()
-      small.height = Math.round((small.width * video.videoHeight) / video.videoWidth)
-      smallCtx.drawImage(video, 0, 0, small.width, small.height)
+      region = near ?? [0, 0, video.videoWidth, video.videoHeight]
+      // also empties the canvas: a face at the edge leaves a part of it unpainted
+      small.height = Math.round((small.width * region[3]) / region[2])
+      smallCtx.drawImage(video, ...region, 0, 0, small.width, small.height)
       const to = worker
       try {
         const frame = await createImageBitmap(small)
@@ -102,18 +132,21 @@ export function createStickers(video, onFail) {
       if (!art || !target) return
       pose ??= [...target]
       // a small wobble is mostly noise and is smoothed away, a real movement is followed quickly
-      const moved = Math.hypot(...target.map((v, i) => v - pose[i])) / Math.hypot(target[2], target[3])
+      const [ex, ey] = target.slice(6)
+      const moved = Math.max(...target.map((v, i) => Math.abs(v - pose[i]))) / Math.hypot(ex, ey)
       const step = 1 - Math.exp(-passed / (moved > 0.15 ? 50 : 160))
       pose = pose.map((v, i) => v + (target[i] - v) * step)
-      const [x, y, ex, ey] = pose,
-        scale = ctx.canvas.width / video.videoWidth,
-        anchor = id === 'clown' ? NOSE : EYES
-      ctx.save()
-      ctx.scale(scale, scale)
-      // turns and sizes at once: 100 units of the drawing are the distance between the eyes
-      ctx.transform(ex / 100, ey / 100, -ey / 100, ex / 100, x, y)
-      ctx.drawImage(art, -anchor[0], -anchor[1])
-      ctx.restore()
+      const [headX, headY, eyesX, eyesY, noseX, noseY, across, down] = pose,
+        at = { head: [headX, headY], eyes: [eyesX, eyesY], nose: [noseX, noseY] },
+        scale = ctx.canvas.width / video.videoWidth
+      for (const [point, from, to] of bands[id] ?? hat) {
+        ctx.save()
+        ctx.scale(scale, scale)
+        // turns and sizes at once: 100 units of the drawing are the distance between the eyes
+        ctx.transform(across / 100, down / 100, -down / 100, across / 100, ...at[point])
+        ctx.drawImage(art, 0, from, 500, to - from, -250, from - on[point], 500, to - from)
+        ctx.restore()
+      }
     },
   }
 }

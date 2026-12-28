@@ -110,7 +110,8 @@ export function createLooks({ rtc, notify, tile, popover }) {
     return make('canvas', '', { width: 192, height: 144 })
   }
   function stickerLook(id) {
-    const look = make('i', 'looksFace')
+    // small things on the face are shown from close by
+    const look = make('i', 'looksFace' + (/blush|freckles|sparkle|glasses|clown/.test(id) ? ' looksClose' : ''))
     if (id) look.append(make('img', '', { src: 'vision/sticker-' + id + '-thumb.webp', alt: '', loading: 'lazy' }))
     return look
   }
@@ -176,7 +177,7 @@ export function createLooks({ rtc, notify, tile, popover }) {
       waiting++
       const applied = kind.set(value)
       refresh()
-      await applied
+      await applied.catch((error) => console.warn('looks', error))
       waiting--
       refresh()
     }
@@ -267,7 +268,6 @@ export function createLooks({ rtc, notify, tile, popover }) {
     // a face that is covered or tiny is shown inside the panel too
     const stream = tile.querySelector('video').srcObject
     preview.hidden = true
-    popover.style.maxHeight = ''
     if (place() && stream) {
       preview.hidden = false
       place()
@@ -281,7 +281,7 @@ export function createLooks({ rtc, notify, tile, popover }) {
       return
     }
     if (!refresh) {
-      const close = make('button', 'looksClose', { type: 'button', title: 'Tutup', textContent: '✕', onclick: () => popover.hidePopover() })
+      const close = make('button', 'looksShut', { type: 'button', title: 'Tutup', textContent: '✕', onclick: () => popover.hidePopover() })
       preview = make('video', 'looksMe', { autoplay: true, muted: true, playsInline: true, hidden: true })
       popover.append(preview, close)
       refresh = mount(popover)
