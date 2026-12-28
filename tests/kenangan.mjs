@@ -440,6 +440,12 @@ async function look(page) {
   await page.getByRole('button', { name: 'Lihat Kenangan' }).click()
   await page.locator('.album ul').waitFor({ state: 'attached' })
 }
+// the switch for keeping every card lives in the album
+async function autoKeep(page) {
+  await look(page)
+  await page.locator('.album .check').click()
+  await page.click('#close')
+}
 // The booth from the keyboard, and photos that exist nowhere but in this page
 async function booth() {
   const page = await enter(base)
@@ -527,7 +533,7 @@ async function album() {
   await theme(1)
   await page.getByRole('button', { name: 'Simpan ke Kenangan' }).click()
   await kept(page)
-  await page.locator('.boothKeep .check').click()
+  await autoKeep(page)
   // a frame picked right before the card is cleared away is still the one that is kept
   await theme(2)
   const frame = await page.evaluate(() => localStorage.nobarBooth)
@@ -643,7 +649,7 @@ async function album() {
   await keep.click()
   await kept(page)
   // a card still waiting for its last yes when a friend starts the next one
-  await page.locator('.boothKeep .check').click()
+  await autoKeep(page)
   await page.click('#booth [data-do=again]')
   await page.click('#booth [data-do=start]')
   for (let n = 1; n <= 3; n++) {

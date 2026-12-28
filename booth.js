@@ -42,7 +42,7 @@ export function photoBooth({
         </section>
         <section data-pane="people">
           <div role="group" class="boothPresetRow"><span>Atur sekaligus</span><div class="boothPresets"></div></div>
-          <div role="group"><span>Pilih kotak (atau klik di gambar)</span><div class="boothSlots"></div></div>
+          <div role="group"><span>Pilih kotak (atau tap di gambar)</span><div class="boothSlots"></div></div>
           <div role="group"><span class="boothAsk"></span><div class="boothPeople"></div></div>
           <div role="group"><span>Latar bareng</span><div class="boothScenes"></div></div>
           <p class="boothSceneHint" aria-live="polite"></p>
@@ -55,17 +55,18 @@ export function photoBooth({
       </div>
       <div class="boothFoot">
         <p class="boothSummary" aria-live="polite"></p>
+        <div role="group" class="boothAgain"><span>Mau ulang foto?</span><div class="boothRetakes"></div></div>
         <div role="group" class="boothTimerRow"><span>Hitung mundur</span><div class="boothTimers"></div></div>
         <button type="button" class="primary" data-do="start">Mulai foto</button>
         <div class="boothDone">
-          <button type="button" class="secondary" data-do="decorate">Hias foto</button>
+          <button type="button" class="primary" data-do="retake">Ulang foto</button>
           <label class="boothDressed"><input type="checkbox" checked> Pakai hiasan</label>
-          <button type="button" class="secondary" data-do="retake">Ulang foto</button>
-          <button type="button" class="secondary" data-do="again">Sesi baru</button>
+          <button type="button" class="secondary" data-do="decorate">Hias foto</button>
           <button type="button" class="primary" data-do="save">Unduh foto</button>
-          <button type="button" class="primary" data-do="gif">Unduh GIF</button>
+          <button type="button" class="secondary" data-do="gif">Unduh GIF</button>
+          <div class="boothKeep" hidden></div>
+          <button type="button" class="boothLink" data-do="again">Sesi baru</button>
         </div>
-        <div class="boothKeep" hidden></div>
         <button type="button" class="boothLink" data-do="previous" hidden>Unduh foto sebelumnya</button>
       </div>
     </div>
@@ -379,7 +380,7 @@ export function photoBooth({
   }
   function sceneHint() {
     const text = !scene
-      ? 'Semua dipotong dari kamarnya dan ditaruh di satu latar.'
+      ? shots.length ? '' : 'Semua dipotong dari kamarnya dan ditaruh di satu latar.'
       : trouble
       ? 'Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai di atas latar.'
       : looked
@@ -684,10 +685,20 @@ export function photoBooth({
       ((e.clientY - box.top) / box.height) * layout.height,
     )
     if (hit === null) return
-    selected = hit
-    tab = 'people'
+    const done = complete() && step === null
+    if (done) pickAgain(hit)
+    else {
+      selected = hit
+      tab = 'people'
+    }
     update()
-    reveal()
+    // on a finished card the photo that was picked stays in view
+    if (!done) reveal()
+  }
+  // the second time lets go of it
+  function pickAgain(i) {
+    selected = i === selected ? null : i
+    tab = 'people'
   }
   // on a phone the card scrolls and the footer covers its end: bring the settings into view
   const reveal = () => tab === 'people' && q('.boothPeople').scrollIntoView({ block: 'nearest' })
@@ -744,6 +755,12 @@ export function photoBooth({
       me = people.find((f) => f.self),
       done = complete() && step === null
     if (selected !== null && selected >= total) selected = null
+    // a finished card has only its frame left to choose; who and how matter again for a retake
+    const settled = done && selected === null
+    if (settled) tab = 'frame'
+    q('.boothTabs').hidden = settled
+    // one card, one number of photos and one background
+    for (const box of ['.boothCounts', '.boothScenes']) q(box).parentElement.hidden = shots.length > 0
     for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab)
     for (const pane of root.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== tab
     // rebuilt every time, so remember where the list was and what had the keyboard
@@ -751,7 +768,7 @@ export function photoBooth({
       scrolled = list.scrollTop,
       focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
       spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
-    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Scenes', 'Timers'])
+    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'Retakes', 'People', 'Scenes', 'Timers'])
       q('.booth' + box).replaceChildren()
 
     for (const n of counts) {
@@ -779,7 +796,7 @@ export function photoBooth({
       b.append(thumb, layout.title || name)
     }
 
-    q('.boothPresetRow').hidden = people.length < 2
+    q('.boothPresetRow').hidden = people.length < 2 || done
     if (people.length > 1) presets(people)
     const slot = (text, value) => {
       const b = choice(q('.boothSlots'), text, selected === value, () => (selected = value))
@@ -787,6 +804,11 @@ export function photoBooth({
     }
     slot('Semua', null)
     for (let i = 0; i < total; i++) slot(String(i + 1), i)
+    // on a finished card these pick the photo to take again, and let go of it; the card itself needs a pointer
+    q('.boothSlots').parentElement.hidden = done
+    q('.boothAgain').hidden = !done
+    for (let i = 0; done && i < total; i++)
+      choice(q('.boothRetakes'), String(i + 1), selected === i, () => pickAgain(i)).setAttribute('aria-label', 'Foto ' + (i + 1))
     q('.boothAsk').textContent =
       (selected === null ? 'Siapa di semua kotak?' : 'Siapa di kotak ' + (selected + 1) + '?') + ' (maks. 3)'
     const boxes = selected === null ? Array.from({ length: total }, (_, i) => i) : [selected]
@@ -836,7 +858,7 @@ export function photoBooth({
     for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)
     const off = [...inside].filter((f) => !f.on).map(label)
     q('.boothSummary').textContent = done
-        ? 'Tap foto yang mau diulang.'
+        ? 'Nggak jadi diulang? Tap fotonya lagi.'
         : total +
           ' foto · ' +
           (current()?.title || theme) +
@@ -846,10 +868,12 @@ export function photoBooth({
           (scene ? ' · Latar bareng: ' + scenes.find(([key]) => key === scene)[1] : '') +
           (off.length ? ' · Kamera mati: ' + off.join(', ') : '')
     // on a finished card the countdown only matters once there is a box to retake
-    q('.boothTimerRow').hidden = done && selected === null
+    q('.boothTimerRow').hidden = settled
+    q('.boothSummary').hidden = settled
     const start = q('[data-do=start]')
     start.hidden = done
     q('.boothDone').hidden = !done
+    q('.boothDone').classList.toggle('picked', selected !== null)
     // what the card is made of: another photo, frame or decoration makes it a new version of the same card
     keeping.show(complete() && [session, theme, dressed && decor && !decor.empty ? decor.now : null, ...shots], done)
     const retake = q('[data-do=retake]')

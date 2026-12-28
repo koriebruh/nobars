@@ -178,7 +178,7 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
 4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. **Hias foto** (Decorate) puts stickers, pen strokes and short texts on the card, by finger, pen, mouse or keyboard. It is only on your own copy: nothing is sent, and your friend decorates theirs. A retake or another frame keeps it, and unticking **Pakai hiasan** gives you the plain card.
-6. Download the result as PNG or GIF. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch does it for every card. The album is on the home page too. Clearing the site's data deletes it.
+6. Download the result as PNG or GIF. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch in the album does it for every card. The album is on the home page too. Clearing the site's data deletes it.
 
 ### 🎲 Main bareng (Games)
 

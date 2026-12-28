@@ -127,6 +127,21 @@
   color: var(--chip-ink);
   border-color: var(--focus);
 }
+.boothSide .boothAgain {
+  flex-direction: row;
+  align-items: center;
+}
+.boothRetakes {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.boothSide .boothRetakes button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0;
+}
 .boothCounts button,
 .boothTimers button {
   flex: 1 !important;
@@ -147,8 +162,11 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-/* on a finished card without decoration it takes the whole row */
-.boothDone [data-do='decorate']:has(+ [hidden]) {
+.boothDone button {
+  padding-inline: 8px;
+}
+.boothDone [data-do='retake'],
+.boothDressed {
   grid-column: 1 / -1;
 }
 .boothDressed {
@@ -158,9 +176,12 @@
   gap: 8px;
   font-size: 13px;
 }
-/* with nothing picked to retake, "new session" takes the whole row */
-.boothDone [data-do='retake'][hidden] + [data-do='again'] {
-  grid-column: 1 / -1;
+.boothDone .boothKeep:not([hidden]) {
+  display: contents;
+}
+/* a photo is picked to be taken again: only that matters now */
+.boothDone.picked > :not([data-do='retake']) {
+  display: none !important;
 }
 .boothSide .boothThemes {
   display: grid;
@@ -205,7 +226,7 @@
   opacity: 0.85;
 }
 /* on a phone the whole card scrolls and the footer stays in reach */
-@media (max-width: 700px), (max-height: 560px) {
+@media (max-width: 700px) and (orientation: portrait) {
   .boothCard {
     flex-direction: column;
     align-items: center;
@@ -255,7 +276,7 @@
 }
 
 /* small phones: a shorter footer, so the settings above it stay usable */
-@media (max-width: 700px) and (max-height: 700px) {
+@media (max-width: 700px) and (max-height: 700px) and (orientation: portrait) {
   .boothStage canvas {
     max-height: 32dvh;
   }
@@ -266,32 +287,44 @@
   .boothSide .boothTimers button {
     min-height: 36px;
   }
-  /* fewer rows below a finished card, so the frames above them stay in reach */
-  .boothSide .boothDone :is([data-do='decorate'], [data-do='retake'][hidden] + [data-do='again']) {
-    grid-column: auto;
-  }
-  .boothDone [data-do='retake']:not([hidden]) + [data-do='again'],
-  .boothDressed {
-    grid-column: 1 / -1;
-  }
-  .boothDressed {
-    order: -1;
-  }
-  .boothSide .boothKeep button {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 13px;
-  }
-  .boothSide .boothFoot .boothKeep .boothLink {
-    padding: 0;
-  }
-  .boothKeep .check {
-    order: 1;
-  }
 }
-@media (max-width: 700px), (max-height: 560px) {
+@media (max-width: 700px) and (orientation: portrait) {
   .boothPeople {
     scroll-margin-bottom: 240px;
+  }
+}
+/* a phone on its side: the card beside the settings, which scroll by themselves */
+@media (max-height: 560px) and (orientation: landscape) {
+  .boothCard {
+    gap: 14px;
+    padding: 12px;
+  }
+  .boothStage canvas,
+  .boothSide {
+    max-height: calc(100dvh - 50px);
+  }
+  .boothSide {
+    height: 100dvh;
+    gap: 6px;
+  }
+  .boothSide :is(h2, .boothNote) {
+    display: none;
+  }
+  /* clear of the close button */
+  .boothTabs,
+  .boothTabs[hidden] + .boothPane {
+    margin-right: 40px;
+  }
+  .boothFoot {
+    gap: 6px;
+    padding-top: 6px;
+  }
+  .boothSide .boothTimerRow {
+    flex-direction: row;
+    align-items: center;
+  }
+  .boothTimers {
+    flex: 1;
   }
 }
 

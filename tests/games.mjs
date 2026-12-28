@@ -161,7 +161,8 @@ try {
   // both press start at the same moment: one game
   for (const p of [a, b]) await p.click(key('other'))
   await a.waitForTimeout(2000)
-  await Promise.all([a.click(key('start-pilih')), b.click(key('start-pilih'))])
+  // pressed in the page: waiting for a steady button lets the faster one take the other's away
+  await Promise.all([a, b].map((p) => p.evaluate((s) => document.querySelector(s).click(), key('start-pilih'))))
   for (const p of [a, b]) await p.waitForSelector(key('pick-0'))
   step('two people starting at once end up in one game')
 
@@ -180,6 +181,18 @@ try {
   await a.click(key('next'))
   await text(b, 'Beda-beda')
   step('a third person can join late and drop out')
+
+  // who stopped and came back is told again when somebody else stops
+  await a.click(key('quit'))
+  await a.click(key('join'))
+  await a.waitForSelector(key('quit'))
+  await a.evaluate(() => (document.querySelector('#toast').textContent = ''))
+  await b.click(key('quit'))
+  await b.waitForSelector(key('join'))
+  await a.waitForFunction(() => document.querySelector('#toast').textContent === 'Bima udahan mainnya.')
+  await b.click(key('join'))
+  await b.waitForSelector(key('quit'))
+  step('coming back to a game')
 
   // how well do you know me, a few rounds
   await a.click(key('quit')) // Sari's place is still kept, so Bima is asked too
@@ -278,6 +291,18 @@ try {
   await b.click(key('quit'))
   for (const p of [a, b]) await p.locator('.gameScore', { hasText: '1/1 tebakan tepat' }).waitFor()
   await a.getByText('Bima udahan mainnya.').waitFor()
+  // ended before anything was answered: the one who stopped is not told that the friend did
+  for (const p of [a, b]) await p.click(key('other'))
+  await start(a, 'berani')
+  await b.click(key('join'))
+  await b.waitForSelector(key('quit'))
+  await b.evaluate(() => (document.querySelector('#toast').textContent = ''))
+  await a.evaluate(() => (document.querySelector('#toast').textContent = ''))
+  await b.click(key('quit'))
+  await a.getByText('Bima udahan mainnya.').waitFor()
+  // nothing was played, so there is no result: back to the list of games
+  await b.waitForSelector(key('start-berani'))
+  assert.equal(await b.locator('#toast').textContent(), '')
   step('minimise, badge and stopping halfway')
 
   // chat closed: the dock that floats over a film must not cover the game

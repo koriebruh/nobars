@@ -87,6 +87,7 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
+const canShare = !!navigator.mediaDevices?.getDisplayMedia // no phone has it
 const album = createAlbum({ modal, notify })
 // `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
 let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, close: () => dialog.close() })
@@ -96,8 +97,11 @@ all('.invite').forEach(
     (b.onclick = () => {
       modal(
         'Undang teman',
-        `<p>Siapa pun dengan link ini bisa masuk selama masih ada tempat. Maksimal ${maxUsers} orang.</p><input readonly><button class="primary">Salin link</button>`,
+        `<p>Siapa pun dengan link ini bisa masuk selama masih ada tempat. Maksimal ${maxUsers} orang.</p><input readonly><button class="primary">Salin link</button>${navigator.share ? '<button class="secondary">Bagikan</button>' : ''}`,
       )
+      if (navigator.share)
+        $('#content .secondary').onclick = () =>
+          navigator.share({ title: "Nobar's", text: 'Nobar bareng, yuk!', url: invitation }).catch(() => {})
       $('#content input').value = invitation
       $('#content button').onclick = async () => {
         try {
@@ -439,7 +443,7 @@ function exit(title) {
   yt?.pauseVideo?.()
   modal(
     title,
-    '<button class="primary">Buat ruang baru</button><button class="secondary">Gabung lagi</button>',
+    '<button class="primary">Ke beranda</button><button class="secondary">Gabung lagi</button>',
   )
   if (booth.unsaved()) {
     const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Unduh foto booth' })
@@ -846,6 +850,7 @@ function youtubeSearch() {
   }
 }
 $('[data-site="https://www.youtube.com/"]').onclick = youtubeSearch
+$('#pickVideo').onclick = () => $('#source').click()
 $('#source').onclick = () => {
   if (!can()) return access()
   modal(
@@ -854,7 +859,7 @@ $('#source').onclick = () => {
  <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat.${lacks('browser') ? '' : ' Situs lain terbuka di browser bersama.'}</p>
  ${lacks('search') ? '' : '<button id="searchYoutube" class="secondary">Cari di YouTube</button>'}
  ${lacks('browser') ? '' : '<button id="browse" class="secondary">Beranda browser</button>'}
- <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
+ ${canShare ? '<button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>' : ''}
  <button id="demo" class="secondary">Langit Senja · Piano 2 menit</button>
  ${lackNote() || '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
   )
@@ -868,10 +873,11 @@ $('#source').onclick = () => {
       dialog.close()
       update(0, false, '')
     }
-  $('#tab').onclick = () => {
-    dialog.close()
-    $('#share').click()
-  }
+  if (canShare)
+    $('#tab').onclick = () => {
+      dialog.close()
+      $('#share').click()
+    }
   $('#demo').onclick = () => {
     dialog.close()
     update(0, false, 'demo')
@@ -907,7 +913,9 @@ function access() {
         : 'Kontrol dipegang temanmu. ') +
     (roles.host
       ? 'Sebagai host, kamu bisa memberikan atau mengambil kembali kontrol kapan saja.'
-      : 'Hanya host yang bisa memindahkan kontrol.')
+      : roles.holder === myId
+        ? 'Hanya host yang bisa memindahkan kontrol.'
+        : 'Yang pegang kontrol yang memilih dan menjeda video. Mau gantian? Minta ke host.')
   function action(text, fn) {
     const b = document.createElement('button')
     b.className = 'secondary'
@@ -923,7 +931,7 @@ function access() {
     for (const p of peers.values())
       if (p.id !== roles.holder)
         action('Berikan kontrol ke ' + p.name, () => send({ type: 'grant', to: p.id }))
-  }
+  } else if (roles.holder !== myId) action('Minta kontrol', askControl)
   if (!peers.size) action('Undang teman', () => setTimeout(() => $('#add').click()))
   if (roles.shared) {
     const note = document.createElement('p')
@@ -942,6 +950,10 @@ function access() {
   }
 }
 accessButton.onclick = access
+function askControl() {
+  send({ type: 'askControl' })
+  notify('Permintaan kontrol dikirim ke pemilik ruang.')
+}
 function bridge(nobar, extra = {}) {
   window.postMessage({ nobar, ...extra }, location.origin)
 }
@@ -1432,10 +1444,7 @@ function tileMenu(tile, x, y) {
   if (self && roles.holder !== myId)
     if (roles.host) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     else
-      menuButton('Minta kontrol', () => {
-        send({ type: 'askControl' })
-        notify('Permintaan kontrol dikirim ke pemilik ruang.')
-      })
+      menuButton('Minta kontrol', askControl)
   if (!self && roles.host)
     if (roles.holder === id) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     else
@@ -1533,4 +1542,4 @@ addEventListener('pointermove', (e) => e.clientY > innerHeight - 70 && showDock(
 
 // Short landscape screens start with the chat closed only when there is no room for it.
 if (matchMedia('(max-height: 500px) and (orientation: landscape)').matches) chat(false)
-if (!navigator.mediaDevices?.getDisplayMedia) $('#share').hidden = true
+if (!canShare) $('#share').hidden = true

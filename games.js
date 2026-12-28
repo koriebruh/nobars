@@ -30,6 +30,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
     open = false,
     mode = '',
     declined = '',
+    quitted = '', // the game this person ended: not a friend's doing
     closed = '', // the finished game whose result was put away
     drawn = '', // what was on screen, so that only something new is animated
     timer,
@@ -568,7 +569,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
           inGame && g.total > 0 && el('span', { className: 'gameChip' }, `${g.round}/${g.total}`),
           inGame && until > 0 && clock,
           el('div', { className: 'push' }),
-          inGame && button('quit', 'secondary', () => ask('quit'), g.phase === 'lobby' ? 'Batal' : 'Udahan'),
+          inGame && button('quit', 'secondary', () => ask('quit') && (quitted = g.id), g.phase === 'lobby' ? 'Batal' : 'Udahan'),
           minimise,
         ),
         el('div', { className: 'gameBody ' + kind }, body),
@@ -626,6 +627,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
       const before = g,
         wasPlaying = playing()
       g = m.play && Object.hasOwn(about, m.play.game) ? m.play : null
+      if (!wasPlaying && playing()) quitted = '' // back in the same game
       clearInterval(ticking)
       until = g?.ms ? performance.now() + g.ms : 0
       if (until) {
@@ -635,7 +637,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
       // steps start again with every game, so the sheet is put away in between
       if (g?.phase !== 'end' && (g?.sheet || 0) !== pad.step) pad.open(g?.sheet || 0)
       pad.mine(drawing() && !g.revealed && myTurn())
-      if (wasPlaying && before.phase !== 'end') {
+      if (wasPlaying && before.phase !== 'end' && before.id !== quitted) {
         const gone = before.players.filter((p) => p.uid !== before.me && (g?.left === p.uid || !g?.players.some((q) => q.uid === p.uid)))
         if (gone.length && (!g || g.id === before.id)) {
           const now = g
