@@ -1,6 +1,7 @@
 // Every main state at desktop, laptop and phone sizes: no page overflow, no overlapping panels.
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS || '/tmp'
 const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
@@ -40,7 +41,7 @@ async function check(page, name) {
 }
 try {
   for (const [label, [width, height]] of Object.entries(sizes)) {
-    const page = await browser.newPage({ viewport: { width, height } })
+    const page = await named(await browser.newPage({ viewport: { width, height } }))
     page.setDefaultTimeout(30000)
     page.on('pageerror', (e) => problems.push(label + ': ' + e.message))
     await page.goto(base)

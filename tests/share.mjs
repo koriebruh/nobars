@@ -1,6 +1,7 @@
 // Screen share and closed-chat layouts. Firefox cannot auto-answer its screen picker, so Chromium is used.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS || '/tmp'
 const browser = await chromium.launch({
@@ -8,7 +9,7 @@ const browser = await chromium.launch({
 })
 const errors = []
 const open = async (url, viewport, extra = {}) => {
-  const page = await (await browser.newContext({ viewport, permissions: ['camera', 'microphone'], ...extra })).newPage()
+  const page = await named(await (await browser.newContext({ viewport, permissions: ['camera', 'microphone'], ...extra })).newPage())
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   if (await page.locator('#createRoom:visible').count()) await page.click('#createRoom')

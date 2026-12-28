@@ -4,13 +4,14 @@ import assert from 'node:assert/strict'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { faceVideo } from './fixture/face.mjs'
+import { named } from './named.mjs'
 const shots = process.env.SHOTS || '/tmp'
 const browser = await firefox.launch({
   firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true },
 })
 const errors = []
 async function open(url, viewport = { width: 1366, height: 768 }) {
-  const page = await (await browser.newContext({ viewport, acceptDownloads: true })).newPage()
+  const page = await named(await (await browser.newContext({ viewport, acceptDownloads: true })).newPage())
   page.setDefaultTimeout(40000)
   // keep hold of the socket, to send what the buttons never would
   await page.addInitScript(() => {

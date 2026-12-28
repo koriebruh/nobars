@@ -1,6 +1,7 @@
 // Leaving, reconnecting, per-person volume and kick. Needs the server on port 3000.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const browser = await chromium.launch({
@@ -10,7 +11,7 @@ const errors = []
 const step = (text) => console.log('ok', text)
 // iphone: element.volume is read-only there, so it always reads 1 and ignores writes
 async function open(url, iphone = false) {
-  const page = await (await browser.newContext()).newPage()
+  const page = await named(await (await browser.newContext()).newPage())
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript((iphone) => {
     window.contexts = []

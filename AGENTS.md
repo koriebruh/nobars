@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).
@@ -28,9 +28,12 @@ because the server lacks them or its admin switched them off).
   (`redirects` and `rewrites` in `vercel.json`, which `server.mjs` follows too). Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
-- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
+- `lobby.js` + `public/home.css` home page: name, links (`#<key>&at=&server=`), scheduled rooms (kept in the host's
+  localStorage only). `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
+- `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
+  the cards (server only, sent as text; so deploy the Worker after changing them).
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
@@ -42,7 +45,7 @@ because the server lacks them or its admin switched them off).
 
 - Generated, never edit or commit: `public/app.js`, `public/vision/{effects,worker,face}.js`,
   `public/vision/vision_wasm_internal.*`.
-- Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`).
+- Every client message is validated in `rooms.mjs` (shared browser commands in `browser/session.mjs`, games in `referee.mjs`).
   Keep it that way for new message types.
 - The demo server must stay under Cloudflare's free daily quotas (`tests/quota.mjs`): count the requests
   and storage writes of anything you add there.

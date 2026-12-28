@@ -21,6 +21,8 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 | 📹 | Video call and chat | Camera, microphone, messages |
 | 🪄 | Camera backgrounds | Blur, colour, green screen, scenery, your own picture |
 | 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
+| 🎲 | Main bareng | Four small games for two to four people while you watch |
+| 📅 | Scheduled rooms | Pick a time, share the link, add it to a calendar |
 
 ## 🧱 Architecture
 
@@ -102,9 +104,9 @@ To use a phone, run `cat ~/.config/nobars/link.txt` and send the link to your ow
 
 > 🔒 The host link is secret. Anyone who has it can create rooms on your computer.
 
-**3. Click Buat ruang** (Create room) when the button appears.
+**3. Type your name and click Buat ruang** (Create room).
 
-**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They just open it.
+**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They open it and type their name; the browser remembers it.
 
 **5. Use it**
 
@@ -137,6 +139,16 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ## 🎮 Using the room
 
+### Planning ahead
+
+**Jadwalkan** (Schedule) on the home page makes the link for a later time, with a Google Calendar link and an `.ics` file. Your plans are listed there under **Jadwalku**.
+
+- Nothing is stored on the server. The start time is part of the link (`#<key>&at=<minutes since 1970>`) and the title stays in your browser, unless you share it or add it to a calendar.
+- **Open it from the browser that made the plan**, early if you like: the page of an invited friend never creates the room. That is a convenience, not a lock: somebody you invited who modifies the page could open the room before you and be its host. Use the same device and do not clear its site data. Safari may clear the data of a site you have not opened for about a week.
+- Friends who are early see a countdown and use no server quota. If you are late, their page tries ten times over about 15 minutes, then waits for them to press the button.
+- A plan disappears from the list 12 hours after its start, and the link no longer opens a room.
+- It is offered on the demo server and on `localhost`. A quick tunnel (`&server=` links and the single-file app) has a new address every time, so a link for later would not work there.
+
 ### Watching
 
 - **Pick something to watch:** an MP4/WebM file link, a YouTube link or a YouTube title. This is the lightest path. Seeking in a file requires an origin server that supports Range requests.
@@ -164,6 +176,19 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
 4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
+
+### 🎲 Main bareng (Games)
+
+The dice button opens a panel under the video; the film, calls and chat go on above it. Choose **Pasangan** (couple) or **Teman** (friends) and a game. The others get a one-line invitation they can put off. Everything also works on the free demo server.
+
+| Game | How it goes |
+|---|---|
+| This or That | Ten times two options, chosen in secret and revealed together. Ends with "Kalian 8/10 sehati" and a card to save as a picture |
+| Seberapa kenal kamu | One person answers about themselves, the others guess, then the roles switch. The person it is about can swap the question |
+| Truth or Dare | In turns; swapping or passing a card is always allowed. Dares work in front of a camera |
+| Deep talk | One card at a time, in three levels from light to deep. No score |
+
+An answer stays on the server until everybody has answered. Nothing is stored: a game is gone when the room is. The questions are in `questions.js`.
 
 ### 🪄 Camera backgrounds
 
@@ -252,7 +277,7 @@ The admin page manages this demo server only, not rooms on your own server.
 | Quota a day | What uses it | Most this server uses |
 | --- | --- | --- |
 | 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
-| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages (a game of Main bareng is about 30) | visitors stop at about 80,000, the rest is for the admin page |
 | 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
 | 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
 
@@ -302,6 +327,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
+| `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
 | `scenes.js` | the booth's shared backgrounds, also checked by the server |
 | `effects.js`, `effects-worker.js` | camera backgrounds |
 | `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
@@ -326,6 +352,8 @@ These need a running server on port 3000 and a shared browser that is not in use
 npm run test:e2e
 npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
+npm run test:lobby         # home page: name, scheduled rooms, photo booth button
+npm run test:games        # Main bareng
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
