@@ -206,6 +206,16 @@ try {
   await full.reload()
   await full.click('#createRoom')
   await connected(full)
+  // a choice that cannot be kept still counts now
+  await full.click('#me')
+  await full.fill('#content input', 'Dodi Nama Panjang Sekali')
+  await full.click('#content button')
+  await until(async () => full.sent.some((s) => s.includes('Dodi Nama Panjang Sekali')), 'the new name is sent')
+  await full.locator('dialog[open]').waitFor({ state: 'detached' })
+  await full.click('#boothOpen')
+  await full.click('#booth [data-tab=frame]')
+  await full.locator('#booth .boothThemes button').nth(3).click()
+  assert.equal(await full.locator('#booth .boothThemes button').nth(3).getAttribute('aria-pressed'), 'true')
   await full.context().close()
   step('a full storage is explained, and somebody with a name still gets in')
 

@@ -3,6 +3,7 @@
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
 import { cardDate } from './jadian.js'
+import { remember } from './storage.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -664,7 +665,7 @@ export function photoBooth({
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
-        localStorage.nobarBoothCount = n
+        remember('nobarBoothCount', n)
         settle()
       })
       // photos already taken belong to this count
@@ -674,7 +675,8 @@ export function photoBooth({
       if (!key.endsWith('-' + total)) continue
       const name = key.slice(0, key.lastIndexOf('-'))
       const b = choice(q('.boothThemes'), '', name === theme, () => {
-        theme = localStorage.nobarBooth = name
+        theme = name
+        remember('nobarBooth', name)
       })
       // a tiny picture of the frame, from the same files the card is drawn with
       const thumb = document.createElement('span')
@@ -736,7 +738,7 @@ export function photoBooth({
     for (const n of timers)
       choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
         seconds = n
-        localStorage.nobarBoothTimer = n
+        remember('nobarBoothTimer', n)
       })
     const inside = new Set()
     for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)

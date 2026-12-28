@@ -1,5 +1,6 @@
 import { filters } from './filters'
 import { stickers } from './scenes'
+import { remember } from './storage'
 
 // Fixed transceiver order, identical on both peers
 const slots = ['mic', 'cam', 'screen', 'screenAudio']
@@ -45,7 +46,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
   async function economy(low) {
     preset = low ? presets.low : presets.normal
-    localStorage.nobarLow = low ? '1' : '0'
+    remember('nobarLow', low ? '1' : '0')
     for (const key of ['cam', 'screen'])
       if (local[key]) {
         await local[key]
@@ -278,12 +279,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     if (key === 'nobarEffect') backdrop = value
     else if (key === 'nobarSticker') ornament = value
     else tone = value
-    try {
-      localStorage[key] = value
-    } catch (error) {
-      // a full storage only forgets the choice: a background must still hide the room now
-      console.warn('camera choice not saved', error)
-    }
+    remember(key, value)
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
     if (!local.cam) return
@@ -330,7 +326,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       notify('Tunggu, perangkat masih dibuka.')
       return false
     }
-    const save = () => (localStorage[deviceKeys[name]] = id)
+    const save = () => remember(deviceKeys[name], id)
     if (!local[name]) {
       save()
       return true
@@ -346,7 +342,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
 
   async function setAudioProcessing(key, on) {
-    localStorage['nobar_' + key] = on ? '1' : '0'
+    remember('nobar_' + key, on ? '1' : '0')
     const old = local.mic
     if (busy.mic) {
       notify('Berlaku setelah mikrofon dimatikan lalu dinyalakan lagi.')

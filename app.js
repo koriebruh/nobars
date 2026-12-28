@@ -11,6 +11,7 @@ import { createGames } from './games'
 import { setupDevices } from './devices'
 import { createLooks } from './looks'
 import { stickers } from './scenes'
+import { remember } from './storage'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
@@ -139,7 +140,8 @@ function edit(room) {
     if (!value) return
     if (room) send({ type: 'title', title: value })
     else {
-      localStorage.nobarName = name = value
+      name = value
+      remember('nobarName', name)
       profile()
       render()
     }
@@ -408,7 +410,7 @@ $('#settings').onclick = () => {
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
   if ($('#buzz')) {
     $('#buzz').checked = localStorage.nobarBuzz !== '0'
-    $('#buzz').onchange = (e) => (localStorage.nobarBuzz = e.target.checked ? '1' : '0')
+    $('#buzz').onchange = (e) => remember('nobarBuzz', e.target.checked ? '1' : '0')
   }
   $('#rename').onclick = () => edit(false)
 }
@@ -1415,7 +1417,7 @@ function tileMenu(tile, x, y) {
     menuButton(local.cam ? 'Matikan kamera' : 'Nyalakan kamera', () => rtc.toggleCam())
     const mirrored = localStorage.nobarMirror !== '0'
     menuButton(mirrored ? 'Jangan cerminkan videoku' : 'Cerminkan videoku', () => {
-      localStorage.nobarMirror = mirrored ? '0' : '1'
+      remember('nobarMirror', mirrored ? '0' : '1')
       $('#local').style.transform = mirrored ? 'none' : 'scaleX(-1)'
     })
     menuButton('Ganti nama', () => edit(false))
@@ -1485,7 +1487,7 @@ const booth = photoBooth({
   notify,
   mountLooks: looks.mount,
   setMirror: (on) => {
-    localStorage.nobarMirror = on ? '1' : '0'
+    remember('nobarMirror', on ? '1' : '0')
     $('#local').style.transform = on ? 'scaleX(-1)' : 'none'
   },
   faces: () => [

@@ -1,5 +1,7 @@
 // Device settings: microphone, camera, speaker, mirror, audio processing.
 
+import { remember } from './storage'
+
 const sinkSupported = () => 'setSinkId' in HTMLMediaElement.prototype
 
 export function setupDevices({ rtc, notify, openLooks }) {
@@ -8,7 +10,8 @@ export function setupDevices({ rtc, notify, openLooks }) {
     renders = 0,
     outputs = null // last enumerated speaker ids, null while unknown
 
-  const speaker = () => localStorage.nobarSpeaker || ''
+  let chosen = localStorage.nobarSpeaker || ''
+  const speaker = () => chosen
   const mirrored = () => localStorage.nobarMirror !== '0'
 
   function mirror() {
@@ -108,10 +111,10 @@ export function setupDevices({ rtc, notify, openLooks }) {
 
   async function chooseSpeaker(id) {
     const previous = speaker()
-    localStorage.nobarSpeaker = id
+    remember('nobarSpeaker', (chosen = id))
     if (outputs && id && !outputs.includes(id)) outputs.push(id)
     if (await routeAll()) return
-    localStorage.nobarSpeaker = previous
+    remember('nobarSpeaker', (chosen = previous))
     await routeAll()
     notify('Speaker itu tidak bisa dipakai. Pilihan sebelumnya dipertahankan.')
   }
@@ -193,7 +196,7 @@ export function setupDevices({ rtc, notify, openLooks }) {
     button('Tes speaker', testSpeaker)
 
     checkbox('Cerminkan video saya (hanya tampilan di layar ini)', mirrored(), (on) => {
-      localStorage.nobarMirror = on ? '1' : '0'
+      remember('nobarMirror', on ? '1' : '0')
       mirror()
     })
     const supported = media?.getSupportedConstraints?.() ?? {},
