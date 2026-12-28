@@ -13,15 +13,29 @@ export const backgrounds = [
   ['#fffaf0', 'Tanpa latar'],
   ['custom', 'Foto sendiri'],
 ]
-// face add-ons, drawn from public/vision/sticker-<id>.svg
+// face add-ons, drawn from public/vision/sticker-<id>.webp, with a small -thumb.webp for the picker
 export const stickers = [
   ['', 'Tanpa'],
   ['cat', 'Kucing'],
-  ['santa', 'Santa'],
-  ['party', 'Pesta'],
-  ['clown', 'Badut'],
+  ['bunny', 'Kelinci'],
+  ['puppy', 'Puppy'],
+  ['bear', 'Beruang'],
   ['blush', 'Merona'],
+  ['freckles', 'Pipi love'],
+  ['hearts', 'Hati'],
+  ['sparkle', 'Kilau'],
+  ['flowers', 'Bunga'],
+  ['butterfly', 'Kupu-kupu'],
+  ['tiara', 'Tiara'],
+  ['bow', 'Pita'],
+  ['heartglasses', 'Kacamata love'],
   ['glasses', 'Kacamata'],
+  ['strawberry', 'Stroberi'],
+  ['frog', 'Kodok'],
+  ['halo', 'Malaikat'],
+  ['party', 'Pesta'],
+  ['santa', 'Santa'],
+  ['clown', 'Badut'],
 ]
 
 // Lets the user use their own picture as the backdrop. It is shrunk and kept on this device only.
@@ -97,7 +111,7 @@ export function createLooks({ rtc, notify, tile, popover }) {
   }
   function stickerLook(id) {
     const look = make('i', 'looksFace')
-    if (id) look.append(make('img', '', { src: 'vision/sticker-' + id + '.svg', alt: '', loading: 'lazy' }))
+    if (id) look.append(make('img', '', { src: 'vision/sticker-' + id + '-thumb.webp', alt: '', loading: 'lazy' }))
     return look
   }
   function backLook(mode) {

@@ -106,7 +106,7 @@ const find = (page, colour) =>
     async ([colour, walls]) => {
       const video = document.querySelector('.peer video'),
         ctx = new OffscreenCanvas(640, 360).getContext('2d', { willReadFrequently: true }),
-        is = { red: (r, g, b) => r > 150 && g < 80 && b < 80, violet: (r, g, b) => b > 190 && r < 165 && g < 145 }[colour]
+        is = { red: (r, g, b) => r > 150 && g < 80 && b < 80, violet: (r, g, b) => b > 190 && r < 215 && g < 170 && b - g > 50 }[colour]
       const poses = {}
       let last,
         since = 0
@@ -310,16 +310,16 @@ try {
   // where the violet of the drawing itself is
   const violet = await d.evaluate(async () => {
     const image = new Image()
-    image.src = 'vision/sticker-party.svg'
+    image.src = 'vision/sticker-party.webp'
     await image.decode()
     const ctx = new OffscreenCanvas(500, 560).getContext('2d')
-    ctx.drawImage(image, 0, 0)
+    ctx.drawImage(image, 0, 0, 500, 560)
     const { data } = ctx.getImageData(0, 0, 500, 560)
     let n = 0,
       x = 0,
       y = 0
     for (let i = 0; i < data.length; i += 4)
-      if (data[i + 2] > 190 && data[i] < 165 && data[i + 1] < 145) {
+      if (data[i + 2] > 190 && data[i] < 215 && data[i + 1] < 170 && data[i + 2] - data[i + 1] > 50) {
         n++
         x += (i / 4) % 500
         y += Math.floor(i / 2000)

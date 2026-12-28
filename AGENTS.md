@@ -30,7 +30,7 @@ because the server lacks them or its admin switched them off).
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
 - `app.js` room UI, `rtc.js` calls, `devices.js` device menus, `looks.js` picker for filters, add-ons and backgrounds, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,
-  `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
+  `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles

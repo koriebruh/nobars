@@ -175,7 +175,7 @@ Press **Filter** on your own camera (or the button in the camera arrow menu) and
 
 ### 🎀 Face add-ons (Hiasan)
 
-In the **Hiasan** tab of the same panel: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
+In the **Hiasan** tab of the same panel: 20 of them, such as cat, bunny and puppy ears, blush, hearts, a flower crown, a tiara, a bow, glasses, and strawberry, frog and Santa hats. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -310,7 +310,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
 | `filters.js` | colour filter recipes |
 | `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
-| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 

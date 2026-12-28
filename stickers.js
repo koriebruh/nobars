@@ -1,6 +1,7 @@
 // Face add-ons ("Hiasan"): draws one picture on the face, following its place, size and tilt.
 //
-// Every public/vision/sticker-*.svg is 500 x 560 and drawn for the same face: eyes at (200, 360)
+// Every public/vision/sticker-<id>.webp is 1000 x 1120, twice the size used here, and drawn for the
+// same face: in a picture of 500 x 560 the eyes are at (200, 360)
 // and (300, 360), nose tip at (250, 415), top of the head near y = 180.
 const EYES = [250, 360],
   NOSE = [250, 415],
@@ -61,12 +62,14 @@ export function createStickers(video, onFail) {
       const picture = new Image()
       picture.onload = () => {
         if (id !== next) return
-        // an SVG would be drawn from scratch for every frame
+        // shrunk well once: the browser's quick shrinking for every frame would leave jagged edges
         art = Object.assign(document.createElement('canvas'), { width: 500, height: 560 })
-        art.getContext('2d').drawImage(picture, 0, 0, 500, 560)
+        const ctx = art.getContext('2d')
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(picture, 0, 0, 500, 560)
       }
       picture.onerror = () => id === next && fail('picture ' + next)
-      picture.src = base + 'sticker-' + next + '.svg'
+      picture.src = base + 'sticker-' + next + '.webp'
       if (running) return
       waiting = true // until the model is there
       worker = new Worker(base + 'face.js')
