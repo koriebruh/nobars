@@ -265,6 +265,7 @@ export function createLooks({ rtc, notify, tile, popover }) {
       refresh = mount(popover)
     }
     update()
+    popover.querySelector('[role=tab][aria-selected=true]').focus({ preventScroll: true })
   })
   addEventListener('nobar:devices', update)
   addEventListener('resize', update)

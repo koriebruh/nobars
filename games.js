@@ -322,7 +322,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
     },
   }
   // the server's text with the person it is about filled in
-  const aboutTurn = () => g.card.text.replace('{}', nameOf(g.turn).replace('Kamu', 'kamu'))
+  const aboutTurn = () => g.card.text.replace('{}', () => turnName()) // a function: a name may hold $&
   const myTurn = () => g.turn?.uid === g.me
   const question = () => (g.game === 'pilih' ? 'Kamu tim mana?' : aboutTurn())
   const hint = () =>

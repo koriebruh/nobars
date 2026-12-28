@@ -178,6 +178,47 @@ try {
   await ayu.context().close()
   step('the admin is not asked; joining by link and a damaged link')
 
+  // ---- a full storage: a word about it, not a dead button
+  const full = await person()
+  await full.goto(base)
+  await full.evaluate(() => {
+    let text = 'x'.repeat(1e6)
+    for (let n = 0; text; n++)
+      try {
+        localStorage['fill' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await full.fill('#myName', 'Dodi')
+  await full.click('#createRoom')
+  assert.match(await message(full, '#myName'), /penuh/)
+  await full.evaluate(() => {
+    localStorage.removeItem('fill0')
+    localStorage.nobarName = 'Dodi'
+    for (let text = 'x'.repeat(1e6), n = 0; text; n++)
+      try {
+        localStorage['more' + n] = text
+      } catch {
+        text = text.slice(0, text.length >> 1)
+      }
+  })
+  await full.reload()
+  await full.click('#createRoom')
+  await connected(full)
+  // a choice that cannot be kept still counts now
+  await full.click('#me')
+  await full.fill('#content input', 'Dodi Nama Panjang Sekali')
+  await full.click('#content button')
+  await until(async () => full.sent.some((s) => s.includes('Dodi Nama Panjang Sekali')), 'the new name is sent')
+  await full.locator('dialog[open]').waitFor({ state: 'detached' })
+  await full.click('#boothOpen')
+  await full.click('#booth [data-tab=frame]')
+  await full.locator('#booth .boothThemes button').nth(3).click()
+  assert.equal(await full.locator('#booth .boothThemes button').nth(3).getAttribute('aria-pressed'), 'true')
+  await full.context().close()
+  step('a full storage is explained, and somebody with a name still gets in')
+
   // ---- photo booth
   const cici = await person({ name: 'Cici' })
   await cici.goto(base)

@@ -11,6 +11,7 @@ import { createGames } from './games'
 import { setupDevices } from './devices'
 import { createLooks } from './looks'
 import { stickers } from './scenes'
+import { remember } from './storage'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
@@ -139,7 +140,8 @@ function edit(room) {
     if (!value) return
     if (room) send({ type: 'title', title: value })
     else {
-      localStorage.nobarName = name = value
+      name = value
+      remember('nobarName', name)
       profile()
       render()
     }
@@ -408,7 +410,7 @@ $('#settings').onclick = () => {
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
   if ($('#buzz')) {
     $('#buzz').checked = localStorage.nobarBuzz !== '0'
-    $('#buzz').onchange = (e) => (localStorage.nobarBuzz = e.target.checked ? '1' : '0')
+    $('#buzz').onchange = (e) => remember('nobarBuzz', e.target.checked ? '1' : '0')
   }
   $('#rename').onclick = () => edit(false)
 }
@@ -423,6 +425,7 @@ for (const kind of ['mic', 'cam'])
     await mountDevices.menu(deviceMenu, kind)
     deviceMenu.style.left =
       Math.max(8, Math.min(anchor.left - 60, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
+    focusMenu()
   }
 function exit(title) {
   done = true
@@ -438,6 +441,11 @@ function exit(title) {
     title,
     '<button class="primary">Buat ruang baru</button><button class="secondary">Gabung lagi</button>',
   )
+  if (booth.unsaved()) {
+    const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Unduh foto booth' })
+    b.onclick = booth.save
+    content.append(b)
+  }
   $('#content .primary').onclick = newRoom
   $('#content .secondary').onclick = () => location.reload()
   $('#close').hidden = true
@@ -1058,6 +1066,14 @@ let asked = !!waited,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
+let spare
+function seat(id) {
+  try {
+    return (localStorage[id] ??= randomId())
+  } catch {
+    return (spare ??= randomId()) // a full storage: the seat lasts as long as this page
+  }
+}
 function connect() {
   if (done) return
   unanswered = 0
@@ -1075,7 +1091,7 @@ function connect() {
       creator: sessionStorage['create-' + key] === '1' ? sessionStorage[creatorKey] : undefined,
       // one seat per person and browser, so a new or reloaded tab never shows up twice
       // the admin page leaves a seat of its own in the tab it opens (demo server only)
-      token: (!server && sessionStorage['admin-' + key]) || (localStorage[id] ??= randomId()),
+      token: (!server && sessionStorage['admin-' + key]) || seat(id),
       tab: tabId,
       vp8: needsVp8(),
       // an automatic retry takes over its own dead socket, but never the seat of a newer tab,
@@ -1406,7 +1422,7 @@ function tileMenu(tile, x, y) {
     menuButton(local.cam ? 'Matikan kamera' : 'Nyalakan kamera', () => rtc.toggleCam())
     const mirrored = localStorage.nobarMirror !== '0'
     menuButton(mirrored ? 'Jangan cerminkan videoku' : 'Cerminkan videoku', () => {
-      localStorage.nobarMirror = mirrored ? '0' : '1'
+      remember('nobarMirror', mirrored ? '0' : '1')
       $('#local').style.transform = mirrored ? 'none' : 'scaleX(-1)'
     })
     menuButton('Ganti nama', () => edit(false))
@@ -1440,11 +1456,16 @@ function tileMenu(tile, x, y) {
     })
   showMenu(x, y)
 }
+// the menu is at the end of the page: a keyboard would never reach it. Escape goes back by itself.
+function focusMenu() {
+  if (deviceMenu.matches(':popover-open')) deviceMenu.querySelector('button, input, select')?.focus({ preventScroll: true })
+}
 function showMenu(x, y) {
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
   deviceMenu.style.top = Math.max(8, Math.min(y, innerHeight - deviceMenu.offsetHeight - 8)) + 'px'
+  focusMenu()
 }
 function wireMenu(tile) {
   const more = tile.querySelector('.expand')
@@ -1471,7 +1492,7 @@ const booth = photoBooth({
   notify,
   mountLooks: looks.mount,
   setMirror: (on) => {
-    localStorage.nobarMirror = on ? '1' : '0'
+    remember('nobarMirror', on ? '1' : '0')
     $('#local').style.transform = on ? 'scaleX(-1)' : 'none'
   },
   faces: () => [

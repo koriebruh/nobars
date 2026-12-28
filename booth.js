@@ -3,6 +3,7 @@
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
 import { cardDate } from './jadian.js'
+import { remember } from './storage.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -24,7 +25,7 @@ export function photoBooth({
   const root = document.createElement('div')
   root.id = 'booth'
   root.hidden = true
-  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth">
+  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth" tabindex="-1">
     <div class="boothStage"><canvas></canvas></div>
     <div class="boothSide">
       <h2>Photo booth</h2>
@@ -664,7 +665,7 @@ export function photoBooth({
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
-        localStorage.nobarBoothCount = n
+        remember('nobarBoothCount', n)
         settle()
       })
       // photos already taken belong to this count
@@ -674,7 +675,8 @@ export function photoBooth({
       if (!key.endsWith('-' + total)) continue
       const name = key.slice(0, key.lastIndexOf('-'))
       const b = choice(q('.boothThemes'), '', name === theme, () => {
-        theme = localStorage.nobarBooth = name
+        theme = name
+        remember('nobarBooth', name)
       })
       // a tiny picture of the frame, from the same files the card is drawn with
       const thumb = document.createElement('span')
@@ -736,7 +738,7 @@ export function photoBooth({
     for (const n of timers)
       choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
         seconds = n
-        localStorage.nobarBoothTimer = n
+        remember('nobarBoothTimer', n)
       })
     const inside = new Set()
     for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)
@@ -880,9 +882,26 @@ export function photoBooth({
     unsaved = false
   }
 
+  // the room under the booth cannot be seen, so the keyboard does not go there either
+  let before
+  function behind(on) {
+    if (on) before = document.activeElement
+    for (const el of document.querySelectorAll('main, footer, #games, #dockHandle')) el.inert = on
+    if (on) q('.boothCard').focus({ preventScroll: true })
+    else (before?.isConnected && before !== document.body ? before : document.querySelector('#boothOpen')).focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', (e) => {
+    // an open dialog or menu lies on top and takes it first
+    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open')) close()
+  })
+  // photos exist nowhere else until they are downloaded or in the album
+  const atRisk = () => unsaved && complete()
+  addEventListener('beforeunload', (e) => atRisk() && e.preventDefault())
+
   async function open() {
     if (!root.hidden) return
     root.hidden = false
+    behind(true)
     controls()
     if (!Object.keys(layouts).length)
       layouts = await fetch('booth/layout.json')
@@ -914,7 +933,10 @@ export function photoBooth({
     dropCutter()
     trouble = false
     art.clear()
-    root.hidden = true
+    if (!root.hidden) {
+      root.hidden = true
+      behind(false)
+    }
     clearInterval(timer)
   }
 
@@ -978,7 +1000,7 @@ export function photoBooth({
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
-  const keeping = album.mount(q('.boothKeep'), render)
+  const keeping = album.mount(q('.boothKeep'), render, (kept) => (unsaved = !kept))
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -1096,6 +1118,8 @@ export function photoBooth({
     generation = 0
   return {
     open,
+    unsaved: atRisk,
+    save: () => q('[data-do=save]').click(),
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++

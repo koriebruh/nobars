@@ -113,7 +113,8 @@ function sure(button, text, act) {
     delete button.dataset.sure
     button.textContent = label
   }
-  button.onclick = () => {
+  button.onclick = (e) => {
+    if (e.detail > 1) return // the other half of a double click is no answer
     if (button.dataset.sure) return calm(), act()
     button.dataset.sure = '1'
     button.textContent = text
@@ -187,7 +188,8 @@ export function createAlbum({ modal, notify }) {
   // The row under a finished card in the booth. `render` gives { blob, name, bare }; `show` is told
   // whenever the booth redraws: [id, ...what the card is made of] once it is complete, and whether the
   // row is on screen.
-  function mount(box, render) {
+  // `saved` hears whether the card on screen is in the album.
+  function mount(box, render, saved) {
     const button = make('button', { type: 'button', className: 'secondary' }),
       look = make('button', { type: 'button', className: 'boothLink' }, 'Lihat Kenangan')
     let now, kept, tried, timer
@@ -209,6 +211,7 @@ export function createAlbum({ modal, notify }) {
           if (!file || file.bare) throw problem('Bingkainya gagal dimuat, jadi kartunya belum disimpan. Coba lagi.')
           await save({ ...file, id: made[0] })
           kept = made
+          if (same(made, now)) saved(true)
           notify('Kartu disimpan di Kenangan.')
         } catch (error) {
           notify(words(error))
@@ -224,8 +227,9 @@ export function createAlbum({ modal, notify }) {
       else timer = setTimeout(keep, 1200)
     }
     forget = (id) => {
-      if (id !== undefined && kept?.[0] !== id) return
+      if (!kept || (id !== undefined && kept[0] !== id)) return
       kept = undefined
+      saved(false)
       label()
     }
     button.onclick = keep
