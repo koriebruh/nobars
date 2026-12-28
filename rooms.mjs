@@ -229,6 +229,7 @@ function join(s, key, token) {
     peers: [...room.members].map((c) => c.info),
     max: limits.users,
     noBrowser: !room.allowBrowser,
+    noSearch: !searchYouTube,
     ...off,
     now: Date.now(),
     iceServers,
@@ -357,7 +358,7 @@ function join(s, key, token) {
           return reply([], 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
         searchYouTube(q).then(
           (items) => reply(items),
-          () => reply([], 'Pencarian YouTube gagal. Coba lagi atau buka lewat browser.'),
+          () => reply([], 'Pencarian YouTube gagal. Coba lagi' + (room.allowBrowser ? ' atau buka lewat browser.' : ', atau tempel link videonya.')),
         )
       }
       if (type === 'ytfail' && control && /^yt:[\w-]{11}$/.test(m.src)) {
