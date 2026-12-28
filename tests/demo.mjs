@@ -14,7 +14,8 @@ import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'https://nobars.vercel.app'
-const local = 'http://127.0.0.1:8787'
+const port = process.env.WORKER_PORT || '8787'
+const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
 const temp = mkdtempSync(join(tmpdir(), 'nobars-demo-'))
 const shots = process.env.SHOTS
@@ -43,12 +44,12 @@ await build({
 let wrangler, browser
 const vars = join(root, '.dev.vars')
 async function startServer() {
-  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  assert.ok(!(await fetch(local).catch(() => null)), `port ${port} is in use`)
   writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
   // its own state, so earlier rooms, limits and settings do not leak in
   wrangler = spawn(
     'npx',
-    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
+    ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
     { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
   )
   let log = ''

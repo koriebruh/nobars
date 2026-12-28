@@ -13,7 +13,8 @@ import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'http://localhost:3302'
-const local = 'http://127.0.0.1:8787'
+const port = process.env.WORKER_PORT || '8787'
+const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
 const temp = mkdtempSync(join(tmpdir(), 'nobars-locked-'))
 const vars = join(root, '.dev.vars')
@@ -101,13 +102,13 @@ const shot = (page, name) => shots && page.screenshot({ path: `${shots}/locked-$
 const noBrowser = 'Browser bersama belum ada'
 
 try {
-  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  assert.ok(!(await fetch(local).catch(() => null)), `port ${port} is in use`)
   assert.ok(!(await fetch(site).catch(() => null)), 'port 3302 is in use')
   writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
   ownsVars = true
   start(
     'npx',
-    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state'), '--var', `WEB_ORIGIN:${site}`],
+    ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', join(temp, 'state'), '--var', `WEB_ORIGIN:${site}`],
     { WRANGLER_SEND_METRICS: 'false' },
   )
   start(process.execPath, ['server.mjs'], { PORT: '3302' })
@@ -125,7 +126,7 @@ try {
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--auto-select-tab-capture-source-by-title=Nobar'],
   })
 
-  const demo = await bundle('ws://127.0.0.1:8787')
+  const demo = await bundle('ws://127.0.0.1:' + port)
   const host = await open(demo, site)
   const phone = await open(demo, await invitation(host), devices['iPhone 13'])
   const pages = [

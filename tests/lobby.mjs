@@ -78,7 +78,8 @@ const errors = []
 async function person({ name, now, app, ...options } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, bypassCSP: !!app, ...options })
   ctx.setDefaultTimeout(15000)
-  if (name) await ctx.addInitScript((name) => (localStorage.nobarName ??= name), name)
+  // about:blank has no storage
+  if (name) await ctx.addInitScript((name) => location.origin !== 'null' && (localStorage.nobarName ??= name), name)
   if (app) await ctx.route('**/app.js', (route) => route.fulfill({ path: app, contentType: 'text/javascript' }))
   const page = await ctx.newPage()
   if (now) await page.clock.install({ time: now })
