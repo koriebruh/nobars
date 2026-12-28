@@ -222,6 +222,7 @@ export function createCutter() {
       ctx.drawImage(small, 0, 0, picture.width, picture.height)
       ctx.globalCompositeOperation = 'source-in'
       ctx.drawImage(source, 0, 0)
+      small.width = 0 // phones are slow to give canvas memory back by themselves
       return { picture, top, middle: sum / count / width }
     },
   }
