@@ -6,7 +6,7 @@
 // for a picture that does not stutter.
 
 import { createFilter } from './filters.js'
-import { createStickers } from './stickers.js'
+import { createMender, createStickers } from './stickers.js'
 
 const base = new URL('.', import.meta.url).href
 const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height })
@@ -186,11 +186,13 @@ export async function createEffect(track, { mode, filter, sticker, onFail, onSti
 // Cuts people out of single pictures, for the shared background of the photo booth.
 export function createCutter() {
   const worker = new Worker(base + 'worker.js?still'),
+    mender = createMender(),
     jobs = []
   let dead
   function stop(error = Error('stopped')) {
     dead = error
     worker.terminate()
+    mender.stop()
     for (const job of jobs.splice(0)) job.reject(error)
   }
   worker.onerror = (e) => stop(Error(e.message || 'worker'))
@@ -202,8 +204,8 @@ export function createCutter() {
   return {
     stop,
     // The person in a canvas, with where the top and the middle of them are (0 to 1); null when
-    // nobody is found. The canvas itself is left alone.
-    async cut(source) {
+    // nobody is found. The canvas itself is left alone. `sticker` is the add-on they wear in it.
+    async cut(source, sticker) {
       // larger than for the live camera: a finer mask leaves no steps along the edge
       const small = canvas(512, Math.round((512 * source.height) / source.width))
       small.getContext('2d').drawImage(source, 0, 0, small.width, small.height)
@@ -233,6 +235,15 @@ export function createCutter() {
       ctx.drawImage(small, 0, 0, picture.width, picture.height)
       ctx.globalCompositeOperation = 'source-in'
       ctx.drawImage(source, 0, 0)
+      // ears and hats reach higher than the person
+      if (await mender.mend(ctx, source, sticker)) {
+        small.width = 64 // also empties it
+        const look = small.getContext('2d')
+        look.drawImage(picture, 0, 0, small.width, small.height)
+        const { data } = look.getImageData(0, 0, small.width, small.height),
+          first = data.findIndex((alpha, i) => i % 4 === 3 && alpha > 127)
+        top = Math.min(top, Math.floor(first / 4 / small.width) / small.height)
+      }
       small.width = 0 // phones are slow to give canvas memory back by themselves
       return { picture, top, middle: sum / count / width }
     },

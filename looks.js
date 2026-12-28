@@ -2,8 +2,9 @@
 // chosen by their picture. createLooks() makes the popover of the camera tile; its mount() puts the
 // same content anywhere else.
 import { createFilter, filters } from './filters'
+import { stickers } from './scenes'
 
-export const backgrounds = [
+const backgrounds = [
   ['', 'Asli'],
   ['blur', 'Buram'],
   ['#00b140', 'Green screen'],
@@ -13,33 +14,9 @@ export const backgrounds = [
   ['#fffaf0', 'Tanpa latar'],
   ['custom', 'Foto sendiri'],
 ]
-// face add-ons, drawn from public/vision/sticker-<id>.webp, with a small -thumb.webp for the picker
-export const stickers = [
-  ['', 'Tanpa'],
-  ['cat', 'Kucing'],
-  ['bunny', 'Kelinci'],
-  ['puppy', 'Puppy'],
-  ['bear', 'Beruang'],
-  ['blush', 'Merona'],
-  ['freckles', 'Pipi love'],
-  ['hearts', 'Hati'],
-  ['sparkle', 'Kilau'],
-  ['flowers', 'Bunga'],
-  ['butterfly', 'Kupu-kupu'],
-  ['tiara', 'Tiara'],
-  ['bow', 'Pita'],
-  ['heartglasses', 'Kacamata love'],
-  ['glasses', 'Kacamata'],
-  ['strawberry', 'Stroberi'],
-  ['frog', 'Kodok'],
-  ['halo', 'Malaikat'],
-  ['party', 'Pesta'],
-  ['santa', 'Santa'],
-  ['clown', 'Badut'],
-]
 
 // Lets the user use their own picture as the backdrop. It is shrunk and kept on this device only.
-export function chooseBackdrop(notify) {
+function chooseBackdrop(notify) {
   return new Promise((done) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' })
     input.oncancel = () => done(false)
@@ -138,7 +115,7 @@ export function createLooks({ rtc, notify, tile, popover }) {
     )
     for (const [i, kind] of kinds.entries()) {
       const tab = make('button', '', { type: 'button', role: 'tab', id: id + 'tab' + i, textContent: kind.name }),
-        grid = make('div', 'looksGrid ' + kind.name.toLowerCase(), { role: 'tabpanel', id: id + 'panel' + i })
+        grid = make('div', 'looksGrid ' + kind.name.toLowerCase(), { role: 'tabpanel', id: id + 'panel' + i, tabIndex: -1 })
       tab.setAttribute('aria-controls', grid.id)
       grid.setAttribute('aria-labelledby', tab.id)
       tab.onclick = () => show(i)

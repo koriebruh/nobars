@@ -14,12 +14,8 @@ const SHOT = [800, 600],
 export function photoBooth({
   send,
   faces,
-  turnOnCamera,
   setMirror,
-  backgrounds,
-  chooseBackdrop,
-  effect,
-  setEffect,
+  mountLooks,
   icon,
   notify,
 }) {
@@ -50,12 +46,8 @@ export function photoBooth({
         </section>
         <section data-pane="camera">
           <video class="boothMe" muted autoplay playsinline hidden></video>
-          <div role="group"><span>Kameraku</span><div class="boothCam">
-            <button type="button" data-do="camera">Nyalakan kamera</button>
-            <button type="button" data-do="mirror">Cermin</button>
-          </div></div>
-          <div role="group"><span>Latar aku</span><div class="boothBacks"></div></div>
-          <p class="boothHint" aria-live="polite"></p>
+          <button type="button" class="secondary boothMirror" data-do="mirror">Cermin</button>
+          <div class="boothLooks"></div>
         </section>
       </div>
       <div class="boothFoot">
@@ -91,7 +83,7 @@ export function photoBooth({
     count = q('.count'),
     art = new Map()
   for (const b of root.querySelectorAll('.boothClose')) b.append(icon('x'))
-  // a little room behind the camera, for telling the backgrounds apart without reading
+  // for telling the backgrounds apart without reading
   const person = '<svg viewBox="0 0 64 48"><circle cx="32" cy="19" r="10"/><path d="M12 48c2-14 9-19 20-19s18 5 20 19z"/></svg>'
 
   let theme = localStorage.nobarBooth || 'love',
@@ -125,7 +117,7 @@ export function photoBooth({
     step = null,
     session = null,
     pace = 3,
-    applying = false,
+    refreshLooks,
     busy = false,
     making = false,
     unsaved = false,
@@ -347,7 +339,7 @@ export function photoBooth({
         if (held || mine !== cutter) break
         if (!filming(person)) continue
         const [{ still }] = freeze([person], 360),
-          found = await cut(still),
+          found = await cut(still, person.sticker),
           old = cuts.get(person.id)
         still.width = 0
         if (mine !== cutter) break
@@ -395,7 +387,7 @@ export function photoBooth({
         if (person.still && !failed && mine === run)
           try {
             const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), until - performance.now())))
-            cut = await Promise.race([loadCutter().then((c) => c.cut(person.still)), late])
+            cut = await Promise.race([loadCutter().then((c) => c.cut(person.still, person.sticker)), late])
           } catch (error) {
             failed = error
             // a slow first download goes on, for the next photo
@@ -663,7 +655,7 @@ export function photoBooth({
       scrolled = list.scrollTop,
       focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
       spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
-    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Scenes', 'Backs', 'Timers'])
+    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Scenes', 'Timers'])
       q('.booth' + box).replaceChildren()
 
     for (const n of counts) {
@@ -726,47 +718,17 @@ export function photoBooth({
 
     sceneHint()
 
-    const camera = q('[data-do=camera]'),
-      mirror = q('[data-do=mirror]')
-    camera.textContent = me?.on ? 'Kamera nyala' : 'Nyalakan kamera'
-    camera.setAttribute('aria-pressed', !!me?.on)
-    camera.disabled = busy || !!me?.on
+    const mirror = q('[data-do=mirror]')
     mirror.setAttribute('aria-pressed', !!me?.mirrored)
     mirror.textContent = me?.mirrored ? 'Cermin: ya' : 'Cermin: tidak'
-    for (const [mode, text] of backgrounds) {
-      const pressed = mode === effect()
-      const b = choice(q('.boothBacks'), '', pressed, async () => {
-        // the upload is asked for when there is none yet, or when tapped again to change it
-        if (mode === 'custom' && (pressed || !localStorage.nobarBackdrop) && !(await chooseBackdrop())) return
-        applying = !!mode && !!me?.on
-        const applied = setEffect(mode)
-        update()
-        await applied
-        applying = false
-        update()
-      })
-      b.className = 'boothSwatch'
-      const look = Object.assign(document.createElement('i'), { innerHTML: person, ariaHidden: 'true' })
-      look.dataset.back = mode.startsWith('#') ? 'color' : mode || 'none'
-      if (mode.startsWith('#')) look.style.background = mode
-      if (mode === 'custom' && localStorage.nobarBackdrop)
-        look.style.backgroundImage = 'url(' + localStorage.nobarBackdrop + ')'
-      else if (mode === 'custom') look.innerHTML = '+'
-      b.append(look, text)
-    }
     // the own camera, so a background can be judged right where it is picked
     const mine = q('.boothMe'),
       stream = me?.on && tab === 'camera' ? me.video.srcObject : null
     mine.hidden = !stream
     if (mine.srcObject !== stream) mine.srcObject = stream
     mine.style.transform = me?.mirrored ? 'scaleX(-1)' : ''
-    q('.boothHint').textContent = applying
-      ? 'Memuat efek…'
-      : me?.on
-      ? effect() === 'custom'
-        ? 'Tap "Foto sendiri" lagi buat ganti gambarnya.'
-        : 'Latar ikut kelihatan di video call kamu.'
-      : 'Pilihan latar dipakai begitu kamera nyala.'
+    // filled on first use; it draws from the camera, so only while it is seen
+    if (tab === 'camera') (refreshLooks ??= mountLooks(q('.boothLooks')))()
 
     for (const n of timers)
       choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
@@ -931,7 +893,7 @@ export function photoBooth({
       abandoned()
       follow()
       const now = faces()
-        .map((f) => f.id + f.name + f.on + f.mirrored)
+        .map((f) => f.id + f.name + f.on + f.mirrored + (f.self ? f.video.srcObject?.id : ''))
         .join()
       if (now !== known) {
         // a box whose people all left would quietly fill with everyone else
@@ -1028,7 +990,6 @@ export function photoBooth({
       reveal()
     }
   for (const b of root.querySelectorAll('[data-do=close]')) b.onclick = close
-  q('[data-do=camera]').onclick = turnOnCamera
   q('[data-do=mirror]').onclick = () => {
     setMirror(!faces().find((f) => f.self).mirrored)
     update()

@@ -1,5 +1,5 @@
 import { filters } from './filters'
-import { stickers } from './looks'
+import { stickers } from './scenes'
 
 // Fixed transceiver order, identical on both peers
 const slots = ['mic', 'cam', 'screen', 'screenAudio']
@@ -195,7 +195,10 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   const saved = (key, list) => list.find(([id]) => id === localStorage[key])?.[0] || ''
   const sticker = () => saved('nobarSticker', stickers)
   const filter = () => saved('nobarFilter', filters)
-  let fx
+  let fx,
+    stickerBroken = false
+  // the add-on that friends see right now
+  const worn = () => (local.cam && fx?.track === local.cam && !stickerBroken ? sticker() : '')
   // The chosen background does not work: the room behind the person must not be sent until they
   // say so themselves. A camera whose background still runs (switching device failed) stays on.
   const roomShown = () =>
@@ -211,7 +214,12 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   async function dressed(media) {
     const raw = media.getVideoTracks()[0],
       mode = effect(),
-      stickerFailed = () => notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
+      stickerFailed = () => {
+        stickerBroken = true
+        changed()
+        notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
+      }
+    stickerBroken = false
     if (!raw || (!mode && !filter() && !sticker())) return media
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
@@ -265,7 +273,12 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     // the same track is kept unless a background or all processing is switched on or off
     const running = fx?.track === local.cam,
       wanted = effect() || filter() || sticker()
-    if (running && wanted && fx.hidesRoom === !!effect()) return fx.change(effect(), filter(), sticker())
+    if (running && wanted && fx.hidesRoom === !!effect()) {
+      if (key === 'nobarSticker') stickerBroken = false
+      fx.change(effect(), filter(), sticker())
+      if (key === 'nobarSticker') changed()
+      return
+    }
     if (!running && !wanted) return
     const id = local.cam.getSettings().deviceId
     const ok = await replace('cam', () => open('cam', id), 'Kamera gagal dibuka ulang.')
@@ -614,5 +627,6 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     camera: () => local.cam?.raw ?? local.cam,
     setSticker: (id) => decorate('nobarSticker', id),
     sticker,
+    worn,
   }
 }
