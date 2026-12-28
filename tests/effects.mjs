@@ -169,6 +169,19 @@ try {
   assert.ok(await lightsOff(a), 'the camera is still open')
   step('a background that fails to load keeps the camera off')
 
+  // 1b. leaving while the background still loads
+  const leaver = await open(base, { nobarEffect: 'blur' })
+  await leaver.route('**/vision/worker.js', () => {}) // never answers
+  await leaver.click('#cam')
+  await leaver.waitForFunction(() => window.opened.length)
+  await leaver.waitForTimeout(500)
+  await leaver.click('#leave')
+  await leaver.click('#content button')
+  await leaver.waitForTimeout(300)
+  assert.ok(await lightsOff(leaver), 'the camera stays on after leaving')
+  await leaver.context().close()
+  step('leaving while a background loads turns the camera off')
+
   // 2. only the explicit choice shows the real camera
   await a.getByRole('button', { name: 'Tampilkan kamera asli' }).click()
   await seesCamera(b)

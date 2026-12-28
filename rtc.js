@@ -194,7 +194,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   let backdrop = localStorage.nobarEffect || '',
     ornament = saved('nobarSticker', stickers),
     tone = saved('nobarFilter', filters),
-    fx
+    fx,
+    fitting // the camera that waits for its effects, not in `local` yet
   const effect = () => backdrop,
     sticker = () => ornament,
     filter = () => tone
@@ -220,6 +221,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
         notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
       }
     if (!raw || (!mode && !filter() && !sticker())) return media
+    fitting = raw
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
       const made = await createEffect(raw, {
@@ -559,6 +561,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
 
   function stop() {
     generation++
+    fitting?.stop() // its light must not stay on while a model loads for a room that was left
     stopScreen()
     set('mic', null)
     set('cam', null)
