@@ -308,7 +308,23 @@ export function createGames({ send, icon, notify, myName, people }) {
     return g.game === 'berani' ? myTurn() : !g.revealed && g.mine === undefined
   }
 
+  // a button replaced between press and release would swallow the click: a friend's answer waits for it
+  let pressing = false,
+    late = false
+  root.addEventListener('pointerdown', () => (pressing = true))
+  for (const type of ['pointerup', 'pointercancel'])
+    addEventListener(type, () => {
+      if (!pressing) return
+      // after the click, which on a touch screen comes a moment after the release
+      setTimeout(() => {
+        pressing = false
+        if (late) render()
+      }, 60)
+    })
+
   function render() {
+    late = pressing
+    if (late) return
     const result_ = g?.phase === 'end' && playing() && closed !== g.id
     const invited = live() && !playing()
     const slim = !open && invited && declined !== g.id

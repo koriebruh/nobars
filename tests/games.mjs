@@ -26,6 +26,7 @@ async function open(url, name, options = {}) {
     }
   }, name)
   const page = await ctx.newPage()
+  pages.push(page)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
   if (await page.locator('#createRoom:visible').count()) await page.click('#createRoom')
@@ -70,6 +71,7 @@ const start = async (page, game, mode = 'pasangan') => {
   await page.click(key('start-' + game))
 }
 
+const pages = []
 try {
   const a = await open(base, 'Rani')
   const b = await open(a.url(), 'Bima', phone)
@@ -127,8 +129,19 @@ try {
   step('a reload keeps the seat and the secret')
   for (let n = 3; n <= 10; n++) {
     await a.getByText(n + '/10').waitFor()
-    await a.click(key('pick-0'))
-    await b.click(key('pick-0'))
+    if (n === 3) {
+      // the friend's answer arrives while the mouse button is down: the click still counts
+      await a.hover(key('pick-0'))
+      await a.mouse.down()
+      await b.click(key('pick-0'))
+      await a.waitForFunction(() => JSON.parse(window.frames_.filter((f) => f.includes('"type":"game"')).at(-1)).play.players[1].done)
+      await a.waitForTimeout(100)
+      await a.mouse.up()
+      await text(a, 'Sehati!')
+    } else {
+      await a.click(key('pick-0'))
+      await b.click(key('pick-0'))
+    }
     if (n % 2) await a.click(key('next'))
     else await b.click(key('next'))
   }
@@ -182,6 +195,7 @@ try {
   assert.match(await a.textContent('.gameAsk'), /kamu/)
   await tidy(a, 'kenal')
   await tidy(b, 'phone-kenal')
+  assert.ok(await b.evaluate(() => { const h = document.querySelector('#games h2'); return h.scrollWidth <= h.clientWidth }), 'the title is cut off')
   await a.click(key('skip'))
   await b.waitForFunction(() => JSON.parse(window.frames_.at(-1)).play?.step === 2)
   await a.click(key('pick-1'))
@@ -218,6 +232,7 @@ try {
   await tidy(b, 'phone-berani-end')
   step('truth or dare takes turns, and cards can be swapped')
   for (const p of [a, b]) await p.click(key('other'))
+  for (const p of [a, b]) await p.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
   await start(a, 'cerita')
   await b.click(key('join'))
   await b.click(key('pick-2'))
@@ -284,6 +299,10 @@ try {
 
   assert.deepEqual(errors, [])
   console.log('Games passed')
+} catch (e) {
+  for (const p of pages)
+    if (!p.isClosed()) console.log(await p.evaluate(() => [document.querySelector('#games').innerText, window.frames_?.filter((f) => f.includes('"type":"game"')).at(-1)]).catch(String))
+  throw e
 } finally {
   await browser.close()
 }
