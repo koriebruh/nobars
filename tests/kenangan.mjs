@@ -363,6 +363,30 @@ async function home() {
   const a = await enter(base),
     b = await enter(a.url(), { reducedMotion: 'reduce' })
   await a.waitForSelector('.peer')
+  // the new button in the chat header, next to the longest name a room can have
+  await a.click('#room')
+  await a.fill('#content input', 'Nonton maraton bareng malam minggu y')
+  await a.click('#content button')
+  for (const [width, height] of [[360, 740], [844, 390], [1366, 768]]) {
+    await a.setViewportSize({ width, height })
+    if (await a.evaluate(() => document.body.classList.contains('closed'))) await a.click('#chat')
+    assert.deepEqual(await a.evaluate(() => [...document.querySelectorAll('aside button')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width && el.checkVisibility() && (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight)
+    }).map((el) => el.id || el.title).concat(document.documentElement.scrollWidth > innerWidth ? 'sideways' : [])), [], width + ' px')
+  }
+  // a phone on its side with a video has little room: still an animation, over no control
+  await a.click('#source')
+  await a.click('#demo')
+  await a.setViewportSize({ width: 844, height: 390 })
+  const friend = await a.evaluate(() => document.querySelector('.peer').id.slice(5))
+  await a.evaluate((from) => window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' }), friend)
+  await a.locator('.sayang.slim').waitFor()
+  assert.deepEqual(await uncovered(a), [])
+  await sleep(1200)
+  if (shots) await a.screenshot({ path: shots + '/hug-sideways.png' })
+  await gone(a)
+  await a.setViewportSize({ width: 1366, height: 768 })
   await a.click('#ideas')
   await ready(a)
   const idea = await a.locator('.idea').textContent()
@@ -458,6 +482,17 @@ async function album() {
   assert.equal(png.subarray(1, 4).toString(), 'PNG')
   const wide = await page.evaluate(() => document.querySelector('.albumCard').width)
   assert.ok(png.readUInt32BE(16) >= wide && wide > 200)
+  // a message is seen in front of the album, not behind it
+  await page.evaluate(() => ((window.open_ = IDBFactory.prototype.open), (IDBFactory.prototype.open = () => { throw Error('x') })))
+  await page.getByRole('button', { name: 'Hapus', exact: true }).click()
+  await page.getByRole('button', { name: 'Yakin hapus?' }).click()
+  await page.locator('dialog #toast', { hasText: 'Album nggak bisa dibuka' }).waitFor()
+  assert.ok(await page.evaluate(() => {
+    const r = document.querySelector('#toast').getBoundingClientRect()
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id === 'toast' && r.bottom <= innerHeight
+  }), 'the message cannot be read')
+  await page.evaluate(() => (IDBFactory.prototype.open = window.open_))
+  await sleep(4100)
   await page.getByRole('button', { name: 'Hapus', exact: true }).click()
   assert.ok(await page.locator('.albumCard').count(), 'one press only asks')
   await page.getByRole('button', { name: 'Yakin hapus?' }).click()

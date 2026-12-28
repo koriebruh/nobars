@@ -23,12 +23,13 @@ all('[data-i]').forEach((i) => i.replaceWith(icon(i.dataset.i)))
 const dialog = $('dialog'),
   content = $('#content'),
   toast = $('#toast')
-// nothing outside the element that fills the screen is seen
+// an open dialog, or the element that fills the screen, hides everything outside it
 function toastHome() {
-  const home = document.fullscreenElement || document.body
+  const home = dialog.open ? dialog : document.fullscreenElement || document.body
   if (toast.parentNode !== home) home.append(toast)
 }
 document.addEventListener('fullscreenchange', toastHome)
+dialog.addEventListener('close', toastHome)
 let timer
 function notify(text) {
   clearTimeout(timer)
@@ -41,6 +42,7 @@ function modal(title, html) {
   $('dialog > h2').textContent = title
   content.innerHTML = html
   dialog.showModal()
+  toastHome()
 }
 // What this server does not have (shared browser), or its admin switched off. Such a control stays in
 // sight, crossed out by layout.css, and pressing it says why. True when it is not available.

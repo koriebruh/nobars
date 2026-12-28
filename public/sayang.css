@@ -113,6 +113,22 @@
   color: var(--ink);
   font: 400 clamp(16px, 8cqh, 24px) / 1.25 CherryBomb, Grandstander, sans-serif;
 }
+.sayang.slim {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.sayang.slim i {
+  font-size: calc(45cqh * var(--s));
+}
+.sayang.slim .sayangMiddle {
+  font-size: 66cqh;
+}
+.sayang.slim p {
+  margin: 0;
+  padding: 2px 12px;
+  font-size: 15px;
+}
 @keyframes sayangFade {
   0%,
   100% {

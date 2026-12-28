@@ -79,7 +79,9 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     const root = document.fullscreenElement || document.body,
       [top, free] = freeStrip(root),
       height = Math.min(free, 320)
-    if (free < 90) return clear(), false
+    if (free < 34) return clear(), false
+    // symbol and words next to each other: a phone on its side, playing a video
+    layer.classList.toggle('slim', height < 90)
     layer.style.top = top + (free - height) / 2 + 'px'
     layer.style.height = height + 'px'
     if (layer.parentNode !== root) root.append(layer)
