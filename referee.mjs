@@ -4,9 +4,12 @@
 import { randomBytes } from 'node:crypto'
 import { decks } from './questions.js'
 
-// the decks each game draws from; `choice` picks one of them in berani and cerita
+// the decks each game draws from
 const kinds = {
   pilih: ['pilih'],
+  kenal: ['kenal'],
+  berani: ['jujur', 'tantangan'], // the person whose turn it is chooses
+  cerita: ['ringan', 'hangat', 'dalam'], // from light to deep, anybody chooses
 }
 export const modes = ['pasangan', 'teman']
 const rounds = (players) => ({ 3: 9, 4: 8 })[players] || 10 // everybody gets as many turns
@@ -117,12 +120,17 @@ function quit(room, token) {
   const g = room.game,
     p = g?.players.find((p) => p.token === token)
   if (!p || g.phase === 'end') return false
+  if (g.phase === 'play' && g.players.length < 3) {
+    // nobody left to play with: that is the end, and both get to see the result
+    g.left = p.uid
+    finish(room)
+    return true
+  }
   g.players.splice(g.players.indexOf(p), 1)
   g.picks.delete(token)
   if (g.phase === 'lobby') {
     if (!g.players.length) room.game = null
-  } else if (g.players.length < 2) finish(room)
-  else if (g.turn === p && !g.revealed) {
+  } else if (g.turn === p && !g.revealed) {
     g.round-- // their question goes with them
     round(room)
   }
@@ -234,6 +242,7 @@ export function view(room, s) {
     id, game, mode, phase, step, round, total, level, card, revealed, matched, score, cards,
     me: s.info.uid,
     mine: g.picks.get(s.token),
+    left: g.left,
     turn: g.turn && { uid: g.turn.uid, name: g.turn.name },
     same: phase === 'end' ? g.same.slice(0, 3) : undefined,
     best:

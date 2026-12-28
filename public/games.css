@@ -199,6 +199,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.gameOptions.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .gameOption {
   flex-direction: column;
   gap: 3px;
@@ -406,6 +409,14 @@ body:has(#games:not([hidden])).closed main {
   .gameOptions {
     gap: 8px;
   }
+  .gameOptions.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .four .gameOption {
+    min-height: 50px;
+    padding: 5px 8px;
+  }
   .gameOption {
     min-height: 62px;
     font-size: 14px;
@@ -490,6 +501,9 @@ body:has(#games:not([hidden])).closed main {
   .gaming .gameList {
     grid-template-columns: minmax(0, 1fr);
   }
+  .gaming .gameOptions.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .gaming .gameOption {
     min-height: 54px;
     font-size: 14px;
@@ -543,4 +557,66 @@ body:has(#games:not([hidden])).closed main {
   border-radius: 3px;
   background: #ff8fb1;
   box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+/* truth or dare, deep talk: one paper card */
+.gamePaper {
+  justify-self: center;
+  display: grid;
+  gap: 4px;
+  width: min(100%, 640px);
+  padding: 12px 18px 14px;
+  border: 2px solid color-mix(in srgb, var(--paper) 60%, var(--line));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper) 20%, var(--card));
+}
+.gamePaper,
+.gamePaper.jujur {
+  --paper: #9e87ff;
+}
+.gamePaper.tantangan,
+.gamePaper.hangat {
+  --paper: #ffb648;
+}
+.gamePaper.ringan {
+  --paper: #4fd0a5;
+}
+.gamePaper.dalam {
+  --paper: #ff6f9f;
+}
+.gamePaper small {
+  font-size: 12px;
+  font-weight: 750;
+}
+#games .gamePaper p {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.gameBody > .gameModes {
+  justify-self: center;
+  margin: 0;
+}
+.result > img {
+  width: 110px;
+  height: 110px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fresh .gamePaper {
+    animation: gamePop 0.32s cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
+  }
+}
+@media (max-width: 639px) {
+  .gamePaper {
+    padding: 8px 12px 10px;
+  }
+  #games .gamePaper p {
+    font-size: 16px;
+  }
+  .result > img {
+    width: 76px;
+    height: 76px;
+  }
 }

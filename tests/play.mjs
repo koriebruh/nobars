@@ -35,7 +35,7 @@ function started(t, game, tokens = 'bc', mode = 'teman') {
   return [rooms, ...people]
 }
 
-const games = { pilih: ['pilih'] }
+const games = { pilih: ['pilih'], kenal: ['kenal'], berani: ['jujur', 'tantangan'], cerita: ['ringan', 'hangat', 'dalam'] }
 test('every game has 60 or more different cards in each mode, well formed', () => {
   assert.deepEqual(Object.values(games).flat().sort(), Object.keys(decks).sort())
   for (const [game, names] of Object.entries(games)) {
@@ -90,6 +90,126 @@ test('the frames before the reveal are the same whatever was chosen', (t) => {
     return b.got.at(-1)
   })
   assert.equal(seen[0], seen[1])
+})
+
+test('how well do you know me: roles switch, only the guesser scores, the subject may skip', (t) => {
+  const [, a, b] = started(t, 'kenal')
+  const people = { [a.game().me]: a, [b.game().me]: b }
+  const turns = []
+  for (let n = 1; n <= 10; n++) {
+    const subject = people[a.game().turn.uid],
+      guesser = subject === a ? b : a
+    turns.push(subject === a)
+    if (n === 1) {
+      guesser.do('skip') // not theirs to skip
+      assert.equal(a.game().step, 1)
+      guesser.do('pick', { choice: 3 })
+      const { card } = a.game()
+      subject.do('skip')
+      assert.notDeepEqual(a.game().card, card)
+      assert.ok(a.game().players.every((p) => !p.done), 'a guess for another question was kept')
+      assert.equal(a.game().round, 1)
+      guesser.do('pick', { choice: 4 }) // there is no fifth option
+      assert.equal(guesser.game().mine, undefined)
+    }
+    subject.do('pick', { choice: 2 })
+    assert.ok(!('pick' in guesser.game().players[0]) && !('pick' in guesser.game().players[1]))
+    guesser.do('pick', { choice: guesser === a ? 2 : 0 })
+    assert.equal(a.game().matched, guesser === a)
+    a.do('next')
+  }
+  assert.deepEqual(turns, [true, false, true, false, true, false, true, false, true, false])
+  assert.deepEqual(a.game().score, { hit: 5, of: 10 })
+  assert.deepEqual(a.game().players.map((p) => [p.right, p.of]), [[5, 5], [0, 5]])
+})
+
+test('how well do you know me with three: equal turns, and one whose turn it was may vanish', (t) => {
+  const [rooms, a, b, c] = started(t, 'kenal', 'bcd')
+  assert.equal(a.game().total, 9)
+  a.leave() // the first question was about them
+  b.do('pick', { choice: 0 })
+  b.do('next')
+  assert.equal(b.game().round, 1)
+  assert.notEqual(b.game().turn.uid, a.game().me)
+  assert.ok(b.game().players.every((p) => !p.done))
+  // whoever the question is about stops: the others get another one
+  const [subject, other] = b.game().turn.uid === b.game().me ? [b, c] : [c, b]
+  const back = enter(rooms, 'b')
+  subject.do('quit')
+  assert.equal(other.game().round, 1)
+  assert.equal(other.game().players.length, 2)
+  assert.equal(back.game().phase, 'play')
+})
+
+test('truth or dare: only the person whose turn it is chooses and swaps, turns go round', (t) => {
+  const [, a, b, c] = started(t, 'berani', 'bcd')
+  const people = Object.fromEntries([a, b, c].map((p) => [p.game().me, p]))
+  const order = []
+  for (let n = 0; n < 6; n++) {
+    const now = people[a.game().turn.uid],
+      idle = [a, b, c].find((p) => p !== now)
+    order.push(now)
+    assert.equal(a.game().card, null)
+    idle.do('pick', { choice: 0 })
+    idle.do('next') // nothing to finish yet
+    now.do('skip')
+    now.do('pick', { choice: 2 })
+    assert.equal(a.game().card, null)
+    now.do('pick', { choice: n % 2 })
+    const { card } = idle.game()
+    assert.equal(card.deck, ['jujur', 'tantangan'][n % 2])
+    idle.do('skip')
+    assert.deepEqual(a.game().card, card)
+    now.do('skip')
+    assert.notDeepEqual(a.game().card, card)
+    assert.equal(a.game().card.deck, card.deck)
+    t.mock.timers.setTime(1e12 + 11000 * (n + 1))
+    ;(n % 2 ? now : idle).do('next')
+  }
+  assert.deepEqual(order.slice(0, 3), order.slice(3))
+  assert.equal(new Set(order).size, 3)
+  // the person whose turn it is drops out: the others go on, but not on their own
+  people[a.game().turn.uid].leave()
+  const [x, y] = [a, b, c].filter((p) => p !== people[a.game().turn.uid])
+  x.do('next')
+  assert.ok([x, y].some((p) => p.game().me === x.game().turn.uid))
+  y.leave()
+  x.do('quit')
+  assert.equal(x.game().players.length, 2)
+})
+
+test('deep talk: anybody goes deeper or back, one card at a time, and it ends without a score', (t) => {
+  const [, a, b] = started(t, 'cerita', 'bc', 'pasangan')
+  assert.equal(a.game().card.deck, 'ringan')
+  b.do('pick', { choice: 2 })
+  assert.equal(a.game().card.deck, 'dalam')
+  const { step } = a.game()
+  b.do('pick', { choice: 2 }) // already there
+  b.do('pick', { choice: 3 })
+  assert.equal(a.game().step, step)
+  a.do('pick', { choice: 0 })
+  assert.equal(b.game().card.deck, 'ringan')
+  a.do('next')
+  b.do('quit')
+  assert.equal(a.game().phase, 'end')
+  assert.deepEqual(a.game().score, { hit: 0, of: 0 })
+  assert.equal(a.game().cards, 1)
+})
+
+test('no card comes twice before the deck is empty, also in the next game', (t) => {
+  const [rooms, a, b] = started(t, 'cerita')
+  const seen = []
+  for (let n = 0; n < 24; n++) {
+    t.mock.timers.setTime(1e12 + 11000 * (n + 1))
+    if (n === 12) {
+      b.do('quit')
+      a.do('start', { game: 'cerita', mode: 'teman' })
+      b.do('join')
+    } else a.do('next')
+    seen.push(a.game().card.text)
+  }
+  assert.ok(new Set(seen).size >= 23) // 24 cards, one of them was already on the table at the start
+  assert.ok(rooms)
 })
 
 test('malformed, early, late, repeated and foreign messages change nothing', (t) => {
@@ -184,6 +304,8 @@ test('leaving, coming back and joining late', (t) => {
   a.do('quit')
   assert.equal(a.game().phase, 'end')
   assert.deepEqual(a.game().score, { hit: 1, of: 1 })
+  assert.equal(a.game().players.length, 2, 'whoever stops does not see the result')
+  assert.equal(a.game().left, a.game().me)
   // nobody of an old game is here: it does not block a new one
   t.mock.timers.setTime(1e12 + 5000)
   a.do('start', { game: 'pilih', mode: 'teman' })

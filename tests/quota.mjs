@@ -152,6 +152,15 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
 const games = {
   // start, join, ten times two answers, and one "Lanjut" a round
   pilih: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  // ten turns: choose, "Udah, lanjut"; every other card is swapped once; then somebody stops
+  berani: {
+    messages: 28,
+    turn: (say, n) => (say(n % 2, 'pick', { choice: 1 }), n % 2 && say(1, 'skip'), say(n % 2, 'next')),
+    quit: true,
+  },
+  // ten cards, twice a level deeper
+  cerita: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
+  kenal: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
 }
 for (const [game, { messages, turn, quit }] of Object.entries(games))
   test(`a game of ${game} costs ${messages} messages and no storage`, async () => {
