@@ -182,6 +182,18 @@ try {
   await text(b, 'Beda-beda')
   step('a third person can join late and drop out')
 
+  // who stopped and came back is told again when somebody else stops
+  await a.click(key('quit'))
+  await a.click(key('join'))
+  await a.waitForSelector(key('quit'))
+  await a.evaluate(() => (document.querySelector('#toast').textContent = ''))
+  await b.click(key('quit'))
+  await b.waitForSelector(key('join'))
+  await a.waitForFunction(() => document.querySelector('#toast').textContent === 'Bima udahan mainnya.')
+  await b.click(key('join'))
+  await b.waitForSelector(key('quit'))
+  step('coming back to a game')
+
   // how well do you know me, a few rounds
   await a.click(key('quit')) // Sari's place is still kept, so Bima is asked too
   await a.waitForSelector(key('join'))
