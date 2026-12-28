@@ -113,7 +113,8 @@ function sure(button, text, act) {
     delete button.dataset.sure
     button.textContent = label
   }
-  button.onclick = () => {
+  button.onclick = (e) => {
+    if (e.detail > 1) return // the other half of a double click is no answer
     if (button.dataset.sure) return calm(), act()
     button.dataset.sure = '1'
     button.textContent = text
