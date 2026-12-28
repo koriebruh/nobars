@@ -2,7 +2,7 @@
 // your own, and by cloudflare/worker.js, which has no shared browser.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
-import { scenes } from './scenes.js'
+import { scenes, stickers } from './scenes.js'
 import { play, away, view } from './referee.mjs'
 
 export function createRooms({
@@ -272,7 +272,9 @@ function join(s, key, token) {
         // judged without what cannot be seen (zero width, variation selectors), shown as typed
         const bare = given.normalize('NFKC').replace(/[\p{Cf}\p{Mn}]/gu, '').trim()
         const own = bare && bare !== 'Teman' && !/^admin/i.test(bare) ? given : fallback
-        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam }
+        // the face add-on, which the photo booth of the others needs to know
+        const sticker = stickers.some(([key]) => key === m.sticker) ? m.sticker : ''
+        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam, sticker }
         broadcast({ type, peer: s.info })
       }
       if (type === 'title' && host && m.title.trim())

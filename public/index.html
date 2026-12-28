@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="layout.css" />
     <link rel="stylesheet" href="booth.css" />
     <link rel="stylesheet" href="games.css" />
+    <link rel="stylesheet" href="looks.css" />
     <link rel="stylesheet" href="home.css" />
     <script type="module" src="app.js"></script>
   </head>
@@ -242,6 +243,8 @@
             <img class="avatar" src="avatar-1.webp" alt="" />
             <button class="tag" id="me">
               <i data-i="micOff"></i><span>Kamu</span><i data-i="pencil"></i></button
+            ><button class="looksOpen" type="button" popovertarget="looks" title="Filter, hiasan & latar">
+              <i data-i="sparkles"></i><span>Filter</span></button
             ><button class="expand" title="Perbesar kamera"><i data-i="expand"></i></button>
           </div>
           <div class="tile empty" id="other">
@@ -328,6 +331,7 @@
     </footer>
     <button id="dockHandle" title="Tampilkan kontrol"><i data-i="chevronUp"></i></button>
     <div id="deviceMenu" popover></div>
+    <div id="looks" popover role="dialog" aria-label="Percantik kamera"></div>
     <dialog>
       <button id="close" title="Tutup"><i data-i="x"></i></button>
       <h2></h2>

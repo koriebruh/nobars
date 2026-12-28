@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 560" width="500" height="560">
+  <!-- sample face for the picker; same template as the add-ons: eyes at (200, 360) and (300, 360) -->
+  <path fill="#5b3550" d="M104 392C82 214 150 168 250 168S418 214 396 392C400 470 414 520 392 560H108C86 520 100 470 104 392Z"/>
+  <path fill="#f2b99b" d="M212 480H288V560H212Z"/>
+  <path fill="#ff9fbc" d="M96 560C110 530 170 522 212 516Q250 548 288 516C330 522 390 530 404 560Z"/>
+  <ellipse cx="133" cy="378" rx="15" ry="24" fill="#f5c0a3"/><ellipse cx="367" cy="378" rx="15" ry="24" fill="#f5c0a3"/>
+  <path fill="#ffd9c2" d="M136 344C136 250 180 226 250 226S364 250 364 344C364 440 316 500 250 500S136 440 136 344Z"/>
+  <ellipse cx="172" cy="412" rx="25" ry="14" fill="#ffab9f" opacity=".6"/><ellipse cx="328" cy="412" rx="25" ry="14" fill="#ffab9f" opacity=".6"/>
+  <path fill="#6e4260" d="M128 356C118 236 176 196 250 196S382 236 372 356C364 318 346 300 326 292C316 304 300 308 286 304C262 316 226 314 208 298C190 316 164 318 152 322C140 332 132 342 128 356Z"/>
+  <path fill="none" stroke="#99658a" stroke-width="9" stroke-linecap="round" d="M182 240Q214 216 256 220"/>
+  <ellipse cx="200" cy="362" rx="17" ry="22" fill="#3b2140"/><ellipse cx="300" cy="362" rx="17" ry="22" fill="#3b2140"/>
+  <circle cx="206" cy="353" r="7" fill="#fff"/><circle cx="306" cy="353" r="7" fill="#fff"/><circle cx="194" cy="371" r="3.5" fill="#fff"/><circle cx="294" cy="371" r="3.5" fill="#fff"/>
+  <path fill="none" stroke="#3b2140" stroke-width="6" stroke-linecap="round" d="M176 352Q184 336 204 337M324 352Q316 336 296 337M180 318Q194 309 212 313M320 318Q306 309 288 313"/>
+  <path fill="none" stroke="#e39a80" stroke-width="5" stroke-linecap="round" d="M244 414Q250 419 256 414"/>
+  <path fill="#d9566f" stroke="#a53a55" stroke-width="4" stroke-linejoin="round" d="M222 442Q250 454 278 442Q270 474 250 474T222 442Z"/>
+</svg>

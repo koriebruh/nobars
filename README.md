@@ -170,11 +170,11 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 📸 Photo booth
 
-1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring, filters, add-ons and your own background).
    Some frames come with 3, 4 and 6 photos; the picture frames (Hollywood, Memories and others) each have either 3 or 4, so they show under that count.
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 
 ### 🎲 Main bareng (Games)
@@ -192,11 +192,15 @@ An answer stays on the server until everybody has answered. Nothing is stored: a
 
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+In the **Latar** tab of the **Filter** button on your own camera, and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### ✨ Colour filters
+
+Press **Filter** on your own camera (or the button in the camera arrow menu) and pick one by its picture: smooth, bright, sweet pink, warm, cool, vintage, black and white or film. Friends and the photo booth see it too. Filters need no download, work with a background and an add-on at the same time, and are remembered on this device. With the camera off you can choose first; it applies when the camera goes on.
 
 ### 🎀 Face add-ons (Hiasan)
 
-In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
+In the **Hiasan** tab of the same panel: 20 of them, such as cat, bunny and puppy ears, blush, hearts, a flower crown, a tiara, a bow, glasses, and strawberry, frog and Santa hats. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -328,9 +332,11 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
-| `scenes.js` | the booth's shared backgrounds, also checked by the server |
-| `effects.js`, `effects-worker.js` | camera backgrounds |
-| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
+| `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
+| `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
+| `filters.js` | colour filter recipes |
+| `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
