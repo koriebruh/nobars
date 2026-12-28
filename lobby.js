@@ -17,7 +17,8 @@ export function parseLink(fragment, now = Date.now()) {
   const link = { key: '', host: '', server: '', at: '' }
   for (const part of fragment.split('&')) {
     const name = Object.keys(parts).find((name) => parts[name].test(part))
-    if (name ? link[name] : /^(host|server|at)(=|$)/.test(part)) return
+    // `amp;` and parts without a value are what a cut or badly copied link leaves behind
+    if (name ? link[name] : /^(host|server|at)=|^amp;|^[^=]+$/.test(part)) return
     if (name) link[name] = parts[name].exec(part)[1]
   }
   const at = link.at * 60000
@@ -162,13 +163,13 @@ function askName(at) {
     }
   })
 }
-// nothing is sent to the server here
+// nothing is sent to the server here; true when the time came, not a press on the button
 function countdown(at, mine) {
   gate(
     'Nobarnya belum mulai',
     mine
       ? 'Ini jadwalmu. Kamu bisa buka ruangnya duluan.'
-      : 'Biarkan halaman ini terbuka. Nanti kamu masuk sendiri begitu waktunya.',
+      : 'Biarkan halaman ini terbuka. Nanti kamu masuk sendiri begitu waktunya. Kalau host buka duluan, minta link dari dalam ruangnya.',
   )
   const clock = $('#gateClock'),
     button = $('#gateButton')
@@ -180,30 +181,34 @@ function countdown(at, mine) {
     // compared with the clock every time: a laptop that slept, or a timer beyond 24 days, is still right
     const tick = () => {
       clock.textContent = left(at - Date.now())
-      if (Date.now() >= at) finish()
+      if (Date.now() >= at) finish(true)
     }
     const timer = setInterval(tick, 1000)
-    const finish = () => {
+    const finish = (onTime) => {
       clearInterval(timer)
-      done()
+      done(onTime)
     }
-    button.onclick = finish
+    button.onclick = () => finish(false)
     tick()
   })
 }
-// The room of a scheduled link is not there yet. `connect` tries once more.
+// The room of a scheduled link is not there yet, or `offline`. `connect` tries once more.
 function hostWatch() {
   let tries = 0,
     timer
   return {
     // still on the page in front of the room
     waiting: false,
-    absent(connect) {
+    absent(connect, offline) {
       this.waiting = true
       const wait = retryAfter(++tries)
       gate(
-        'Host belum datang',
-        wait
+        offline ? 'Belum tersambung' : 'Host belum datang',
+        offline
+          ? wait
+            ? 'Cek koneksi internetmu. Kami coba lagi sebentar lagi.'
+            : 'Cek koneksi internetmu, lalu coba lagi.'
+          : wait
           ? 'Udah waktunya, tapi ruangnya belum dibuka. Kami cek lagi sebentar-sebentar.'
           : 'Ruangnya masih belum dibuka. Coba kabari host, lalu cek lagi.',
       )
@@ -341,12 +346,15 @@ export async function enterRoom(ui) {
     // the server ignores this for a room that is already there
     if (mine) sessionStorage['create-' + key] = '1'
     if (!admin && !savedName()) await askName(at)
-    if (at > Date.now()) await countdown(at, mine)
-    const room = { key, server, creatorKey }
+    // `waited`: this tab goes in by itself, so it must not push out one that is already in the room
+    const waited = at > Date.now() && (await countdown(at, mine))
+    const room = { key, server, creatorKey, waited }
     if (at && !mine && Date.now() - at < keepFor) {
       gate('Sebentar, ya', 'Menyambungkan ke ruang…')
       return { ...room, host: hostWatch() }
     }
+    // open now, whatever the clock says: a reload goes straight back in
+    if (at) history.replaceState(null, '', roomLink({ key, server }))
     leaveLobby()
     return room
   }
@@ -420,7 +428,7 @@ function home(ui, { broken, server, creatorKey }) {
     if (localStorage.nobarSchedule) savePlans(myPlans())
     list()
     // another tab planned or removed one
-    addEventListener('storage', (e) => e.key === 'nobarSchedule' && list())
+    addEventListener('storage', (e) => e.key === 'nobarSchedule' && $('#plans') && list())
     $('#planRoom').onclick = () => askPlan(ui, list)
   })
 }

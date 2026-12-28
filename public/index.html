@@ -17,7 +17,7 @@
     <div id="lobby">
       <button type="button" class="themeToggle"><i data-i="sun"></i><i data-i="moon"></i></button>
       <div id="home">
-        <section class="hero">
+        <div class="hero">
           <div class="welcome">
             <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
             <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
@@ -53,12 +53,12 @@
               dan cari YouTube butuh komputer atau VPS sendiri.
             </p>
           </div>
-        </section>
-        <section id="plans" hidden>
+        </div>
+        <div id="plans" hidden>
           <h2>Jadwalku</h2>
           <ul></ul>
-        </section>
-        <section class="strips">
+        </div>
+        <div class="strips">
           <ul aria-hidden="true">
             <li style="--p:0.681;--o:0.121;--c:#ffd9e4;--r:-3deg;--d:0.0s"><img src="booth/booth-cinta-4-thumb.webp" alt="" width="99" height="300" loading="lazy" /></li>
             <li style="--p:0.774;--o:0.184;--c:#d3ecff;--r:-1deg;--d:-0.7s"><img src="booth/booth-laut-4-thumb.webp" alt="" width="89" height="300" loading="lazy" /></li>
@@ -73,7 +73,7 @@
             <h2>Foto dulu, baru filmnya</h2>
             <button class="secondary" id="boothRoom2"><i data-i="booth"></i>Buka photo booth</button>
           </div>
-        </section>
+        </div>
         <ul class="features">
           <li><img src="home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Nonton bareng</h3><p>YouTube atau file video, jalannya barengan.</p></div></li>
           <li><img src="home/icon-booth.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Photo booth</h3><p>Foto berdua walau beda kota.</p></div></li>
@@ -85,11 +85,11 @@
       </div>
       <div id="gate" hidden>
         <div class="gateCard">
-          <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
+          <a class="brandMark" href="/" aria-label="Nobar's, ke beranda"><svg width="39" height="38" viewBox="0 0 40 38">
             <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
             <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
             <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
-            ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
+            ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></a>
           <h1 id="gateTitle"></h1>
           <p id="gateText" role="status"></p>
           <form id="gateName" hidden>

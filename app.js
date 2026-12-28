@@ -28,7 +28,7 @@ function notify(text) {
   timer = setTimeout(() => (toast.hidden = true), 4000)
 }
 function modal(title, html) {
-  $('h2').textContent = title
+  $('dialog > h2').textContent = title
   content.innerHTML = html
   dialog.showModal()
 }
@@ -67,7 +67,7 @@ function newRoom() {
   location.reload()
 }
 // `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
-let { key, server, creatorKey, host, booth: boothFirst } = await enterRoom({ modal })
+let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal })
 let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
@@ -982,7 +982,7 @@ function features({ noChat, noBooth, noShare }) {
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
 }
-let asked = false,
+let asked = !!waited,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
@@ -1025,8 +1025,7 @@ function connect() {
         if (host) {
           host.arrived()
           host = null
-          // open now, whatever the clock says: a reload goes straight back in
-          history.replaceState(null, '', invitation)
+          history.replaceState(null, '', roomLink({ key, server }))
         }
         delete sessionStorage['create-' + key]
         if (NOBAR_CLOUD) delete sessionStorage.nobarCreator
@@ -1162,6 +1161,7 @@ function connect() {
     if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
     if (e.code === 4002 || e.code === 4003)
       return exit(e.code === 4002 ? 'Ruang sudah penuh' : 'Akses ditolak')
+    if (host) return host.absent(connect, true)
     // only the calls drop; camera and mic keep running for the reconnect, but not for ever
     giveUp ??= setTimeout(() => rtc.stop(), 120000)
     if ($('#status').classList.contains('connected')) notify('Koneksi terputus, menyambung ulang…')

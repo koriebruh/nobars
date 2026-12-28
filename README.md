@@ -143,7 +143,7 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 **Jadwalkan** (Schedule) on the home page makes the link for a later time, with a Google Calendar link and an `.ics` file. Your plans are listed there under **Jadwalku**.
 
 - Nothing is stored on the server. The start time is part of the link (`#<key>&at=<minutes since 1970>`) and the title stays in your browser, unless you share it or add it to a calendar.
-- **Only the browser that made the plan can open the room**, early if you like. Use the same device and do not clear its site data. Safari may clear the data of a site you have not opened for about a week.
+- **Open it from the browser that made the plan**, early if you like: the page of an invited friend never creates the room. That is a convenience, not a lock: somebody you invited who modifies the page could open the room before you and be its host. Use the same device and do not clear its site data. Safari may clear the data of a site you have not opened for about a week.
 - Friends who are early see a countdown and use no server quota. If you are late, their page tries ten times over about 15 minutes, then waits for them to press the button.
 - A plan disappears from the list 12 hours after its start, and the link no longer opens a room.
 - It is offered on the demo server and on `localhost`. A quick tunnel (`&server=` links and the single-file app) has a new address every time, so a link for later would not work there.
