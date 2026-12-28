@@ -1,0 +1,443 @@
+/* The home page, and the page in front of a room opened with a link (lobby.js). */
+.landing > header,
+.landing > footer,
+.landing > main,
+#lobby [hidden],
+[data-invited] #home,
+.landing #lobby ~ * .themeToggle {
+  display: none;
+}
+body.landing {
+  min-height: 100dvh;
+  height: auto;
+}
+#lobby {
+  /* stickers: a dark outline and a hard shadow, like the letters of the logo */
+  --paper: #15132a;
+  --dots: #ffffff0d;
+  --sheet: #221e42;
+  --edge: #0b081c;
+  --rule: #4b437e;
+  --sun: #ffc75f;
+  --on-sun: #2b1650;
+  --string: #6f66a8;
+  min-height: 100dvh;
+  overflow: clip;
+  background: radial-gradient(var(--dots) 2.5px, transparent 3px) 0 0 / 30px 30px var(--paper);
+}
+[data-theme='light'] #lobby {
+  --paper: #fff3d6;
+  --dots: #f3b95a47;
+  --sheet: #fffdf7;
+  --edge: #2b1650;
+  --rule: #2b1650;
+  --string: #2b1650;
+}
+#lobby > .themeToggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+#home > * {
+  width: min(1180px, 100% - 40px);
+  margin-inline: auto;
+}
+:where(#lobby) :is(h1, h2, h3, p, ul) {
+  margin: 0;
+}
+:where(#lobby) ul {
+  padding: 0;
+  list-style: none;
+}
+:where(#lobby) p {
+  line-height: 1.45;
+}
+#lobby h2 {
+  font-size: clamp(26px, 3vw, 36px);
+}
+
+.hero {
+  display: grid;
+  grid-template: 'welcome art' auto 'enter art' 1fr / minmax(0, 11fr) minmax(0, 13fr);
+  gap: 24px 48px;
+  padding: 44px 0 52px;
+  align-items: start;
+}
+.welcome {
+  grid-area: welcome;
+}
+#lobby h1 {
+  font-size: clamp(38px, 5vw, 64px);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+#intro {
+  margin-top: 14px;
+  font-size: 17px;
+  max-width: 44ch;
+}
+.heroArt {
+  grid-area: art;
+  align-self: center;
+  position: relative;
+}
+.heroArt > img:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.deco {
+  position: absolute;
+  width: 17%;
+  height: auto;
+  animation: float 6s ease-in-out infinite;
+}
+.deco:nth-child(2) {
+  left: 0;
+  top: -15%;
+  rotate: -12deg;
+}
+.deco:nth-child(3) {
+  right: 13%;
+  top: -13%;
+  rotate: 14deg;
+  animation-delay: -2s;
+}
+.deco:nth-child(4) {
+  right: -2%;
+  top: 25%;
+  width: 14%;
+  rotate: 8deg;
+  animation-delay: -4s;
+}
+@keyframes float {
+  50% {
+    translate: 0 -9px;
+  }
+}
+
+.enter,
+.gateCard {
+  background: var(--sheet);
+  border: 2.5px solid var(--rule);
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 var(--edge);
+  padding: 22px;
+}
+.enter {
+  grid-area: enter;
+}
+#lobby label {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+#lobby input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+  background: var(--paper);
+  border: 2px solid var(--rule);
+  border-radius: 14px;
+}
+#lobby input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+#lobby input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+#lobby :is(.primary, .secondary) {
+  min-height: 48px;
+  height: auto;
+  padding: 8px 16px;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 var(--edge);
+}
+#lobby .primary {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+#lobby .secondary {
+  background: var(--sheet);
+  border-color: var(--rule);
+}
+#lobby :is(.primary, .secondary):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--edge);
+}
+#lobby button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#makeRoom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+#createRoom,
+#boothRoom:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+#lobby #createRoom {
+  min-height: 56px;
+  font-size: 19px;
+}
+#joinRoom {
+  display: block;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 2px dashed var(--rule);
+}
+#joinRoom div {
+  display: flex;
+  gap: 10px;
+}
+#joinRoom button {
+  flex: none;
+}
+#demoNote {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#plans {
+  padding-bottom: 48px;
+}
+#plans ul {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+#plans li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--sheet);
+  border: 2.5px solid var(--rule);
+  border-radius: 18px;
+}
+#plans li div {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+#plans strong {
+  display: block;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+#plans span {
+  color: var(--muted);
+}
+
+/* photo strips pegged to a line, with the three friends of the hero in every photo */
+#home > .strips {
+  width: 100%;
+}
+.strips ul {
+  --w: 104px;
+  display: flex;
+  justify-content: center;
+  gap: clamp(20px, 3vw, 52px);
+  padding: 0 0 14px;
+  border-top: 3px solid var(--string);
+}
+.strips li {
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 3.5);
+  transform-origin: 50% 0;
+  rotate: var(--r);
+  animation: sway 7s ease-in-out var(--d) infinite;
+}
+.strips li::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 6px);
+  top: -9px;
+  width: 12px;
+  height: 27px;
+  border-radius: 4px;
+  background: var(--sun);
+  border: 2px solid var(--on-sun);
+}
+.strips img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 6px;
+  background: url(home/hero.webp) 50% calc(var(--w) * var(--o)) / auto calc(var(--w) * var(--p)) repeat-y var(--c);
+  filter: drop-shadow(3px 4px 0 #0000002e);
+}
+@keyframes sway {
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.strips div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 24px;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 26px 32px;
+  padding: 60px 0 72px;
+}
+.features li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.features img {
+  flex: none;
+  width: 76px;
+  height: 76px;
+}
+.features h3 {
+  font: 400 21px/1.15 CherryBomb, Grandstander, sans-serif;
+  font-synthesis: none;
+}
+.features p {
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+#gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 72px 20px 40px;
+}
+.gateCard {
+  width: min(480px, 100%);
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+  padding: 30px 24px;
+}
+.gateCard::before {
+  content: '';
+  width: min(300px, 80%);
+  aspect-ratio: 1400 / 923;
+  background: url(home/hero.webp) center / contain no-repeat;
+}
+.gateCard .brandMark {
+  margin: 0;
+}
+#lobby #gateTitle {
+  font-size: clamp(30px, 6vw, 40px);
+}
+#gateName {
+  width: 100%;
+}
+#gateName button {
+  flex: none;
+}
+#gateClock {
+  font: 400 clamp(34px, 10vw, 52px)/1.1 CherryBomb, Grandstander, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#gateWhen {
+  font-weight: 800;
+}
+
+/* the schedule, inside the dialog of the room */
+#planForm {
+  display: grid;
+  gap: 14px;
+}
+#planForm label {
+  display: grid;
+  gap: 6px;
+}
+#planForm p,
+#content .planWhen {
+  margin: 0;
+}
+.planTime {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.planWhen :is(strong, span) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.planWhen strong {
+  font-size: 18px;
+}
+#content a.secondary {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+@media (max-width: 850px) {
+  .hero {
+    grid-template: 'welcome' 'art' 'enter' / minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px 0 40px;
+  }
+  .welcome .brandMark {
+    margin-bottom: 14px;
+    font-size: 24px;
+  }
+  .heroArt {
+    width: min(400px, 82%);
+    margin: 14px auto 0;
+  }
+  .strips ul {
+    --w: 82px;
+  }
+  .features {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 560px) {
+  #intro {
+    font-size: 16px;
+  }
+  .heroArt {
+    width: 68%;
+  }
+  .enter {
+    padding: 18px 16px;
+  }
+  #lobby #makeRoom .secondary {
+    padding: 8px;
+  }
+  .features {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 44px 0 52px;
+  }
+  #plans li button {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deco,
+  .strips li {
+    animation: none;
+  }
+}

@@ -10,38 +10,99 @@
     <link rel="stylesheet" href="browser.css" />
     <link rel="stylesheet" href="layout.css" />
     <link rel="stylesheet" href="booth.css" />
+    <link rel="stylesheet" href="home.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body class="landing">
     <div id="lobby">
       <button type="button" class="themeToggle"><i data-i="sun"></i><i data-i="moon"></i></button>
-      <div class="welcomeCard">
-        <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
-          <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
-          <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
-          <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
-        ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
-        <h1>Nonton berdua,<br />dari mana aja.</h1>
-        <p id="intro">Buat ruang privat dan bagikan link ke temanmu. Muat sampai 4 orang.</p>
-        <button class="primary" id="createRoom"><i data-i="plus"></i>Buat ruang</button>
-        <p id="demoNote" hidden>
-          Server demo gratis: kamera, mikrofon, chat, photo booth, berbagi layar, dan video dari link. Browser bersama
-          dan cari YouTube butuh komputer atau VPS sendiri.
-        </p>
-        <form id="joinRoom">
-          <input
-            id="inviteURL"
-            required
-            maxlength="500"
-            autocomplete="off"
-            placeholder="Tempel link undangan"
-            aria-label="Link undangan"
-          />
-          <button class="secondary">Gabung</button>
-        </form>
+      <div id="home">
+        <section class="hero">
+          <div class="welcome">
+            <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
+            <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
+            <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
+            <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
+            ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
+            <h1>Nonton berdua, dari mana aja.</h1>
+            <p id="intro">Buat ruang privat, kirim link-nya ke dia, terus nonton bareng. Mau ajak teman juga? Muat sampai 4 orang.</p>
+          </div>
+          <div class="heroArt">
+            <img src="home/hero.webp" alt="Kucing, kelinci, dan beruang nonton bareng di sofa sambil makan popcorn" width="1400" height="923" fetchpriority="high" />
+            <img class="deco" src="home/deco-clapperboard.webp" alt="" width="320" height="320" />
+            <img class="deco" src="home/deco-ticket.webp" alt="" width="320" height="320" />
+            <img class="deco" src="home/deco-film.webp" alt="" width="320" height="320" />
+          </div>
+          <div class="enter">
+            <label for="myName">Namamu</label>
+            <input id="myName" name="name" maxlength="24" autocomplete="nickname" placeholder="Biar dia tahu ini kamu" />
+            <div id="makeRoom">
+              <button class="primary" id="createRoom"><i data-i="plus"></i>Buat ruang</button>
+              <button class="secondary" id="boothRoom"><i data-i="booth"></i>Photo booth</button>
+              <button class="secondary" id="planRoom"><i data-i="calendar"></i>Jadwalkan</button>
+            </div>
+            <form id="joinRoom">
+              <label for="inviteURL">Punya link undangan?</label>
+              <div>
+                <input id="inviteURL" required maxlength="500" autocomplete="off" placeholder="Tempel di sini" />
+                <button class="secondary">Gabung</button>
+              </div>
+            </form>
+            <p id="demoNote" hidden>
+              Server demo gratis: kamera, mikrofon, chat, photo booth, berbagi layar, dan video dari link. Browser bersama
+              dan cari YouTube butuh komputer atau VPS sendiri.
+            </p>
+          </div>
+        </section>
+        <section id="plans" hidden>
+          <h2>Jadwalku</h2>
+          <ul></ul>
+        </section>
+        <section class="strips">
+          <ul aria-hidden="true">
+            <li style="--p:0.681;--o:0.121;--c:#ffd9e4;--r:-3deg;--d:0.0s"><img src="booth/booth-cinta-4-thumb.webp" alt="" width="99" height="300" loading="lazy" /></li>
+            <li style="--p:0.774;--o:0.184;--c:#d3ecff;--r:-1deg;--d:-0.7s"><img src="booth/booth-laut-4-thumb.webp" alt="" width="89" height="300" loading="lazy" /></li>
+            <li style="--p:0.820;--o:0.098;--c:#fff0c4;--r:2deg;--d:-1.4s"><img src="booth/booth-singa-4-thumb.webp" alt="" width="89" height="300" loading="lazy" /></li>
+            <li style="--p:0.721;--o:0.290;--c:#ffe6c7;--r:-2deg;--d:-2.1s"><img src="booth/booth-roti-3-thumb.webp" alt="" width="108" height="300" loading="lazy" /></li>
+            <li style="--p:0.793;--o:0.090;--c:#e4f7d8;--r:1deg;--d:-2.8s"><img src="booth/booth-taman-3-thumb.webp" alt="" width="109" height="300" loading="lazy" /></li>
+            <li style="--p:0.781;--o:0.199;--c:#ffd9ec;--r:3deg;--d:-3.5s"><img src="booth/booth-pesta-4-thumb.webp" alt="" width="86" height="300" loading="lazy" /></li>
+            <li style="--p:0.776;--o:0.125;--c:#fff3d0;--r:-2deg;--d:-4.2s"><img src="booth/booth-kapur-3-thumb.webp" alt="" width="110" height="300" loading="lazy" /></li>
+            <li style="--p:0.781;--o:0.169;--c:#dff1ff;--r:2deg;--d:-4.9s"><img src="booth/booth-rumah-3-thumb.webp" alt="" width="110" height="300" loading="lazy" /></li>
+          </ul>
+          <div>
+            <h2>Foto dulu, baru filmnya</h2>
+            <button class="secondary" id="boothRoom2"><i data-i="booth"></i>Buka photo booth</button>
+          </div>
+        </section>
+        <ul class="features">
+          <li><img src="home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Nonton bareng</h3><p>YouTube atau file video, jalannya barengan.</p></div></li>
+          <li><img src="home/icon-booth.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Photo booth</h3><p>Foto berdua walau beda kota.</p></div></li>
+          <li><img src="home/icon-filter.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Filter dan hiasan</h3><p>Ganti latar, pakai telinga kucing.</p></div></li>
+          <li><img src="home/icon-jadwal.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Jadwal</h3><p>Janjian dulu, link-nya langsung jadi.</p></div></li>
+          <li><img src="home/icon-layar.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Berbagi layar</h3><p>Tunjukkan apa pun dari layarmu.</p></div></li>
+          <li><img src="home/icon-chat.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Chat dan suara</h3><p>Ngobrol, ngetik, kirim reaksi.</p></div></li>
+        </ul>
+      </div>
+      <div id="gate" hidden>
+        <div class="gateCard">
+          <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
+            <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
+            <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
+            <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
+            ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
+          <h1 id="gateTitle"></h1>
+          <p id="gateText" role="status"></p>
+          <form id="gateName" hidden>
+            <input name="name" maxlength="24" autocomplete="nickname" aria-label="Namamu" placeholder="Namamu" />
+            <button class="primary"></button>
+          </form>
+          <div id="gateClock" role="timer" hidden></div>
+          <p id="gateWhen" hidden></p>
+          <button id="gateButton" class="primary" hidden></button>
+        </div>
       </div>
     </div>
-    
+
     <main>
       <section>
         <div id="player" class="ambient">

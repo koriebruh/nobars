@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, randomId } from './lobby'
+import { enterRoom, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { photoBooth } from './booth'
@@ -66,8 +66,9 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
-const { key, server, creatorKey } = await enterRoom()
-let invitation = location.href
+// `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
+let { key, server, creatorKey, host, booth: boothFirst } = await enterRoom({ modal })
+let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
     (b.onclick = () => {
@@ -943,7 +944,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     // back from another app: reconnect now, not after the back-off
-    if (ws?.readyState === 3 && !done) {
+    if (ws?.readyState === 3 && !done && !host?.waiting) {
       clearTimeout(retry)
       connect()
     }
@@ -1021,6 +1022,12 @@ function connect() {
         clearTimeout(giveUp)
         giveUp = null
         retryDelay = 1200
+        if (host) {
+          host.arrived()
+          host = null
+          // open now, whatever the clock says: a reload goes straight back in
+          history.replaceState(null, '', invitation)
+        }
         delete sessionStorage['create-' + key]
         if (NOBAR_CLOUD) delete sessionStorage.nobarCreator
         // a room on a friend's server is invited from the page we are on, which names that server
@@ -1048,6 +1055,8 @@ function connect() {
         for (const { id, text } of unsure) send({ type: 'chat', id, text })
         ping()
         render()
+        if (boothFirst) $('#boothOpen').click()
+        boothFirst = false
         break
       case 'join':
         addPeer(m.peer)
@@ -1149,6 +1158,7 @@ function connect() {
     if (e.code === 4012) return exit('Jatah harian server demo habis. Coba lagi besok.')
     if (e.code === 4013) return exit('Dikeluarkan oleh admin')
     if (e.code === 4008) return exit('Terlalu banyak permintaan. Coba gabung lagi.')
+    if (e.code === 4005 && host) return host.absent(connect)
     if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
     if (e.code === 4002 || e.code === 4003)
       return exit(e.code === 4002 ? 'Ruang sudah penuh' : 'Akses ditolak')
