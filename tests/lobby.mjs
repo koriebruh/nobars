@@ -380,6 +380,63 @@ try {
   await stale.context().close()
   step('the host opens early, friends follow without a countdown; delete, clean up, an old link')
 
+  // ---- a guest was quicker, and kept the room
+  const planner = await person({ name: 'Ayu', now }),
+    thief = await person({ name: 'Maling' })
+  await planner.goto(base)
+  await plan(planner, 'Punya Ayu', MINUTE)
+  const taken = await planner.inputValue('#content input')
+  const [{ key: takenKey, secret }] = await planner.evaluate(() => JSON.parse(localStorage.nobarSchedule))
+  assert.match(secret, /^[a-f0-9]{32}$/)
+  assert.ok(taken.includes(takenKey))
+  const [invite] = await Promise.all([planner.waitForEvent('download'), planner.click('[data-do=ics]')])
+  for (const text of [readFileSync(await invite.path(), 'utf8').replaceAll('\r\n ', ''), await planner.content(), await planner.getAttribute('[data-do=google]', 'href'), taken])
+    assert.ok(!text.includes(secret), 'the secret is shown or shared')
+  await thief.addInitScript((key) => (sessionStorage['create-' + key] = '1'), takenKey)
+  await thief.goto(base + '/#' + takenKey)
+  await connected(thief)
+  assert.ok(await thief.locator('#room').isEnabled(), 'the first one in is the host')
+  await planner.click('#close')
+  await planner.locator('#plans li button').first().click()
+  await connected(planner)
+  await until(() => thief.locator('#room').isDisabled(), 'the guest is still the host')
+  assert.ok(await planner.locator('#room').isEnabled())
+  assert.equal(auths(planner).at(-1).proof, secret)
+  await planner.reload()
+  await connected(planner)
+  await until(() => planner.locator('#room').isEnabled(), 'the planner is still the host after a reload')
+  // a link that names another server gets nothing
+  const other = await planner.context().newPage()
+  await other.addInitScript(() => {
+    window.WebSocket = class {
+      constructor(url) {
+        window.asked = url
+        this.readyState = 1
+        setTimeout(() => this.onopen())
+      }
+      send(text) {
+        ;(window.told ||= []).push(text)
+      }
+      close() {}
+    }
+  })
+  await other.goto(base + '/#' + takenKey + '&server=red-fox')
+  await other.waitForFunction(() => window.told)
+  const elsewhere = await other.evaluate(() => window.told)
+  assert.match(await other.evaluate(() => window.asked), /red-fox/)
+  assert.ok(!elsewhere.join().includes(secret), 'another server was told the secret')
+  await planner.context().close()
+  await thief.context().close()
+  // a plan from before there was a secret still opens
+  const older = await person({ name: 'Ayu' })
+  await older.addInitScript((plan) => (localStorage.nobarSchedule ??= JSON.stringify([plan])), { key: 'e7'.repeat(16), at: Date.now() + HOUR, title: 'Lama' })
+  await older.goto(base)
+  await older.locator('#plans li button').first().click()
+  await connected(older)
+  assert.equal(auths(older)[0].proof, undefined)
+  await older.context().close()
+  step('the planner gets the room back from a guest who opened it first, and the secret stays home')
+
   // ---- only where it can work
   const variant = async (cloud, open) => {
     const outfile = join(temp, `${cloud}-${open}.js`)
