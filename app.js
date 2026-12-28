@@ -423,6 +423,7 @@ for (const kind of ['mic', 'cam'])
     await mountDevices.menu(deviceMenu, kind)
     deviceMenu.style.left =
       Math.max(8, Math.min(anchor.left - 60, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
+    focusMenu()
   }
 function exit(title) {
   done = true
@@ -1448,11 +1449,16 @@ function tileMenu(tile, x, y) {
     })
   showMenu(x, y)
 }
+// the menu is at the end of the page: a keyboard would never reach it. Escape goes back by itself.
+function focusMenu() {
+  if (deviceMenu.matches(':popover-open')) deviceMenu.querySelector('button, input, select')?.focus({ preventScroll: true })
+}
 function showMenu(x, y) {
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
   deviceMenu.style.top = Math.max(8, Math.min(y, innerHeight - deviceMenu.offsetHeight - 8)) + 'px'
+  focusMenu()
 }
 function wireMenu(tile) {
   const more = tile.querySelector('.expand')
