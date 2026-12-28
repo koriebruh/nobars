@@ -1,6 +1,7 @@
 // Full two-person flow against a running server: YouTube search, direct player, shared browser, minimize.
 import { chromium, firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS || '/tmp'
 const browser = await firefox.launch({
@@ -15,7 +16,7 @@ const guest = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-
 const errors = []
 const step = (s) => console.log('ok', s)
 async function client(url, width, height, engine = browser) {
-  const page = await (await engine.newContext({ viewport: { width, height } })).newPage()
+  const page = await named(await (await engine.newContext({ viewport: { width, height } })).newPage())
   page.setDefaultTimeout(30000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)

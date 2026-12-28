@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
+Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,lobby,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).
@@ -28,7 +28,8 @@ because the server lacks them or its admin switched them off).
   (`redirects` and `rewrites` in `vercel.json`, which `server.mjs` follows too). Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
-- `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
+- `lobby.js` + `public/home.css` home page: name, links (`#<key>&at=&server=`), scheduled rooms (kept in the host's
+  localStorage only). `app.js` room UI, `rtc.js` calls, `devices.js` device and background menus, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-*.svg`). `sync/` Rust to `public/sync.wasm`.
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)

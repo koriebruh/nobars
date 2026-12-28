@@ -1,11 +1,12 @@
 import { firefox } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const start = Date.now()
 const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
 try {
-  const a = await browser.newPage()
-  const b = await browser.newPage()
+  const a = await named(await browser.newPage())
+  const b = await named(await browser.newPage())
   for (const p of [a, b]) {
     p.setDefaultTimeout(22000)
     // Record the loudest sample actually scheduled for playback.

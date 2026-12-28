@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'http://localhost:3302'
@@ -61,6 +62,7 @@ async function open(app, url, { older, ...options } = {}) {
     ...options,
   })
   ctx.setDefaultTimeout(15000)
+  await named(ctx)
   await ctx.route('**/app.js', (route) => route.fulfill({ path: app, contentType: 'text/javascript' }))
   await ctx.route(film, (route) =>
     route.fulfill({ contentType: 'video/webm', body: readFileSync(join(root, 'tests/playback.webm')) }),
