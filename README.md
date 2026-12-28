@@ -177,8 +177,8 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
 4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
-5. When finished, you can retake a single photo. Download the result as PNG or GIF.
-6. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch does it for every card. The album is on the home page too. Clearing the site's data deletes it.
+5. When finished, you can retake a single photo. **Hias foto** (Decorate) puts stickers, pen strokes and short texts on the card, by finger, pen, mouse or keyboard. It is only on your own copy: nothing is sent, and your friend decorates theirs. A retake or another frame keeps it, and unticking **Pakai hiasan** gives you the plain card.
+6. Download the result as PNG or GIF. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch does it for every card. The album is on the home page too. Clearing the site's data deletes it.
 
 ### 🎲 Main bareng (Games)
 
@@ -337,6 +337,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
 | `sketchpad.js`, `sketch.js` | Tebak gambar: the sheet on the page; what a drawing is and its limits, for page and server |
+| `decorate.js`, `stamps.js` | "Hias foto": stickers, pen and text on a finished card |
 | `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
 | `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
 | `filters.js` | colour filter recipes |
@@ -364,6 +365,7 @@ These need a running server on port 3000 and a shared browser that is not in use
 npm run test:e2e
 npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
+npm run test:decorate      # photo booth: stickers, pen and text on the card
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
 npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
 npm run test:games        # Main bareng

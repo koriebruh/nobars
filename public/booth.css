@@ -147,6 +147,17 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* on a finished card without decoration it takes the whole row */
+.boothDone [data-do='decorate']:has(+ [hidden]) {
+  grid-column: 1 / -1;
+}
+.boothDressed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+}
 /* with nothing picked to retake, "new session" takes the whole row */
 .boothDone [data-do='retake'][hidden] + [data-do='again'] {
   grid-column: 1 / -1;
@@ -254,6 +265,28 @@
   .boothSide .boothDone button,
   .boothSide .boothTimers button {
     min-height: 36px;
+  }
+  /* fewer rows below a finished card, so the frames above them stay in reach */
+  .boothSide .boothDone :is([data-do='decorate'], [data-do='retake'][hidden] + [data-do='again']) {
+    grid-column: auto;
+  }
+  .boothDone [data-do='retake']:not([hidden]) + [data-do='again'],
+  .boothDressed {
+    grid-column: 1 / -1;
+  }
+  .boothDressed {
+    order: -1;
+  }
+  .boothSide .boothKeep button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .boothSide .boothFoot .boothKeep .boothLink {
+    padding: 0;
+  }
+  .boothKeep .check {
+    order: 1;
   }
 }
 @media (max-width: 700px), (max-height: 560px) {
