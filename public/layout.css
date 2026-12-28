@@ -620,6 +620,11 @@ body.lounge .peerIcon {
     display: none;
   }
 }
+@media (max-width: 850px) and (max-height: 740px) {
+  .gaming #access {
+    display: none;
+  }
+}
 /* beside a video or a game the chat is short, and there is something to do already */
 body:is(.gaming, :not(.lounge)) #welcome :is(svg, button) {
   display: none;
