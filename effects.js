@@ -214,7 +214,10 @@ export function createCutter() {
           count++
           sum += i % width
         }
-      if (count < width * height * 0.02) return null
+      if (count < width * height * 0.02) {
+        small.width = 0
+        return null
+      }
       small.getContext('2d').putImageData(new ImageData(mask, width, height), 0, 0)
       const picture = canvas(source.width, source.height),
         ctx = picture.getContext('2d')

@@ -93,7 +93,7 @@ const inspect = (page, png, key) =>
 const lilac = (c) => Math.abs(c[0] - 201) + Math.abs(c[1] - 184) + Math.abs(c[2] - 255) < 12
 const pink = (c) => Math.abs(c[0] - 255) + Math.abs(c[1] - 209) + Math.abs(c[2] - 227) < 30
 
-// Stands in for the model that finds people: always the same oval in the middle of the picture, so
+// Stands in for the model that finds people: always the same oval, left of the middle, so
 // a test knows what is left of the room. The real model is used at the end, on a drawn person.
 const cutter = (page, { found = true, whole = false, ms = 0 } = {}) =>
   page.route('**/vision/worker.js?still', (route) =>
@@ -104,7 +104,7 @@ const cutter = (page, { found = true, whole = false, ms = 0 } = {}) =>
         onmessage = ({ data: { width, height } }) => {
           const mask = new Uint8ClampedArray(width * height * 4)
           for (let i = 0; i < width * height; i++)
-            if (${whole} || ${found} && Math.hypot(((i % width) / width - 0.5) / 0.05, (i / width / height - 0.5) / 0.4) < 1) mask[i * 4 + 3] = 255
+            if (${whole} || ${found} && Math.hypot(((i % width) / width - 0.4) / 0.05, (i / width / height - 0.5) / 0.4) < 1) mask[i * 4 + 3] = 255
           last = last.then(() => new Promise((done) => setTimeout(done, ${ms}))).then(() => postMessage({ mask, width, height }))
         }`,
     }),
@@ -407,6 +407,17 @@ print(len(frames), len(set(frames)), im.size[0], im.size[1], im.info.get('loop')
   for (const page of everyone) await cutter(page)
   const hint = () => a.locator('.boothSceneHint').textContent()
   // seen on the card before anything is started, with the people already cut out
+  let loaded = 0
+  a.on('request', (request) => (loaded += request.url().endsWith('worker.js?still')))
+  // a picture as background, on the left of the first box
+  await pick(a, 'Scenes', 'Tirai merah')
+  await a.waitForFunction((layout) => {
+    const c = document.querySelector('.boothStage canvas'),
+      s = layout.slots[0],
+      scale = c.width / layout.width
+    const [r, g, bl] = c.getContext('2d').getImageData((s.x + s.w * 0.04) * scale, (s.y + s.h * 0.6) * scale, 1, 1).data
+    return r > 60 && g < 60 && bl < 60
+  }, layout)
   await pick(a, 'Scenes', 'Pink')
   await stands(a, 'cut', stage)
   assert.match(await hint(), /Begini jadinya/)
@@ -418,6 +429,7 @@ print(len(frames), len(set(frames)), im.size[0], im.size[1], im.info.get('loop')
     await review(page, 1)
     assert.equal(await standing(page), 'cut')
   }
+  assert.equal(loaded, 1, 'starting threw away a cutter that was loaded, or still loading')
   assert.equal(await b.locator('#booth .boothScenes button[aria-pressed=true]').textContent(), 'Pink')
   assert.ok(await b.locator('#booth .boothScenes button').first().isDisabled(), 'the background changed mid-card')
   // the whole card and its GIF, also after repeating a photo
@@ -454,7 +466,7 @@ print(len(frames), len(set(frames)), im.size[0], im.size[1], im.info.get('loop')
   await recut({ found: false })
   await stands(a, 'framed', stage)
   await a.click('#booth [data-do=start]')
-  for (const page of [a, b]) await page.getByText('tidak kebaca kamera').waitFor()
+  for (const page of [a, b]) await page.locator('#toast', { hasText: 'tidak kebaca kamera' }).waitFor()
   for (const page of everyone) {
     await review(page, 1)
     assert.equal(await standing(page), 'framed')

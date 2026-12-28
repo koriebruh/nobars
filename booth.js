@@ -107,6 +107,8 @@ export function photoBooth({
     // the newest cut-out of each camera, for the preview; whoever has none stands on it in a frame
     cuts = new Map(),
     cutting = false,
+    // a first look was taken, so the cutter is ready
+    looked = false,
     rest = 0,
     // nobody can be cut out on this device
     trouble = false,
@@ -321,6 +323,7 @@ export function photoBooth({
   function dropCutter() {
     cutter?.then((c) => c.stop()).catch(() => {})
     cutter = null
+    looked = false
     cuts.clear()
   }
   // Everybody on the card cut out a few times a second, so the background is seen before the
@@ -330,6 +333,9 @@ export function photoBooth({
     const shown = new Map()
     for (const i of step === null ? Array(total).keys() : busy ? [step] : [])
       for (const person of boxPeople(i)) if (filming(person)) shown.set(person.id, person)
+    // a camera that comes back starts afresh
+    const on = new Set(faces().filter(filming).map((person) => person.id))
+    for (const id of cuts.keys()) if (!on.has(id)) cuts.delete(id)
     if (!shown.size || (step === null && complete())) return
     cutting = true
     const began = performance.now(),
@@ -343,10 +349,14 @@ export function photoBooth({
         const [{ still }] = freeze([person], 360),
           found = await cut(still),
           old = cuts.get(person.id)
+        still.width = 0
         if (mine !== cutter) break
+        looked = true
         // one missed look does not make somebody jump into a frame and back
+        if (!found && !(old && performance.now() - old.at > 1000)) continue
+        if (old) old.picture.width = 0
         if (found) cuts.set(person.id, { ...found, at: performance.now() })
-        else if (old && performance.now() - old.at > 1000) cuts.delete(person.id)
+        else cuts.delete(person.id)
       }
     } catch (error) {
       if (mine === cutter) {
@@ -364,7 +374,7 @@ export function photoBooth({
       ? 'Semua dipotong dari kamarnya dan ditaruh di satu latar.'
       : trouble
       ? 'Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai di atas latar.'
-      : cuts.size
+      : looked
       ? 'Begini jadinya nanti. Yang tidak kebaca kamera tampil di bingkai.'
       : faces().some(filming)
       ? 'Menyiapkan potongan kalian… sementara ini tampil di bingkai.'
@@ -865,7 +875,7 @@ export function photoBooth({
       held = people = freeze(people, 1080)
       update()
       // the picture itself may still be on its way; without it the colour underneath is used
-      if (!scene.startsWith('#')) await Promise.race([scenery.decode().catch(() => {}), wait(10000)])
+      if (!scene.startsWith('#')) await Promise.race([scenery.decode().catch(() => {}), wait(5000)])
       if (mine !== run) return
       ;[people, ...clip] = await share([people, ...clip])
       if (mine !== run) return
@@ -875,7 +885,8 @@ export function photoBooth({
     shots[i] = grab(people, shaped(i, SHOT))
     clips[i] = [...clip, grab(people, shaped(i, CLIP))]
     busy = false
-    if (missing() === undefined) dropCutter()
+    // somebody in a frame may want to repeat this one, so a cutter that is still loading goes on
+    if (missing() === undefined && people.every((person) => person.cut !== null)) dropCutter()
     unsaved = true
     root.classList.add('flash')
     update()
@@ -893,8 +904,8 @@ export function photoBooth({
     const last = shots.findLastIndex(Boolean)
     step = last < 0 || shots.filter(Boolean).length === total ? null : last
   }
+  // the cutter stays: it may still be loading, for the card that starts now
   function clear() {
-    dropCutter()
     shots = []
     clips = []
     session = null
@@ -934,6 +945,7 @@ export function photoBooth({
   function close() {
     stop()
     dropCutter()
+    trouble = false
     art.clear()
     root.hidden = true
     clearInterval(timer)
@@ -1025,7 +1037,10 @@ export function photoBooth({
   q('[data-do=start]').onclick = () => {
     asked = scene
     clearTimeout(unanswered)
-    unanswered = setTimeout(() => notify('Server tidak menjawab. Coba lagi, atau pilih latar dan bingkai lain.'), 4000)
+    unanswered = setTimeout(() => {
+      asked = undefined
+      notify('Server tidak menjawab. Coba lagi, atau pilih latar dan bingkai lain.')
+    }, 4000)
     send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
   }
   q('[data-do=retake]').onclick = () => shootBox(selected, seconds)
@@ -1039,8 +1054,9 @@ export function photoBooth({
     update()
   }
   q('[data-do=abort]').onclick = () => {
-    // also ends a countdown that is under way
+    // also ends a countdown that is under way, and a photo that waits for the cutter
     stop()
+    dropCutter()
     clear()
     update()
   }
@@ -1119,9 +1135,12 @@ export function photoBooth({
     },
     start(message) {
       clearTimeout(unanswered)
-      if (message.wait) return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
-      const asked = generation
-      queue = queue.then(() => asked === generation && begin(message)).catch((error) => console.warn('booth', error))
+      if (message.wait) {
+        asked = undefined
+        return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
+      }
+      const now = generation
+      queue = queue.then(() => now === generation && begin(message)).catch((error) => console.warn('booth', error))
     },
   }
 }
