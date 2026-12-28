@@ -1,5 +1,5 @@
 // Reactions that float, "Kirim sayang", the album, "Hari jadian" and "Ide kencan". Server on port 3000
-// (BASE_URL). One part only: node tests/kenangan.mjs room | home | album
+// (BASE_URL). One part only: node tests/kenangan.mjs room | home | album | booth
 import { chromium, devices } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -430,6 +430,33 @@ async function look(page) {
   await page.getByRole('button', { name: 'Lihat Kenangan' }).click()
   await page.locator('.album ul').waitFor({ state: 'attached' })
 }
+// The booth from the keyboard, and photos that exist nowhere but in this page
+async function booth() {
+  const page = await enter(base)
+  const focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.className)
+  await page.click('#cam')
+  await page.focus('#boothOpen')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#booth [data-do=start]:visible')
+  assert.equal(await focus(), 'boothCard')
+  for (let n = 0; n < 40; n++) {
+    await page.keyboard.press('Tab')
+    assert.ok(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('#booth')), 'the keyboard is behind the booth: ' + (await focus()))
+  }
+  // Escape takes the dialog on top first
+  await page.evaluate(() => document.querySelector('.boothKeep .boothLink').click())
+  await page.locator('dialog[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  assert.ok(await page.locator('#booth').isVisible(), 'Escape closed the booth along with the album')
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#booth').isHidden(), 'Escape leaves the booth open')
+  assert.equal(await focus(), 'boothOpen')
+  await page.click('#mic')
+  step('the booth takes the keyboard, and gives it back')
+  await page.context().close()
+}
+
 async function album() {
   const today = new Date()
   const written = () => {
@@ -619,6 +646,7 @@ try {
   if (wanted('room')) await room()
   if (wanted('home')) await home()
   if (wanted('album')) await album()
+  if (wanted('booth')) await booth()
 
   assert.deepEqual(errors, [])
   console.log('Kenangan passed')

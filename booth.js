@@ -25,7 +25,7 @@ export function photoBooth({
   const root = document.createElement('div')
   root.id = 'booth'
   root.hidden = true
-  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth">
+  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth" tabindex="-1">
     <div class="boothStage"><canvas></canvas></div>
     <div class="boothSide">
       <h2>Photo booth</h2>
@@ -882,9 +882,23 @@ export function photoBooth({
     unsaved = false
   }
 
+  // the room under the booth cannot be seen, so the keyboard does not go there either
+  let before
+  function behind(on) {
+    if (on) before = document.activeElement
+    for (const el of document.querySelectorAll('main, footer, #games, #dockHandle')) el.inert = on
+    if (on) q('.boothCard').focus({ preventScroll: true })
+    else (before?.isConnected && before !== document.body ? before : document.querySelector('#boothOpen')).focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', (e) => {
+    // an open dialog or menu lies on top and takes it first
+    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open')) close()
+  })
+
   async function open() {
     if (!root.hidden) return
     root.hidden = false
+    behind(true)
     controls()
     if (!Object.keys(layouts).length)
       layouts = await fetch('booth/layout.json')
@@ -916,7 +930,10 @@ export function photoBooth({
     dropCutter()
     trouble = false
     art.clear()
-    root.hidden = true
+    if (!root.hidden) {
+      root.hidden = true
+      behind(false)
+    }
     clearInterval(timer)
   }
 
