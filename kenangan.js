@@ -124,7 +124,8 @@ function sure(button, text, act) {
 
 export function createAlbum({ modal, notify }) {
   const when = (at) => new Date(at).toLocaleDateString('id-ID', { dateStyle: 'medium' })
-  let forget = () => {}
+  let forget = () => {},
+    autoKeep = () => {}
   async function open() {
     modal('Kenangan', '<div class="album"><p role="status">Membuka album…</p></div>')
     const root = document.querySelector('#content .album')
@@ -146,7 +147,14 @@ export function createAlbum({ modal, notify }) {
     root.replaceChildren(
       make('p', { role: 'status' }, cards.length ? `${cards.length} kartu · ${mega(total)} dari ${mega(LIMIT)}` : 'Belum ada kartu. Foto dulu di photo booth, lalu simpan ke sini.'),
       grid,
-      autoSwitch(notify),
+      // the card that is in the booth right now counts too
+      autoSwitch(notify, async () => {
+        await autoKeep()
+        // unless a card was opened or the album closed in the meantime
+        if (!grid.isConnected || !root.closest('dialog').open) return
+        await open()
+        document.querySelector('#content .album .check input')?.focus()
+      }),
       make('p', { className: 'albumNote' }, 'Cuma ada di browser ini, nggak dikirim ke mana pun. Kalau data situsnya dihapus, albumnya ikut hilang, jadi unduh yang penting.'),
     )
     if (!cards.length) return
@@ -219,12 +227,12 @@ export function createAlbum({ modal, notify }) {
         label()
       }))
     }
-    const autoKeep = () => {
+    autoKeep = () => {
       if (!now || !auto() || same(now, tried)) return
       clearTimeout(timer)
       // the first time at once; somebody trying frames is waited for
-      if (!same(now.slice(0, 1), tried?.slice(0, 1))) keep()
-      else timer = setTimeout(keep, 1200)
+      if (!same(now.slice(0, 1), tried?.slice(0, 1))) return keep()
+      timer = setTimeout(keep, 1200)
     }
     forget = (id) => {
       if (!kept || (id !== undefined && kept[0] !== id)) return
@@ -234,14 +242,13 @@ export function createAlbum({ modal, notify }) {
     }
     button.onclick = keep
     look.onclick = open
-    const toggle = autoSwitch(notify, autoKeep)
-    box.append(button, toggle, look)
+    box.append(button, look)
     return {
       show(parts, onScreen) {
         box.hidden = !onScreen
+        // cleared away: nothing left to keep
+        now = parts || undefined
         if (!parts) return
-        now = parts
-        toggle.querySelector('input').checked = auto()
         label()
         autoKeep()
       },

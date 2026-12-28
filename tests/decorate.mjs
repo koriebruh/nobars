@@ -46,6 +46,12 @@ async function shootAll(page, others = []) {
     await finished(one)
   }
 }
+// the switch for keeping every card lives in the album
+async function autoKeep(page) {
+  await page.getByRole('button', { name: 'Lihat Kenangan' }).click()
+  await page.locator('.album .check').click()
+  await page.click('#close')
+}
 let files = 0
 async function save(page, button = 'save') {
   const [download] = await Promise.all([page.waitForEvent('download'), act(page, button)])
@@ -283,7 +289,6 @@ try {
   step('a retake changes the photo and keeps the decoration')
 
   // ---- another frame: still on the card, at the same place
-  await tab(a, 'Bingkai')
   await a.locator('#booth .boothThemes').getByRole('button', { name: 'Film', exact: true }).click()
   const film = await save(a)
   assert.ok(pinkish(colours(film, [spot])[0][0]), 'another frame lost the decoration')
@@ -304,7 +309,7 @@ try {
       db.close()
       return all.map((c) => [c.id, c.size])
     })
-  await a.locator('.boothKeep .check').click()
+  await autoKeep(a)
   await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
   const [decorated] = await albumCards()
   await a.getByLabel('Pakai hiasan').uncheck()
@@ -320,7 +325,7 @@ try {
   assert.equal((await albumCards())[0][1], decorated[1])
   step('the album keeps the card as it is on the screen')
   // closing the booth with a change that is not saved, and a connection that fails afterwards
-  await a.locator('.boothKeep .check').click()
+  await autoKeep(a)
   await act(a, 'decorate')
   await press(a, 'Dua hati')
   await a.waitForSelector('.decoFrame:not([hidden])')
@@ -348,7 +353,7 @@ try {
   await a.unroute('**/deco-*.webp')
 
   // ---- a saved card whose stickers do not load any more: said once, and no card without them
-  await a.locator('.boothKeep .check').click()
+  await autoKeep(a)
   await act(a, 'decorate')
   await press(a, 'Bintang')
   await a.waitForSelector('.decoFrame:not([hidden])')
@@ -394,7 +399,7 @@ try {
 
   // ---- only the decoration is unsaved, and the album has the card without it
   // by hand, so it is certain what is in the album
-  await a.locator('.boothKeep .check').click()
+  await autoKeep(a)
   assert.equal(await asks(), false)
   await add('Hati')
   assert.ok(await asks(), 'nobody asks about a decoration that is not saved')
@@ -481,6 +486,36 @@ try {
   await p.evaluate(() => document.querySelector('#boothOpen').click())
   await p.waitForSelector('#booth .boothThemes button')
   await shootAll(p)
+  // ---- the finished card: one main button, and a picked photo leaves only taking it again, in view
+  const actions = () => p.locator('.boothFoot button:visible:not([role=group] button)').allTextContents()
+  assert.deepEqual(await actions(), ['Hias foto', 'Unduh foto', 'Unduh GIF', 'Simpan ke Kenangan', 'Lihat Kenangan', 'Sesi baru'])
+  assert.equal(await p.locator('.boothFoot .primary:visible').count(), 1)
+  assert.ok(await p.locator('.boothTabs').isHidden(), 'tabs that change nothing on a finished card')
+  const tapFirst = async () => {
+    const card = await p.locator('#booth .boothStage canvas').boundingBox()
+    await p.touchscreen.tap(card.x + card.width / 2, card.y + card.height * 0.27)
+  }
+  await tapFirst()
+  await p.locator('[data-do=retake]:visible').waitFor()
+  assert.deepEqual(await actions(), ['Ulang foto 1'])
+  assert.ok((await p.locator('#booth .boothStage canvas').boundingBox()).y >= 0, 'the picked photo scrolled away')
+  await tapFirst()
+  assert.equal((await actions()).length, 6, 'a second tap does not let go of the photo')
+  // the same from the keyboard, which stays where it was
+  await p.getByRole('button', { name: 'Foto 2', exact: true }).focus()
+  for (const picked of [true, false]) {
+    await p.keyboard.press('Enter')
+    assert.equal(await p.locator('[data-do=retake]').isVisible(), picked)
+    assert.equal(await p.evaluate(() => document.activeElement.ariaLabel), 'Foto 2', 'the keyboard lost its place')
+  }
+  await p.setViewportSize({ width: 740, height: 360 })
+  const [beside, choice, foot] = await Promise.all(
+    ['.boothStage canvas', '.boothThemes button', '.boothFoot'].map((s) => p.locator('#booth ' + s).first().boundingBox()),
+  )
+  assert.ok(beside.x + beside.width <= foot.x && foot.y + foot.height <= 360 && choice.y < foot.y, 'on its side the frames are out of reach')
+  await p.screenshot({ path: shots + '/selesai-samping.png' })
+  await p.setViewportSize({ width: 320, height: 568 })
+  step('a finished card on a phone asks one thing at a time')
   await act(p, 'decorate')
   await p.waitForSelector('.decoEditor')
   await p.locator('.decoEditor').getByRole('button', { name: 'Hati', exact: true }).tap()
