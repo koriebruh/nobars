@@ -18,7 +18,8 @@ const HOLD_AFTER = 350, // a shorter press is a tap
   PER_PICTURE = 5
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
-const visible = (el) => el?.checkVisibility({ visibilityProperty: true }) && el.offsetWidth > 0
+// Safari before 17.4 has no checkVisibility
+const visible = (el) => el?.offsetWidth > 0 && (el.checkVisibility?.({ visibilityProperty: true }) ?? getComputedStyle(el).visibility !== 'hidden')
 const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text })
 
 // The tallest strip of the screen without anything to press in it: [top, height].
@@ -31,16 +32,21 @@ function freeStrip(root) {
   let best = [0, 0],
     from = 0
   for (const { top, bottom } of [...taken, { top: innerHeight, bottom: innerHeight }]) {
-    if (top - from > best[1]) best = [from, top - from]
-    from = Math.max(from, bottom)
+    // a little apart: some buttons move when pointed at
+    if (top - from > best[1] + 6) best = [from, top - from - 6]
+    from = Math.max(from, bottom + 6)
   }
   return best
 }
 
 // `may` says why nothing can be sent now, and returns false then.
 export function createSayang({ send, may, icon, notify, openMenu }) {
-  const layer = make('div', 'sayang')
-  layer.setAttribute('role', 'status')
+  const layer = make('div', 'sayang'),
+    // always there, so that a screen reader notices the words
+    spoken = make('p', 'sayangSpoken')
+  layer.ariaHidden = 'true'
+  spoken.setAttribute('role', 'status')
+  document.body.append(spoken)
   let playing,
     last = -PAUSE,
     held // the heart this person is holding: { id, button, sent, timers }
@@ -68,18 +74,27 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     layer.remove()
     layer.replaceChildren()
   }
+  // finds room for it, also when the page changes underneath; false when there is none
+  function place() {
+    const root = document.fullscreenElement || document.body,
+      [top, free] = freeStrip(root),
+      height = Math.min(free, 320)
+    if (free < 90) return clear(), false
+    layer.style.top = top + (free - height) / 2 + 'px'
+    layer.style.height = height + 'px'
+    if (layer.parentNode !== root) root.append(layer)
+    return true
+  }
+  const again = () => layer.isConnected && place()
+  document.addEventListener('fullscreenchange', again)
+  addEventListener('resize', again)
   function play(what, text) {
     clear()
-    const root = document.fullscreenElement || document.body,
-      [top, free] = freeStrip(root)
     if (!still() && localStorage.nobarBuzz !== '0')
       navigator.vibrate?.(what === 'both' ? [90, 60, 90, 60, 200] : [70, 50, 70])
     // no room for it without covering something
-    if (free < 90) return notify(text)
-    const height = Math.min(free, 320)
+    if (!place()) return notify(text)
     layer.dataset.what = what
-    layer.style.top = top + (free - height) / 2 + 'px'
-    layer.style.height = height + 'px'
     const middle = make('div', 'sayangMiddle'),
       symbol = what === 'both' ? '💖' : kinds[what][0]
     middle.append(make('span', '', symbol))
@@ -90,11 +105,10 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
       layer.append(el)
     }
     layer.append(middle, make('p', '', text))
-    root.append(layer)
+    spoken.textContent = text
     document.querySelector('#toast').hidden = true // an older word would lie over this one
     playing = setTimeout(clear, PLAY)
   }
-  document.addEventListener('fullscreenchange', () => layer.isConnected && (document.fullscreenElement || document.body).append(layer))
 
   function give(id, what, who) {
     if (!may()) return
@@ -195,6 +209,7 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     float,
     row,
     addButton,
+    moved: again,
     // chat was switched off, or the room was left
     quiet() {
       release()
