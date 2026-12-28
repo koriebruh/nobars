@@ -430,6 +430,17 @@ body.landing {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* phone on its side: the form beside the title, or it is a whole screen down */
+@media (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
+  .hero {
+    grid-template: 'welcome enter' auto 'art enter' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px 28px;
+  }
+  .enter {
+    margin-top: 44px; /* under the theme button */
+    padding: 16px;
+  }
+}
 @media (max-width: 560px) {
   #lobby {
     --plan: 117px;
