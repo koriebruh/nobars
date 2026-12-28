@@ -203,8 +203,8 @@ export function createMender() {
   async function find(source) {
     let region = [0, 0, source.width, source.height],
       found
-    // the second look is a close-up
-    for (let i = 0; i < 2; i++) {
+    // the first look is rough, so the close-up it leads to is taken twice
+    for (let i = 0; i < 3; i++) {
       const frame = await snap(small, source, region)
       if (dead) return
       const face = await new Promise((answer) => {
