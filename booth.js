@@ -133,6 +133,8 @@ export function photoBooth({
     dressed = true,
     editor = null,
     opening = false,
+    // cards on their way out: what is added to one now would be lost
+    putting = 0,
     decorateTools = null,
     // the decoration at preview size, and of which card it is
     trim = null,
@@ -603,12 +605,12 @@ export function photoBooth({
     trim = null
   }
   async function decorate() {
-    if (opening || editor) return
+    if (opening || editor || putting) return
     opening = true
     const now = run,
       { width, height } = current(),
       key = theme + '-' + total,
-      still = () => now === run && !root.hidden && complete() && step === null && key === theme + '-' + total
+      still = () => now === run && !putting && !root.hidden && complete() && step === null && key === theme + '-' + total
     try {
       const [{ createDecor, openEditor }] = await Promise.all([loadDecorate(), artReady()])
       if (!still()) return
@@ -1187,13 +1189,18 @@ export function photoBooth({
     update()
   }
   q('[data-do=again]').onclick = async () => {
-    if (unsaved) {
-      const file = await render()
-      if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
-      previous = file
+    putting++
+    try {
+      if (unsaved) {
+        const file = await render()
+        if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
+        previous = file
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
     }
-    await keeping.settle()
-    clear()
     selected = null
     update()
   }
@@ -1245,13 +1252,18 @@ export function photoBooth({
     }
     // someone else starting again must not wipe a card that was never saved
     leaveEditor()
-    if (unsaved && complete()) {
-      previous = await render()
-      if (previous?.undressed) previous = await render()
-      if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
+    putting++
+    try {
+      if (unsaved && complete()) {
+        previous = await render()
+        if (previous?.undressed) previous = await render()
+        if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
     }
-    await keeping.settle()
-    clear()
     theme = template
     total = n
     plan = message.who.slice()

@@ -452,6 +452,28 @@ try {
   assert.ok(await b.locator('.decoFrame').isHidden())
   await deco(b, 'done')
   step('a sticker that does not load is not added')
+
+  // ---- a mouse button let go of outside the page: the line ends there
+  await act(b, 'decorate')
+  await tab(b, 'Coret')
+  await b.mouse.move(...(await at(b, 0.2, 0.5)))
+  await b.mouse.down()
+  await b.mouse.move(...(await at(b, 0.3, 0.5)), { steps: 3 })
+  await b.locator('.decoInk').evaluate((el) => el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, bubbles: true })))
+  await b.mouse.move(...(await at(b, 0.8, 0.5)), { steps: 3 })
+  await b.waitForTimeout(100)
+  assert.equal((await inkAt(b, 0.25, 0.5))[3], 255)
+  assert.equal((await inkAt(b, 0.7, 0.5))[3], 0, 'it draws without a button')
+  await b.mouse.up()
+  await deco(b, 'done')
+
+  // ---- "Hias foto" right after "Sesi baru": no editor on a card that is being put away
+  await b.evaluate(() => ['again', 'decorate'].forEach((what) => document.querySelector(`#booth [data-do=${what}]`).click()))
+  await b.waitForSelector('#booth [data-do=start]:visible')
+  await b.waitForTimeout(500)
+  assert.equal(await b.locator('.decoEditor').count(), 0, 'the editor opened on a card that is gone')
+  assert.ok(await b.locator('#booth [data-do=previous]').isVisible())
+  step('a lost mouse button and a card that is being put away do no harm')
   for (const page of [a, b]) await page.context().close()
 
   // ---- fingers, on a small phone

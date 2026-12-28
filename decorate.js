@@ -64,6 +64,9 @@ export function createDecor() {
 export const cleanText = (text) =>
   [...String(text).replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ')].slice(0, LONGEST).join('')
 
+// nothing to see in it: spaces, and characters without a shape of their own
+export const blank = (text) => !/[^\s\p{Default_Ignorable_Code_Point}]/u.test(text)
+
 // From a place on the screen to parts of the card, whatever its size, zoom or scroll.
 export const toCard = (x, y, rect) => [(x - rect.left) / rect.width, (y - rect.top) / rect.height]
 
@@ -560,7 +563,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   // ---- text
   function addText(value) {
     const text = cleanText(value).trim()
-    if (!text) return input.focus()
+    if (blank(text)) return input.focus()
     if (item()?.text !== undefined) pick(null)
     add({ text, font: chosen.font, colour: chosen.letters, size: 0.09 })
     input.value = ''
@@ -570,7 +573,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       text = cleanText(input.value)
     if (it?.text === undefined) return
     // emptied: it stays as it was
-    draft = text.trim() ? swap({ ...it, text }) : null
+    draft = !blank(text) ? swap({ ...it, text }) : null
     repaint()
   }
   input.onchange = () => {
@@ -640,6 +643,8 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   ink.onpointermove = (e) => {
     const mine = pointers.get(e.pointerId)
     if (!mine) return
+    // the button was let go of where the page could not see it
+    if (e.pointerType === 'mouse' && !e.buttons) return ink.onpointerup(e)
     mine.card = place(e)
     mine.at = [e.clientX, e.clientY]
     const g = gesture
@@ -697,6 +702,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
   }
   turner.onpointermove = (e) => {
     if (gesture?.kind !== 'turn') return
+    if (e.pointerType === 'mouse' && !e.buttons) return ends()
     const { middle, from } = gesture,
       next = pinch(gesture.item, [middle, from], [middle, place(e)], w, h)
     draft = swap(held({ ...next, x: gesture.item.x, y: gesture.item.y }))

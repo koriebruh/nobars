@@ -1,7 +1,7 @@
 // "Hias foto" without a page: places on the card, undo, and texts that stay on the card.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { box, cleanText, createDecor, hits, pinch, toCard } from '../decorate.js'
+import { blank, box, cleanText, createDecor, hits, pinch, toCard } from '../decorate.js'
 import { stamps } from '../stamps.js'
 
 const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, `${text}: ${a}, wanted ${b}`)
@@ -74,6 +74,8 @@ test('a text never runs off the card, however long, big, turned or misplaced', (
 test('text is one short line without tricks', () => {
   assert.equal(cleanText('Ani\n\tBudi\u202e'), 'Ani  Budi ')
   assert.equal([...cleanText('💜'.repeat(90))].length, 40)
+  for (const nothing of ['', '  ', '\u200b', '\u200d \u2060', '\u3164']) assert.ok(blank(nothing))
+  for (const text of ['a', '\u200bhai', '❤️', '👩‍❤️‍👨', 'أحبك']) assert.ok(!blank(text), text)
   assert.equal(cleanText('<b>&amp;'), '<b>&amp;') // drawn as it is, never markup
 })
 
