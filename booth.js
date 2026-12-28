@@ -2,6 +2,7 @@
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
+import { cardDate } from './jadian.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -18,6 +19,7 @@ export function photoBooth({
   mountLooks,
   icon,
   notify,
+  album,
 }) {
   const root = document.createElement('div')
   root.id = 'booth'
@@ -60,6 +62,7 @@ export function photoBooth({
           <button type="button" class="primary" data-do="save">Unduh foto</button>
           <button type="button" class="primary" data-do="gif">Unduh GIF</button>
         </div>
+        <div class="boothKeep" hidden></div>
         <button type="button" class="boothLink" data-do="previous" hidden>Unduh foto sebelumnya</button>
       </div>
     </div>
@@ -505,7 +508,7 @@ export function photoBooth({
       draw.font = date.size + 'px CherryBomb, sans-serif'
       draw.textAlign = 'center'
       draw.textBaseline = 'middle'
-      draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
+      draw.fillText(cardDate(), 0, 0)
       draw.restore()
     }
     if (guides) layout.slots.forEach((slot, i) => guide(draw, slot, i, all))
@@ -753,6 +756,8 @@ export function photoBooth({
     const start = q('[data-do=start]')
     start.hidden = done
     q('.boothDone').hidden = !done
+    // what the card is made of: another photo or frame makes it a new version of the same card
+    keeping.show(complete() && [session, theme, ...shots], done)
     const retake = q('[data-do=retake]')
     retake.hidden = selected === null
     retake.textContent = 'Ulang foto ' + (selected + 1)
@@ -973,6 +978,7 @@ export function photoBooth({
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
+  const keeping = album.mount(q('.boothKeep'), render)
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -1023,6 +1029,7 @@ export function photoBooth({
   }
   q('[data-do=again]').onclick = async () => {
     if (unsaved) previous = await render()
+    await keeping.settle()
     clear()
     selected = null
     update()
@@ -1063,6 +1070,7 @@ export function photoBooth({
     }
     // someone else starting again must not wipe a card that was never saved
     if (unsaved && complete()) previous = await render()
+    await keeping.settle()
     clear()
     theme = template
     total = n

@@ -269,6 +269,11 @@ try {
   if (shots) await phone.screenshot({ path: shots + '/demo-phone.png' })
   step('chat both ways')
 
+  await phone.locator('.peer .sayangButton').tap()
+  await phone.locator('#deviceMenu .sayangRow').getByRole('button', { name: 'Peluk' }).tap()
+  await host.locator('.sayang p', { hasText: 'peluk kamu' }).waitFor()
+  step('a hug crosses the friend’s screen')
+
   // ---- what this server cannot do has to say so
   await host.click('#webPower')
   await says(host, 'Browser bersama belum ada')

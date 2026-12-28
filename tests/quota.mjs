@@ -302,3 +302,35 @@ test('removing someone who is no longer there is not reported as done', async ()
   const { rooms } = JSON.parse((await admin('/admin/state')).body)
   assert.equal((await admin('/admin/close', { room: rooms[0].id, person: 'sudah-pergi' })).status, 404)
 })
+
+test('a hug costs one message, a shared heart four, and neither is stored', async () => {
+  const { object, counted } = await hub()
+  const people = []
+  for (const n of [1, 2]) {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.got = []
+    socket.send = (text) => socket.got.push(JSON.parse(text))
+    socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+    people.push(socket)
+  }
+  const [a, b] = people,
+    id = (s) => s.got.find((m) => m.type === 'init').id
+  const before = { writes: counted.writes, messages: object.usage.messages }
+  const cost = () => object.usage.messages - before.messages
+  a.hear({ type: 'sayang', what: 'hug', to: id(b) })
+  assert.equal(b.got.at(-1).what, 'hug')
+  assert.equal(cost(), 1)
+  const now = Date.now
+  Date.now = () => now() + 5000
+  try {
+    a.hear({ type: 'sayang', what: 'hold', to: id(b) })
+    b.hear({ type: 'sayang', what: 'hold', to: id(a) })
+    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'sayang', what: 'release', to: id(other) })
+  } finally {
+    Date.now = now
+  }
+  for (const s of people) assert.equal(s.got.filter((m) => m.what === 'both').length, 1)
+  assert.equal(cost(), 5)
+  assert.equal(counted.writes, before.writes)
+})

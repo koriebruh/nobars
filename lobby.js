@@ -1,3 +1,6 @@
+import { day, mountJadian } from './jadian.js'
+import { dateIdeas } from './kencan.js'
+
 const DAY = 86400000
 // a scheduled room stays in its maker's list, and guests keep trying to get in, this long after the start
 export const keepFor = DAY / 2
@@ -231,8 +234,6 @@ function hostWatch() {
   }
 }
 
-const day = (date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 function showPlan(plan, { modal }) {
   const link = roomLink(plan)
   modal(
@@ -372,6 +373,9 @@ function home(ui, { broken, server, creatorKey }) {
   name.oninput = () => name.setCustomValidity('')
   field.oninput = () => field.setCustomValidity('')
   const named = () => name.value.trim() === savedName() && !!savedName() || takeName(name)
+  mountJadian($('#jadian'), ui)
+  $('#albumOpen').onclick = ui.album.open
+  $('#ideaOpen').onclick = () => dateIdeas(ui)
   $('#joinRoom').onsubmit = (e) => {
     e.preventDefault()
     const link = parseLink(field.value.trim().split('#').pop())

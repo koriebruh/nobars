@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="browser.css" />
     <link rel="stylesheet" href="layout.css" />
     <link rel="stylesheet" href="booth.css" />
+    <link rel="stylesheet" href="sayang.css" />
     <link rel="stylesheet" href="games.css" />
     <link rel="stylesheet" href="looks.css" />
     <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="kenangan.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body class="landing">
@@ -71,6 +73,14 @@
             <h2>Foto dulu, baru filmnya</h2>
             <button class="secondary" id="boothRoom2"><i data-i="booth"></i>Buka photo booth</button>
           </div>
+        </div>
+        <div class="couple">
+          <h2>Buat kalian</h2>
+          <ul>
+            <li id="jadian"><span aria-hidden="true">💞</span><div><h3>Hari jadian</h3><p>Pasang tanggal jadian kalian</p></div><button class="secondary">Atur tanggal</button></li>
+            <li><span aria-hidden="true">📸</span><div><h3>Kenangan</h3><p>Album kartu photo booth kamu</p></div><button class="secondary" id="albumOpen">Buka album</button></li>
+            <li><span aria-hidden="true">💡</span><div><h3>Ide kencan</h3><p>Bingung mau ngapain malam ini?</p></div><button class="secondary" id="ideaOpen">Kasih ide</button></li>
+          </ul>
         </div>
         <ul class="features">
           <li><img src="home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Nonton bareng</h3><p>YouTube atau file video, jalannya barengan.</p></div></li>
@@ -256,7 +266,8 @@
         <div class="chatHead">
           <button id="room" title="Ganti nama ruang"><span>Movie Night</span><i data-i="pencil"></i></button>
           <div class="push"></div>
-          <button id="people" title="Peserta"><i data-i="users"></i><span>1</span></button
+          <button id="ideas" title="Ide kencan"><i data-i="idea"></i></button
+          ><button id="people" title="Peserta"><i data-i="users"></i><span>1</span></button
           ><button id="hide" title="Tutup chat"><i data-i="panelRightClose"></i></button>
         </div>
         <div id="messages">
@@ -337,6 +348,6 @@
       <h2></h2>
       <div id="content"></div>
     </dialog>
-    <div id="toast" hidden></div>
+    <div id="toast" role="status" hidden></div>
   </body>
 </html>
