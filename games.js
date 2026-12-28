@@ -627,6 +627,7 @@ export function createGames({ send, icon, notify, myName, people, lacks }) {
       const before = g,
         wasPlaying = playing()
       g = m.play && Object.hasOwn(about, m.play.game) ? m.play : null
+      if (!wasPlaying && playing()) quitted = '' // back in the same game
       clearInterval(ticking)
       until = g?.ms ? performance.now() + g.ms : 0
       if (until) {

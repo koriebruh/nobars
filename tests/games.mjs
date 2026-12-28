@@ -288,6 +288,8 @@ try {
   await a.evaluate(() => (document.querySelector('#toast').textContent = ''))
   await b.click(key('quit'))
   await a.getByText('Bima udahan mainnya.').waitFor()
+  // nothing was played, so there is no result: back to the list of games
+  await b.waitForSelector(key('start-berani'))
   assert.equal(await b.locator('#toast').textContent(), '')
   step('minimise, badge and stopping halfway')
 
