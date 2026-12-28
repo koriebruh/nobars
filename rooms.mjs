@@ -2,7 +2,8 @@
 // your own, and by cloudflare/worker.js, which has no shared browser.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
-import { scenes } from './scenes.js'
+import { scenes, stickers } from './scenes.js'
+import { play, away, view } from './referee.mjs'
 
 export function createRooms({
   frames,
@@ -86,6 +87,10 @@ function endShare(room) {
   room.armed = false
   for (const c of room.members) send(c, { type: 'share', on: false })
   roles(room)
+}
+// everybody gets their own copy: an answer is hidden from the others until it is revealed
+function tellGame(room, only) {
+  for (const c of only ? [only] : room.members) send(c, { type: 'game', play: view(room, c) })
 }
 // `off` changed: tell every page, and end what is no longer allowed
 function switched() {
@@ -233,6 +238,7 @@ function join(s, key, token) {
     max: limits.users,
     noBrowser: !room.allowBrowser,
     noSearch: !searchYouTube,
+    games: true, // an older server does not say, and would never answer
     ...off,
     now: Date.now(),
     iceServers,
@@ -244,6 +250,7 @@ function join(s, key, token) {
     room.lent = null
   }
   roles(room)
+  if (room.game) tellGame(room)
   if (room.browser) {
     send(s, room.browser.info)
     room.browser.stream(s)
@@ -268,7 +275,9 @@ function join(s, key, token) {
         // judged without what cannot be seen (zero width, variation selectors), shown as typed
         const bare = given.normalize('NFKC').replace(/[\p{Cf}\p{Mn}]/gu, '').trim()
         const own = bare && bare !== 'Teman' && !/^admin/i.test(bare) ? given : fallback
-        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam }
+        // the face add-on, which the photo booth of the others needs to know
+        const sticker = stickers.some(([key]) => key === m.sticker) ? m.sticker : ''
+        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam, sticker }
         broadcast({ type, peer: s.info })
       }
       if (type === 'title' && host && m.title.trim())
@@ -368,6 +377,18 @@ function join(s, key, token) {
                 from: s.info.name,
               })
         }
+      }
+      if (type === 'game') {
+        const now = Date.now()
+        if (now - (s.gameSince || 0) > 10000) {
+          s.gameSince = now
+          s.gameCount = 0
+        }
+        // forty in ten seconds is more than any hand does; said once, then silence
+        if (++s.gameCount > 40) return void (s.gameCount === 41 && send(s, { type, wait: true }))
+        const changed = play(room, s, m)
+        if (changed === 'wait') send(s, { type, wait: true })
+        else tellGame(room, changed ? undefined : s)
       }
       if (type === 'ytsearch') {
         const q = typeof m.q === 'string' ? m.q.trim() : ''
@@ -513,6 +534,10 @@ function join(s, key, token) {
     }
     broadcast({ type: 'leave', id: s.id })
     roles(room)
+    if (room.game) {
+      away(room, s)
+      tellGame(room)
+    }
     // whoever leaves last, an empty room must not keep a browser running. The room itself stays:
     // a phone that switched apps to send the invitation has to find it again.
     if (!room.members.size)

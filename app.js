@@ -7,7 +7,10 @@ import { photoBooth } from './booth'
 import { createAlbum } from './kenangan'
 import { dateIdeas } from './kencan'
 import { createRTC } from './rtc'
-import { setupDevices, backgrounds, chooseBackdrop } from './devices'
+import { createGames } from './games'
+import { setupDevices } from './devices'
+import { createLooks } from './looks'
+import { stickers } from './scenes'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
@@ -120,7 +123,7 @@ let name = localStorage.nobarName || 'Kamu',
 const send = (m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m))
 }
-const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local })
+const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local, sticker: rtc.worn() })
 function edit(room) {
   modal(
     room ? 'Nama ruang' : 'Nama kamu',
@@ -362,7 +365,15 @@ $('#emoji').onclick = () => {
     $('#message').focus()
   })
 }
-const mountDevices = setupDevices({ rtc, notify })
+const looks = createLooks({ rtc, notify, tile: $('#self'), popover: $('#looks') })
+const mountDevices = setupDevices({
+  rtc,
+  notify,
+  openLooks() {
+    deviceMenu.hidePopover()
+    looks.open()
+  },
+})
 const sayang = createSayang({
   send,
   icon,
@@ -420,6 +431,7 @@ function exit(title) {
   clearTimeout(giveUp)
   rtc.stop()
   booth.close()
+  games.close()
   movie.pause()
   yt?.pauseVideo?.()
   modal(
@@ -1106,6 +1118,8 @@ function connect() {
         }
         features(m)
         document.body.classList.toggle('nosayang', m.sayang !== true)
+        document.body.classList.toggle('nogames', m.games !== true)
+        games.reset()
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -1171,6 +1185,9 @@ function connect() {
         unsure = unsure.filter((u) => u.at > m.time)
         offset = m.now - (Date.now() + m.time) / 2
         $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
+        break
+      case 'game':
+        games.receive(m)
         break
       case 'booth':
         booth.start(m)
@@ -1450,26 +1467,30 @@ const booth = photoBooth({
   send,
   icon,
   notify,
-  turnOnCamera: () => rtc.toggleCam(),
-  backgrounds,
-  chooseBackdrop: () => chooseBackdrop(notify),
+  mountLooks: looks.mount,
   setMirror: (on) => {
     localStorage.nobarMirror = on ? '1' : '0'
     $('#local').style.transform = on ? 'scaleX(-1)' : 'none'
   },
-  effect: () => rtc.effect(),
-  setEffect: (mode) => rtc.setEffect(mode),
   faces: () => [
-    { id: myId, self: true, video: $('#local'), name, on: local.cam, mirrored: localStorage.nobarMirror !== '0' },
+    { id: myId, self: true, video: $('#local'), name, on: local.cam, sticker: rtc.worn(), mirrored: localStorage.nobarMirror !== '0' },
     ...[...peers.values()].map((p) => ({
       id: p.id,
       name: tileOf(p.id)?.querySelector('.tag span').textContent || p.name,
       video: tileOf(p.id)?.querySelector('video'),
       on: p.cam,
+      // it ends up in an address, whatever a friend's server sends
+      sticker: stickers.some(([id]) => id === p.sticker) ? p.sticker : '',
     })),
   ],
 })
 $('#boothOpen').onclick = () => locked('booth') || booth.open()
+const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()] })
+$('#gameOpen').onclick = () => {
+  if (!lacks('games')) return games.toggle()
+  modal('Main bareng belum ada', '<p data-lacks="games">Server ruang ini masih versi lama. Begitu server diperbarui, tombolnya langsung bisa dipakai.</p><button class="primary">Oke</button>')
+  $('#content button').onclick = () => dialog.close()
+}
 lounge()
 
 // The floating dock comes back when the pointer nears the bottom edge or the handle is tapped.

@@ -148,6 +148,45 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
   assert.ok(serialize(by).length < 1_500_000, 'the usage nears the size limit of a stored value')
 })
 
+// both people play a whole game; what it costs in messages, besides the pings the page sends anyway
+const games = {
+  // start, join, ten times two answers, and one "Lanjut" a round
+  pilih: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  // ten turns: choose, "Udah, lanjut"; every other card is swapped once; then somebody stops
+  berani: {
+    messages: 28,
+    turn: (say, n) => (say(n % 2, 'pick', { choice: 1 }), n % 2 && say(1, 'skip'), say(n % 2, 'next')),
+    quit: true,
+  },
+  // ten cards, twice a level deeper
+  cerita: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
+  kenal: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+}
+for (const [game, { messages, turn, quit }] of Object.entries(games))
+  test(`a game of ${game} costs ${messages} messages and no storage`, async () => {
+    const { object, counted } = await hub()
+    const people = []
+    for (const n of [1, 2]) {
+      await object.fetch(from('10.0.0.' + n))
+      const socket = last
+      socket.send = (text) => {
+        const m = JSON.parse(text)
+        if (m.type === 'game') socket.game = m.play
+      }
+      socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+      people.push(socket)
+    }
+    const before = { writes: counted.writes, messages: object.usage.messages }
+    const say = (n, what, extra) => people[n].hear({ type: 'game', do: what, id: people[n].game?.id, step: people[n].game?.step, ...extra })
+    say(0, 'start', { game, mode: 'pasangan' })
+    say(1, 'join')
+    for (let n = 0; n < 10; n++) turn(say, n)
+    if (quit) say(0, 'quit')
+    assert.equal(people[1].game.phase, 'end')
+    assert.equal(object.usage.messages - before.messages, messages)
+    assert.equal(counted.writes, before.writes)
+  })
+
 test('usage from a server before this version, and from yesterday, is read', async () => {
   const { object } = await hub({ usage: { day: today(), connections: 7, messages: 40 } })
   assert.equal(object.spent(), 2)

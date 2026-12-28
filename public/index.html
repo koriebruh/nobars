@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="layout.css" />
     <link rel="stylesheet" href="booth.css" />
     <link rel="stylesheet" href="sayang.css" />
+    <link rel="stylesheet" href="games.css" />
+    <link rel="stylesheet" href="looks.css" />
     <link rel="stylesheet" href="home.css" />
     <link rel="stylesheet" href="kenangan.css" />
     <script type="module" src="app.js"></script>
@@ -251,6 +253,8 @@
             <img class="avatar" src="avatar-1.webp" alt="" />
             <button class="tag" id="me">
               <i data-i="micOff"></i><span>Kamu</span><i data-i="pencil"></i></button
+            ><button class="looksOpen" type="button" popovertarget="looks" title="Filter, hiasan & latar">
+              <i data-i="sparkles"></i><span>Filter</span></button
             ><button class="expand" title="Perbesar kamera"><i data-i="expand"></i></button>
           </div>
           <div class="tile empty" id="other">
@@ -311,6 +315,8 @@
         </form>
       </aside>
     </main>
+    <div id="games" role="region" aria-label="Main bareng" hidden></div>
+    <p id="gameNews" role="status"></p>
     <footer>
       <div id="status"><i data-i="signal"></i><span>Menyambung…</span></div>
       <div class="row dock">
@@ -324,7 +330,8 @@
         ><button id="share" title="Bagikan layar"><i data-i="monitorUp"></i></button
         ><button id="webPower" title="Buka browser bersama"><i data-i="globe"></i></button
         ><button id="source" title="Pilih tontonan"><i data-i="switchSource"></i></button
-        ><button id="boothOpen" title="Photo booth"><i data-i="booth"></i></button>
+        ><button id="boothOpen" title="Photo booth"><i data-i="booth"></i></button
+        ><button id="gameOpen" title="Main bareng" aria-expanded="false" aria-controls="games"><i data-i="dice"></i></button>
         <div class="divider"></div>
         <button id="leave" title="Keluar ruang"><i data-i="phoneOff"></i></button>
         <div class="divider"></div>
@@ -335,6 +342,7 @@
     </footer>
     <button id="dockHandle" title="Tampilkan kontrol"><i data-i="chevronUp"></i></button>
     <div id="deviceMenu" popover></div>
+    <div id="looks" popover role="dialog" aria-label="Percantik kamera"></div>
     <dialog>
       <button id="close" title="Tutup"><i data-i="x"></i></button>
       <h2></h2>

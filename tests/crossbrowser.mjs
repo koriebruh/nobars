@@ -48,7 +48,8 @@ try {
   await friend.waitForTimeout(3000)
   await host.click('#boothOpen')
   await host.getByRole('tab', { name: 'Kamera' }).click()
-  await host.locator('#booth .boothBacks').getByRole('button', { name: 'Green screen' }).click()
+  await host.locator('#booth').getByRole('tab', { name: 'Latar' }).click()
+  await host.locator('#booth .boothLooks').getByRole('button', { name: 'Green screen' }).click()
   let pixel
   for (let i = 0; i < 60; i++) {
     await friend.waitForTimeout(1000)

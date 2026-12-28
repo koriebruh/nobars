@@ -23,6 +23,7 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 | 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
 | 💞 | For two | Reactions that float over everyone's screen, **Kirim sayang** (a hug, a kiss, a heart you hold together), a day counter, date ideas |
 | 🗂️ | Album (**Kenangan**) | Photo booth cards kept in your own browser |
+| 🎲 | Main bareng | Four small games for two to four people while you watch |
 | 📅 | Scheduled rooms | Pick a time, share the link, add it to a calendar |
 
 ## 🧱 Architecture
@@ -171,21 +172,38 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 📸 Photo booth
 
-1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring, filters, add-ons and your own background).
    Some frames come with 3, 4 and 6 photos; the picture frames (Hollywood, Memories and others) each have either 3 or 4, so they show under that count.
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
 5. When finished, you can retake a single photo. Download the result as PNG or GIF.
 6. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch does it for every card. The album is on the home page too. Clearing the site's data deletes it.
 
+### 🎲 Main bareng (Games)
+
+The dice button opens a panel under the video; the film, calls and chat go on above it. Choose **Pasangan** (couple) or **Teman** (friends) and a game. The others get a one-line invitation they can put off. Everything also works on the free demo server.
+
+| Game | How it goes |
+|---|---|
+| This or That | Ten times two options, chosen in secret and revealed together. Ends with "Kalian 8/10 sehati" and a card to save as a picture |
+| Seberapa kenal kamu | One person answers about themselves, the others guess, then the roles switch. The person it is about can swap the question |
+| Truth or Dare | In turns; swapping or passing a card is always allowed. Dares work in front of a camera |
+| Deep talk | One card at a time, in three levels from light to deep. No score |
+
+An answer stays on the server until everybody has answered. Nothing is stored: a game is gone when the room is. The questions are in `questions.js`.
+
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+In the **Latar** tab of the **Filter** button on your own camera, and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### ✨ Colour filters
+
+Press **Filter** on your own camera (or the button in the camera arrow menu) and pick one by its picture: smooth, bright, sweet pink, warm, cool, vintage, black and white or film. Friends and the photo booth see it too. Filters need no download, work with a background and an add-on at the same time, and are remembered on this device. With the camera off you can choose first; it applies when the camera goes on.
 
 ### 🎀 Face add-ons (Hiasan)
 
-In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
+In the **Hiasan** tab of the same panel: 20 of them, such as cat, bunny and puppy ears, blush, hearts, a flower crown, a tiara, a bow, glasses, and strawberry, frog and Santa hats. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -266,7 +284,7 @@ The admin page manages this demo server only, not rooms on your own server.
 | Quota a day | What uses it | Most this server uses |
 | --- | --- | --- |
 | 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
-| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages (a game of Main bareng is about 30) | visitors stop at about 80,000, the rest is for the admin page |
 | 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
 | 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
 
@@ -316,10 +334,13 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
-| `scenes.js` | the booth's shared backgrounds, also checked by the server |
+| `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
+| `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
+| `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
+| `filters.js` | colour filter recipes |
+| `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
 | `sayang.js`, `kenangan.js`, `jadian.js`, `kencan.js` | reactions and hugs, album, day counter, date ideas |
-| `effects.js`, `effects-worker.js` | camera backgrounds |
-| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
@@ -343,6 +364,7 @@ npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
 npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
+npm run test:games        # Main bareng
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server
