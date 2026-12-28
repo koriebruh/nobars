@@ -190,15 +190,16 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   }
   // Backgrounds, filters and face add-ons replace the camera track with a processed one that stops with it.
   // read once: another tab's choice must never remove the background in this room
-  let backdrop = localStorage.nobarEffect || ''
-  const effect = () => backdrop
   const saved = (key, list) => list.find(([id]) => id === localStorage[key])?.[0] || ''
-  const sticker = () => saved('nobarSticker', stickers)
-  const filter = () => saved('nobarFilter', filters)
-  let fx,
-    stickerBroken = false
+  let backdrop = localStorage.nobarEffect || '',
+    ornament = saved('nobarSticker', stickers),
+    tone = saved('nobarFilter', filters),
+    fx
+  const effect = () => backdrop,
+    sticker = () => ornament,
+    filter = () => tone
   // the add-on that friends see right now
-  const worn = () => (local.cam && fx?.track === local.cam && !stickerBroken ? sticker() : '')
+  const worn = () => (fx && fx.track === local.cam ? fx.worn() : '')
   // The chosen background does not work: the room behind the person must not be sent until they
   // say so themselves. A camera whose background still runs (switching device failed) stays on.
   const roomShown = () =>
@@ -215,11 +216,9 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     const raw = media.getVideoTracks()[0],
       mode = effect(),
       stickerFailed = () => {
-        stickerBroken = true
         changed()
         notify('Hiasan gagal dimuat, kamera tampil tanpa hiasan.')
       }
-    stickerBroken = false
     if (!raw || (!mode && !filter() && !sticker())) return media
     try {
       const { createEffect } = await import(new URL('./vision/effects.js', import.meta.url).href)
@@ -235,6 +234,12 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
           askWithoutEffect()
         },
       })
+      // a background chosen while this was loading: never show the room first
+      if (!mode && effect()) {
+        made.stop()
+        made.track.stop()
+        return dressed(media)
+      }
       const out = made.track,
         stop = out.stop.bind(out)
       out.stop = () => {
@@ -250,6 +255,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       return new MediaStream([out])
     } catch (error) {
       console.warn('camera effect', error)
+      if (!mode && effect()) return dressed(media)
       // without a background there is no room to hide
       if (!mode) {
         notify('Filter dan hiasan gagal dimuat, kamera tampil apa adanya.')
@@ -267,6 +273,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
   async function decorate(key, value) {
     localStorage[key] = value
     if (key === 'nobarEffect') backdrop = value
+    else if (key === 'nobarSticker') ornament = value
+    else tone = value
     // a camera still opening would miss the choice, so wait for it
     while (busy.cam) await new Promise((done) => setTimeout(done, 100))
     if (!local.cam) return
@@ -274,9 +282,10 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     const running = fx?.track === local.cam,
       wanted = effect() || filter() || sticker()
     if (running && wanted && fx.hidesRoom === !!effect()) {
-      if (key === 'nobarSticker') stickerBroken = false
-      fx.change(effect(), filter(), sticker())
-      if (key === 'nobarSticker') changed()
+      const before = worn()
+      fx.change(effect(), sticker(), filter())
+      // friends need to hear of it
+      if (worn() !== before) changed()
       return
     }
     if (!running && !wanted) return

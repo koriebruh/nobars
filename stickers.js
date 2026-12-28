@@ -121,6 +121,7 @@ export function createStickers(video, onFail) {
 
   return {
     stop,
+    worn: () => id,
     set(next) {
       if (next === id) return
       const running = worker
@@ -177,7 +178,9 @@ export function createMender() {
   const jobs = [],
     pictures = new Map(),
     small = Object.assign(document.createElement('canvas'), { width: 192 })
-  let worker, dead
+  let worker,
+    dead,
+    stuck // no answer came in time; nobody waits again before there is one
   function stop() {
     dead = true
     worker?.terminate()
@@ -191,7 +194,11 @@ export function createMender() {
     }
     worker.onerror = (e) => fail(e.message || 'worker')
     // answers come back in the order of the questions
-    worker.onmessage = ({ data }) => (data.error ? fail(data.error) : data.ready || jobs.shift()?.(data.face))
+    worker.onmessage = ({ data }) => {
+      if (data.error) return fail(data.error)
+      stuck = false
+      if (!data.ready) jobs.shift()?.(data.face)
+    }
   }
   async function find(source) {
     let region = [0, 0, source.width, source.height],
@@ -215,13 +222,19 @@ export function createMender() {
     // True when it did; without the picture, the face or the time the person simply stays as they were cut out.
     async mend(ctx, source, id) {
       // what sits on the face is cut out along with it
-      if (dead || !id || bands[id] === face || id === 'clown') return false
+      if (dead || stuck || !id || bands[id] === face || id === 'clown') return false
       if (!worker) start()
       if (!pictures.has(id)) pictures.set(id, artwork(id))
+      let timer
       try {
         const [art, pose] = await Promise.race([
           Promise.all([pictures.get(id), find(source)]),
-          new Promise((_, late) => setTimeout(late, 4000, Error('timeout'))),
+          new Promise((_, late) => {
+            timer = setTimeout(() => {
+              stuck = jobs.length > 0
+              late(Error('timeout'))
+            }, 4000)
+          }),
         ])
         if (!pose) return false
         ctx.globalCompositeOperation = 'source-over'
@@ -231,6 +244,8 @@ export function createMender() {
         console.warn('face add-on', error)
         pictures.delete(id)
         return false
+      } finally {
+        clearTimeout(timer)
       }
     },
   }

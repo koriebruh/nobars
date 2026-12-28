@@ -586,7 +586,7 @@ const real = await chromium.launch({
   args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + camera],
 })
 try {
-  const page = await real.newPage({ viewport: { width: 1366, height: 768 } })
+  const page = await named(await real.newPage({ viewport: { width: 1366, height: 768 } }))
   page.setDefaultTimeout(40000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(process.env.BASE_URL || 'http://localhost:3000')

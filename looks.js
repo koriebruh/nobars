@@ -61,8 +61,7 @@ async function frame(track) {
       video.onloadeddata = done
       setTimeout(failed, 3000)
     })
-    await video.play()
-    await ready
+    await Promise.all([video.play(), ready])
     const height = 160,
       picture = make('canvas', '', { width: Math.round((height * video.videoWidth) / video.videoHeight) || height, height })
     picture.getContext('2d').drawImage(video, 0, 0, picture.width, height)
@@ -159,12 +158,14 @@ export function createLooks({ rtc, notify, tile, popover }) {
       refresh()
     }
     async function paint() {
-      const track = rtc.camera() ?? null
+      // the plain camera shows the room: not next to a background, the screen may be shared
+      const track = (!rtc.effect() && rtc.camera()) || null
       if (painted === track) return
       painted = track
       const own = await frame(track),
         picture = own || (await load('face.svg'))
       if (painted !== track) return
+      if (track && !own) painted = undefined // tried again next time
       const canvases = parts[0].choices.map((c) => c.button.querySelector('canvas'))
       for (const [i, { value }] of parts[0].choices.entries()) {
         const { width, height } = canvases[i],

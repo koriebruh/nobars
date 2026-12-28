@@ -246,6 +246,25 @@ try {
   }
   step('a filter never shows the room behind a background')
 
+  // a background picked while the camera is still opening for a filter; its model never answers here
+  const e = await open(base, { nobarFilter: 'soft' })
+  const f = await open(e.url())
+  await e.waitForSelector('.peer', { state: 'attached' })
+  await watch(f)
+  await e.route('**/vision/worker.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }))
+  await e.route('**/vision/effects.js', async (r) => {
+    await new Promise((done) => setTimeout(done, 2500))
+    await r.continue()
+  })
+  await e.click('#cam')
+  await background(e, 'Buram')
+  await e.waitForTimeout(6000)
+  assert.ok(await e.evaluate(() => window.opened.length > 0), 'the camera was never opened')
+  assert.equal(await pictures(f), 0, 'the room was shown before the background')
+  await e.context().close()
+  await f.context().close()
+  step('a background picked while the camera opens comes before any picture')
+
   // 5. filters and face add-ons, on a fresh pair
   const c = await open(base)
   const d = await open(c.url())

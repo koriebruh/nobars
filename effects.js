@@ -16,7 +16,16 @@ const canvas = (width, height) => Object.assign(document.createElement('canvas')
 export async function createEffect(track, { mode, filter, sticker, onFail, onStickerFail }) {
   const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true })
   video.srcObject = new MediaStream([track])
-  await video.play()
+  try {
+    // a camera without a picture would keep this waiting for ever
+    await Promise.race([
+      video.play(),
+      new Promise((_, late) => setTimeout(late, 15000, Error('no picture from the camera'))),
+    ])
+  } catch (error) {
+    video.srcObject = null
+    throw error
+  }
   const scale = Math.min(1, 640 / video.videoWidth),
     out = canvas(Math.round(video.videoWidth * scale), Math.round(video.videoHeight * scale)),
     ctx = out.getContext('2d'),
@@ -173,7 +182,9 @@ export async function createEffect(track, { mode, filter, sticker, onFail, onSti
   return {
     track: output,
     hidesRoom: !!mode,
-    change(background, tone, sticker) {
+    // the add-on being shown, '' when it could not be loaded
+    worn: stickers.worn,
+    change(background, sticker, tone) {
       mode = background
       filter = tone
       backdrop()
