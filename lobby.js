@@ -348,6 +348,13 @@ function askPlan(ui, changed) {
 // Invitation and creator secrets live in fragments, never in HTTP request paths.
 // `ui` holds the dialog of app.js.
 export async function enterRoom(ui) {
+  try {
+    void (localStorage.length + sessionStorage.length)
+  } catch {
+    // names, seats and planned rooms all live there: say so instead of showing buttons that do nothing
+    gate('Penyimpanan browser diblokir', 'Nobar butuh penyimpanan situs buat ingat nama dan kursimu. Izinkan cookie dan data situs untuk alamat ini di pengaturan browser, lalu muat ulang.')
+    return new Promise(() => {})
+  }
   const fragment = location.hash.slice(1),
     link = parseLink(fragment)
   const { key, host, server, at } = link || {}

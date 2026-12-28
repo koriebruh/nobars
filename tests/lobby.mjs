@@ -437,6 +437,26 @@ try {
   await older.context().close()
   step('the planner gets the room back from a guest who opened it first, and the secret stays home')
 
+  // ---- a browser that refuses to store anything
+  for (const hash of ['', '#' + 'd5'.repeat(16)]) {
+    const blocked = await person()
+    await blocked.addInitScript(() => {
+      for (const name of ['localStorage', 'sessionStorage'])
+        Object.defineProperty(window, name, {
+          get() {
+            throw new DOMException('denied', 'SecurityError')
+          },
+        })
+    })
+    await blocked.goto(base + '/' + hash)
+    await blocked.getByText('Penyimpanan browser diblokir').waitFor()
+    assert.ok(await blocked.locator('#home').isHidden())
+    assert.equal(blocked.sockets, 0)
+    if (shots) await blocked.screenshot({ path: shots + '/blocked.png' })
+    await blocked.context().close()
+  }
+  step('a browser with its storage blocked is told so')
+
   // ---- only where it can work
   const variant = async (cloud, open) => {
     const outfile = join(temp, `${cloud}-${open}.js`)
