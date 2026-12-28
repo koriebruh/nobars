@@ -21,7 +21,7 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 | 📹 | Video call and chat | Camera, microphone, messages |
 | 🪄 | Camera backgrounds | Blur, colour, green screen, scenery, your own picture |
 | 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
-| 🎲 | Main bareng | Four small games for two to four people while you watch |
+| 🎲 | Main bareng | Five small games for two to four people while you watch |
 | 📅 | Scheduled rooms | Pick a time, share the link, add it to a calendar |
 
 ## 🧱 Architecture
@@ -187,8 +187,9 @@ The dice button opens a panel under the video; the film, calls and chat go on ab
 | Seberapa kenal kamu | One person answers about themselves, the others guess, then the roles switch. The person it is about can swap the question |
 | Truth or Dare | In turns; swapping or passing a card is always allowed. Dares work in front of a camera |
 | Deep talk | One card at a time, in three levels from light to deep. No score |
+| Tebak gambar | One person picks one of three words and draws it, the others type guesses; 75 seconds, then the roles switch. A nearly right guess says "hampir". Ends with a gallery to save as a picture. Needs chat to be on |
 
-An answer stays on the server until everybody has answered. Nothing is stored: a game is gone when the room is. The questions are in `questions.js`.
+An answer stays on the server until everybody has answered. Nothing is stored: a game is gone when the room is. The questions and words are in `questions.js`. A drawing travels through the room's own connection in small batches, at most 2.5 a second.
 
 ### 🪄 Camera backgrounds
 
@@ -281,7 +282,7 @@ The admin page manages this demo server only, not rooms on your own server.
 | Quota a day | What uses it | Most this server uses |
 | --- | --- | --- |
 | 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
-| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages (a game of Main bareng is about 30) | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages (a game of Main bareng is about 30, Tebak gambar for two less than 1,500) | visitors stop at about 80,000, the rest is for the admin page |
 | 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
 | 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
 
@@ -332,6 +333,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
+| `sketchpad.js`, `sketch.js` | Tebak gambar: the sheet on the page; what a drawing is and its limits, for page and server |
 | `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
 | `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
 | `filters.js` | colour filter recipes |

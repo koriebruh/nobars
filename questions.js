@@ -414,4 +414,43 @@ const dalam = {
   `),
 }
 
-export const decks = { pilih, kenal, jujur, tantangan, ringan, hangat, dalam }
+// Draw and guess: things most people can draw in a minute, without writing
+const words = (text) => text.split(/[|\n]/).map((word) => ({ text: word.trim() })).filter((word) => word.text)
+const gambar = {
+  semua: words(`
+    kucing | kelinci | gajah | jerapah | kura-kura | siput | kupu-kupu | lebah | ikan | gurita | kepiting
+    bebek | ayam | burung hantu | pinguin | ular | katak | buaya | sapi | domba | panda | landak | paus | hiu
+    semut | laba-laba | unta | zebra | kelelawar | dinosaurus | pisang | semangka | nanas | stroberi | anggur
+    ceri | durian | kelapa | wortel | jagung | cabai | jamur | labu | tomat | alpukat | donat | es krim | pizza
+    burger | mi kuah | telur ceplok | sate | tumpeng | kerupuk | kue ulang tahun | roti tawar | permen | popcorn
+    kentang goreng | teh celup | kopi panas | es kelapa muda | martabak | ketupat | nasi bungkus | matahari
+    bulan sabit | bintang jatuh | awan | hujan | petir | pelangi | gunung berapi | pantai | ombak | air terjun
+    pulau | pohon kelapa | bunga matahari | kaktus | daun | sarang burung | salju | api unggun | planet | rumah
+    tenda | istana | jembatan | mercusuar | menara | candi | sekolah | rumah sakit | bioskop | warung
+    kolam renang | taman bermain | kincir angin | pasar malam | mobil | sepeda | motor | kereta api
+    kapal layar | pesawat terbang | helikopter | roket | balon udara | becak | bus | truk | perahu karet
+    skuter | kapal selam | payung | kacamata | topi | sepatu | sandal jepit | kaus kaki | sarung tangan
+    tas ransel | dasi | jam dinding | jam tangan | lampu meja | kipas angin | kulkas | televisi | kamera
+    telepon | gitar | piano | drum | terompet | angklung | gunting | pensil | buku | kunci | gembok | ember
+    sapu | sikat gigi | sabun | cermin | bantal | kasur | kursi goyang | meja makan | tangga | jendela | lilin
+    balon | layang-layang | gasing | bola basket | raket | catur | dadu | robot | boneka | mahkota | harta karun
+    putri duyung | naga | hantu | alien | penyihir | bajak laut | astronaut | badut | koki | dokter
+    pemadam kebakaran | petani | manusia salju | superhero | tidur | menangis | tertawa | berenang | memancing
+    bersepeda | menyanyi | menari | mandi | mendaki gunung | antre tiket | piknik | main hujan
+    ketiduran di sofa
+  `),
+  pasangan: words(`
+    video call | surat cinta | buket bunga | cincin | pelukan | pegangan tangan | makan malam berdua
+    payung berdua | jalan-jalan sore | foto berdua | baju kembaran | nonton di sofa | kencan pertama
+    stasiun kereta | dansa | cokelat hati | kangen | naik motor berdua | lihat bintang | sarapan di kasur
+    kejutan ulang tahun | gelang kembaran | es krim berdua | boneka beruang | jemput di bandara
+  `),
+  teman: words(`
+    karaoke | main kartu | nobar bola | grup chat | kemah bareng | swafoto ramai-ramai | patungan pizza
+    lomba makan kerupuk | tarik tambang | petak umpet | lompat tali | main monopoli | arisan | konser musik
+    naik roller coaster | main futsal | bakar jagung | geng sepeda | rebutan remote | tos bareng | bertukar kado
+    perang bantal | cerita hantu | tertawa sampai nangis | foto wisuda
+  `),
+}
+
+export const decks = { pilih, kenal, jujur, tantangan, ringan, hangat, dalam, gambar }

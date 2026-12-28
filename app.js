@@ -1001,6 +1001,7 @@ function features({ noChat, noBooth, noShare }) {
   $('#chat').title = noChat === true ? 'Chat tidak tersedia' : 'Chat'
   $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
+  games.features()
   // an explanation still on screen is wrong once the feature is back
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
@@ -1070,6 +1071,7 @@ function connect() {
         }
         features(m)
         document.body.classList.toggle('nogames', m.games !== true)
+        document.body.classList.toggle('nodrawing', m.drawing !== true)
         games.reset()
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
@@ -1428,7 +1430,7 @@ const booth = photoBooth({
   ],
 })
 $('#boothOpen').onclick = () => locked('booth') || booth.open()
-const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()] })
+const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()], lacks })
 $('#gameOpen').onclick = () => {
   if (!lacks('games')) return games.toggle()
   modal('Main bareng belum ada', '<p data-lacks="games">Server ruang ini masih versi lama. Begitu server diperbarui, tombolnya langsung bisa dipakai.</p><button class="primary">Oke</button>')

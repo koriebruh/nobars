@@ -4,10 +4,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRooms } from '../rooms.mjs'
 import { decks } from '../questions.js'
+import { change, batch, size, limits } from '../sketch.js'
 
 const key = 'a'.repeat(32)
-const make = (staff) =>
-  createRooms({ frames: {}, iceServers: [], speeds: [1], creator: () => true, limits: { users: 4, rooms: 8 }, staff })
+const make = (staff, off) =>
+  createRooms({ frames: {}, iceServers: [], speeds: [1], creator: () => true, limits: { users: 4, rooms: 8 }, staff, off })
 function enter(rooms, token, create) {
   const on = {}
   const add = (event, fn) => (on[event] ||= []).push(fn)
@@ -17,7 +18,7 @@ function enter(rooms, token, create) {
   s.say = (m) => [...on.message].at(-1)(JSON.stringify(m))
   s.say({ type: 'auth', room: key, token: token.repeat(32), create })
   // the game as this person was last told
-  s.game = () => s.got.map((t) => JSON.parse(t)).filter((m) => m.type === 'game' && !m.wait).at(-1)?.play
+  s.game = () => s.got.map((t) => JSON.parse(t)).filter((m) => m.type === 'game' && 'play' in m).at(-1)?.play
   s.do = (what, extra) => s.say({ type: 'game', do: what, id: s.game()?.id, step: s.game()?.step, ...extra })
   s.count = () => s.got.filter((t) => t.includes('"type":"game"')).length
   return s
@@ -37,7 +38,7 @@ function started(t, game, tokens = 'bc', mode = 'teman') {
 
 const games = { pilih: ['pilih'], kenal: ['kenal'], berani: ['jujur', 'tantangan'], cerita: ['ringan', 'hangat', 'dalam'] }
 test('every game has 60 or more different cards in each mode, well formed', () => {
-  assert.deepEqual(Object.values(games).flat().sort(), Object.keys(decks).sort())
+  assert.deepEqual([...Object.values(games).flat(), 'gambar'].sort(), Object.keys(decks).sort())
   for (const [game, names] of Object.entries(games)) {
     const texts = []
     for (const mode of ['pasangan', 'teman'])
@@ -391,4 +392,263 @@ test('a flood is answered once and then ignored, and passes', (t) => {
   t.mock.timers.setTime(1e12 + 11000)
   a.do('pick', { choice: 0 })
   assert.equal(a.game().mine, 0)
+})
+
+// --- Tebak gambar
+const line = [0, 1, 1, 10, 10, 200, 200]
+// the person who draws, and the others; the word is chosen
+function sketching(t, tokens = 'bc', choice = 0) {
+  const [rooms, ...people] = started(t, 'gambar', tokens)
+  const drawer = people.find((p) => p.game().turn.uid === p.game().me)
+  const { words } = drawer.game()
+  drawer.do('pick', { choice })
+  return { rooms, people, drawer, others: people.filter((p) => p !== drawer), word: words[choice], words }
+}
+const kinds = (p) => p.got.map((x) => JSON.parse(x)).filter((m) => m.type === 'game')
+
+test('draw and guess: 150 or more words in each mode, all different', () => {
+  const bare = (word) => word.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const { semua, pasangan, teman } = decks.gambar
+  for (const mode of [pasangan, teman]) assert.ok(semua.length + mode.length >= 150 && mode.length >= 20)
+  const all = [...semua, ...pasangan, ...teman].map(({ text }) => text)
+  assert.equal(new Set(all.map(bare)).size, all.length)
+  for (const word of all) assert.ok(/^[a-z -]{3,26}$/.test(word), word)
+})
+
+test('the word reaches nobody but the person who draws it, whatever is sent', (t) => {
+  const { rooms, people, drawer, others, word, words } = sketching(t, 'bcd')
+  const [b, c] = others
+  assert.equal(drawer.game().word, word)
+  drawer.do('draw', { ops: [line] })
+  const typo = word.slice(0, -1) + (word.endsWith('x') ? 'y' : 'x')
+  b.do('guess', { text: 'gambar ' + word }) // it holds the word: nearly right, and not for the others
+  t.mock.timers.setTime(1e12 + 1000)
+  b.do('guess', { text: typo })
+  t.mock.timers.setTime(1e12 + 2000)
+  b.do('guess', { text: 'zzzzzzzzzzzz' })
+  t.mock.timers.setTime(1e12 + 3000)
+  b.do('guess', { text: word })
+  const late = enter(rooms, 'e') // not playing yet
+  c.leave()
+  const back = enter(rooms, people.indexOf(c) === 0 ? 'b' : people.indexOf(c) === 1 ? 'c' : 'd')
+  back.do('next')
+  back.do('pick', { choice: 0 })
+  for (const p of [c, back, late])
+    for (const text of p.got) for (const secret of [...words, typo]) assert.ok(!text.toLowerCase().includes(`"${secret}`) && !text.includes(secret + '"'), `${secret} in ${text}`)
+  for (const m of b.got.slice(0, 4)) assert.ok(!m.includes(word))
+  assert.deepEqual(back.game().said.map((s) => [s.text, s.verdict]), [[undefined, 'close'], [undefined, 'close'], ['zzzzzzzzzzzz', ''], [undefined, 'right']])
+  assert.deepEqual(b.game().said.map((s) => s.verdict), ['close', 'close', '', 'right'])
+  assert.equal(b.game().said[1].text, typo)
+  assert.equal(back.game().players.filter((p) => p.done).length, 1)
+  // the time is up: everybody gets it
+  t.mock.timers.tick(75100)
+  for (const p of [back, late, b]) assert.equal(p.game().word, word)
+  assert.equal(back.game().said.at(-1).text, word)
+})
+
+test('before the choice the others only learn who draws, and the clock chooses for a sleeper', (t) => {
+  const [, a, b] = started(t, 'gambar')
+  const [drawer, other] = a.game().turn.uid === a.game().me ? [a, b] : [b, a]
+  assert.equal(drawer.game().words.length, 3)
+  assert.equal(new Set(drawer.game().words).size, 3)
+  for (const what of ['words', 'word']) assert.ok(!(what in other.game()))
+  assert.equal(other.game().card, null)
+  drawer.do('draw', { ops: [line] }) // nothing to draw yet
+  other.do('guess', { text: 'apa' })
+  other.do('pick', { choice: 0 })
+  for (const choice of [3, -1, '0', 0.5, null, 'length']) drawer.do('pick', { choice })
+  assert.equal(drawer.game().sheet, 0)
+  const [first] = drawer.game().words
+  t.mock.timers.tick(20100)
+  assert.equal(drawer.game().word, first)
+  assert.equal(drawer.game().ms, 75000)
+})
+
+test('guesses: case, spaces, accents and signs do not matter, nearly right says so', (t) => {
+  const { rooms, drawer, others: [b] } = sketching(t)
+  const g = rooms.rooms.get(key).game
+  let now = 1e12
+  const verdict = (word, text) => {
+    g.word = word
+    g.picks.clear()
+    g.tries.clear()
+    g.revealed = false
+    g.phase = 'play'
+    g.step = drawer.game().step
+    t.mock.timers.setTime((now += 11000))
+    b.do('guess', { text })
+    return b.game().said.at(-1).verdict
+  }
+  g.players.push({ token: 'x', uid: 'x', name: 'x', turns: 9, right: 0, of: 0 }) // keeps the round open
+  for (const text of ['es krim', 'ES KRIM', ' eskrim ', 'és-krïm!', 'E s  K r i m']) assert.equal(verdict('es krim', text), 'right', text)
+  for (const text of ['es krin', 'eskrm', 'krim', 'es krim coklat']) assert.equal(verdict('es krim', text), 'close', text)
+  for (const text of ['es', 'kucing', 'es teh manis']) assert.equal(verdict('es krim', text), '', text)
+  assert.equal(verdict('api', 'topi'), '')
+  // half of it, or a typo in one of its words, would tell the others too much
+  for (const [word, text] of [['rumah sakit', 'rumah'], ['kura-kura', 'kura'], ['helikopter', 'helikop'], ['bunga matahari', 'matahri'], ['jalan-jalan sore', 'jalan yuk']])
+    assert.equal(verdict(word, text), 'close', text)
+})
+
+test('guesses are cut, cleaned, counted and slowed down', (t) => {
+  const { drawer, others: [b, c] } = sketching(t, 'bcd')
+  const said = () => drawer.game().said
+  b.do('guess', { text: '<b>' + 'q'.repeat(5000) })
+  assert.equal(said().at(-1).text.length, 40)
+  b.do('guess', { text: 'terlalu cepat' })
+  assert.equal(JSON.parse(b.got.at(-1)).wait, true)
+  t.mock.timers.setTime(1e12 + 1000)
+  b.do('guess', { text: 'zz\u202Ezz\u0000\nz' })
+  assert.equal(said().at(-1).text, 'zzzzz')
+  for (const text of ['', '   ', '!!!', '\u200B', 7, null, undefined, ['kucing'], { a: 1 }]) c.do('guess', { text })
+  drawer.do('guess', { text: 'aku tahu' })
+  assert.equal(said().length, 2)
+  for (let n = 2; n < 60; n++) {
+    t.mock.timers.setTime(1e12 + 1100 * n)
+    b.do('guess', { text: 'qqqqqqqqqqqq' + n })
+  }
+  assert.equal(said().at(-1).n, 40, 'more guesses than a round allows')
+  assert.equal(said().length, 30)
+})
+
+test('only the person whose turn it is draws, and only with whole points on the sheet', (t) => {
+  const { rooms, drawer, others: [b, c] } = sketching(t, 'bcd')
+  const strokes = () => rooms.rooms.get(key).game.strokes
+  let now = 1e12
+  const refused = (ops, who = drawer) => {
+    t.mock.timers.setTime((now += 400))
+    const sent = c.count()
+    who.do('draw', { ops })
+    assert.deepEqual(strokes(), [], JSON.stringify(ops)?.slice(0, 80))
+    assert.equal(c.count(), sent)
+  }
+  refused([line], b)
+  for (const op of [
+    null, 'garis', {}, [], [0], [0, 0, 0], [0, 0, 0, 1], [0, 0, 0, 1, 2, 3], [0, 7, 0, 1, 1], [0, -1, 0, 1, 1], [0, 0, 3, 1, 1], [0, 0, 0, 1001, 1],
+    [0, 0, 0, 1, 751], [0, 0, 0, -1, 1], [0, 0, 0, 1.5, 1], [0, 0, 0, '1', 1], [0, 0, 0, null, 1], [0, '0', 0, 1, 1], [0, 0, 0, [1], 1], [1, 5, 5], [2, 1], [3, 1], [4], ['0', 0, 0, 1, 1],
+  ]) refused([op])
+  refused([line, [9]]) // all or nothing
+  refused(undefined)
+  refused([])
+  refused({ length: 1, 0: line })
+  refused(Array(41).fill([2]))
+  refused([[0, 0, 0, ...Array(1000).fill(1)]])
+  const old = drawer.game().step
+  drawer.say({ type: 'game', do: 'draw', id: drawer.game().id, step: old - 1, ops: [line] })
+  assert.deepEqual(strokes(), [])
+  t.mock.timers.setTime((now += 11000))
+  drawer.do('draw', { ops: [line, [1, 5, 6]] })
+  assert.deepEqual(strokes(), [[1, 1, 10, 10, 200, 200, 5, 6]])
+  assert.deepEqual(kinds(c).at(-1), { type: 'game', id: drawer.game().id, step: old, ink: [line, [1, 5, 6]] })
+  assert.ok(!kinds(drawer).some((m) => m.ink), 'the drawing came back to its maker')
+  drawer.do('next') // enough drawn
+  t.mock.timers.setTime((now += 11000))
+  drawer.do('draw', { ops: [line] })
+  assert.equal(strokes().length, 1)
+})
+
+test('a drawing: undo, wipe, bring back, and an end to its size and messages', (t) => {
+  let s = batch([], [[0, 0, 0, 1, 1], [0, 1, 1, 2, 2]])
+  s = change(s, [3])
+  assert.equal(change(s, [1, 5, 5]), null) // there is no stroke to go on with
+  assert.deepEqual(change(change(s, [2]), [2]), [[0, 0, 1, 1]])
+  assert.deepEqual(change([], [2]), [])
+  let full = []
+  while (batch(full, [[0, 0, 0, ...Array(200).fill(1)]])) full = batch(full, [[0, 0, 0, ...Array(200).fill(1)]])
+  assert.equal(size(full), limits.points)
+  assert.ok(batch(full, [[2]]))
+  assert.deepEqual(batch(full, [[3], [0, 0, 0, 5, 5]]), [[], [0, 0, 5, 5]], 'no room after wiping a full sheet')
+  const { rooms, drawer } = sketching(t)
+  for (let n = 0; n < 230; n++) {
+    t.mock.timers.setTime(1e12 + n * 300)
+    drawer.do('draw', { ops: [[0, 0, 0, n, n]] })
+  }
+  assert.equal(rooms.rooms.get(key).game.strokes.length, limits.batches)
+})
+
+test('six rounds, turns switch, a late page gets the drawing so far and the gallery', (t) => {
+  const [rooms, a, b] = started(t, 'gambar', 'bc', 'pasangan')
+  assert.equal(a.game().total, 6)
+  const order = []
+  for (let n = 1; n <= 6; n++) {
+    const [drawer, other] = a.game().turn.uid === a.game().me ? [a, b] : [b, a]
+    order.push(drawer === a)
+    drawer.do('pick', { choice: 1 })
+    drawer.do('draw', { ops: [[0, 0, 0, n, n]] })
+    if (n === 1) {
+      const watcher = enter(rooms, 'd')
+      assert.deepEqual(kinds(watcher)[0], { type: 'game', id: a.game().id, step: drawer.game().sheet, sketch: [[0, 0, 1, 1]] })
+      watcher.leave()
+    }
+    if (n % 2) other.do('guess', { text: drawer.game().word })
+    else t.mock.timers.tick(75100)
+    assert.equal(a.game().revealed, true)
+    assert.equal(a.game().matched, n % 2 === 1)
+    const { id, step } = a.game()
+    for (const p of [a, b]) p.say({ type: 'game', do: 'next', id, step })
+    assert.equal(a.game().round, Math.min(6, n + 1))
+    t.mock.timers.setTime(Date.now() + 11000)
+  }
+  assert.deepEqual(order, [true, false, true, false, true, false])
+  assert.equal(a.game().phase, 'end')
+  assert.deepEqual(a.game().score, { hit: 3, of: 6 })
+  assert.deepEqual(a.game().players.map((p) => [p.right, p.of]), [[0, 3], [3, 3]])
+  const shown = kinds(b).filter((m) => m.gallery)
+  assert.equal(shown.length, 1)
+  assert.equal(shown[0].gallery.length, 6)
+  assert.ok(kinds(b).indexOf(shown[0]) < kinds(b).findIndex((m) => m.play?.phase === 'end'))
+  assert.equal(kinds(enter(rooms, 'd'))[0].gallery.length, 6)
+})
+
+test('the person who draws drops out: the clock goes on, and a room without anybody comes to rest', (t) => {
+  const { rooms, drawer, others: [b], word } = sketching(t)
+  drawer.leave()
+  assert.equal(b.game().revealed, false)
+  t.mock.timers.tick(75100)
+  assert.equal(b.game().word, word)
+  b.do('next')
+  assert.equal(b.game().turn.uid, b.game().me)
+  b.leave()
+  const g = rooms.rooms.get(key).game
+  t.mock.timers.tick(20100)
+  t.mock.timers.tick(75100)
+  const { step } = g
+  t.mock.timers.tick(600000)
+  assert.equal(g.step, step)
+  assert.equal(g.revealed, true)
+})
+
+test('somebody who leaves before choosing loses the turn, and stopping ends the drawing', (t) => {
+  const [rooms, a, b, c] = started(t, 'gambar', 'bcd')
+  const people = [a, b, c]
+  const first = people.find((p) => p.game().turn.uid === p.game().me)
+  first.leave()
+  t.mock.timers.tick(20100)
+  const [x, y] = people.filter((p) => p !== first)
+  assert.equal(x.game().round, 1)
+  const [now, other] = x.game().turn.uid === x.game().me ? [x, y] : [y, x]
+  now.do('pick', { choice: 0 })
+  now.do('quit')
+  assert.equal(other.game().round, 1)
+  assert.equal(other.game().sheet, 0)
+  assert.ok(rooms)
+})
+
+test('without chat there is nothing to guess with', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'], now: 1e12 })
+  const off = { noChat: true }
+  const rooms = make(undefined, off)
+  const a = enter(rooms, 'b', true),
+    b = enter(rooms, 'c')
+  a.do('start', { game: 'gambar', mode: 'teman' })
+  assert.equal(a.game(), null)
+  off.noChat = false
+  a.do('start', { game: 'gambar', mode: 'teman' })
+  b.do('join')
+  const [drawer, other] = a.game().turn.uid === a.game().me ? [a, b] : [b, a]
+  drawer.do('pick', { choice: 0 })
+  off.noChat = true
+  other.do('guess', { text: drawer.game().word })
+  assert.deepEqual(drawer.game().said, [])
+  drawer.do('draw', { ops: [line] })
+  assert.ok(kinds(other).some((m) => m.ink))
 })

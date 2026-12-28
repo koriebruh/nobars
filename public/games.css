@@ -651,3 +651,268 @@ body:has(#games:not([hidden])).closed main {
     display: none;
   }
 }
+
+/* draw and guess: the sheet decides the height, and everything else fits beside or under it */
+.gameList {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+}
+.gameCard[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.gameClock {
+  min-width: 58px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gameClock.late {
+  background: #ff5c8f;
+  color: #31081a;
+}
+.gameOptions.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gameSketch {
+  --tools: 75px;
+  --high: clamp(150px, 46dvh - 132px, 380px);
+  display: grid;
+  justify-content: center;
+  align-content: start;
+  gap: 8px 12px;
+  grid-template:
+    'ask ask ask' auto
+    'board tools feed' minmax(0, 1fr)
+    'board tools guess' auto
+    'board tools status' auto / auto auto minmax(150px, 300px);
+}
+.gameSketch > .gameAsk {
+  grid-area: ask;
+}
+.gameBoard {
+  grid-area: board;
+  height: var(--high);
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 0 0 2px var(--line);
+}
+.gameBoard.mine {
+  cursor: crosshair;
+  /* a finger draws, and does not scroll or select */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.gameTools {
+  grid-area: tools;
+  align-self: start;
+  display: grid;
+  grid-template-columns: repeat(2, 36px);
+  grid-auto-rows: minmax(32px, calc((var(--high) - 15px) / 6));
+  gap: 3px;
+}
+.gameTool {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+.gameTool i {
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.gameTool[aria-pressed='true'] {
+  border-color: var(--focus);
+  background: var(--chip);
+}
+.gameEraser {
+  width: 20px;
+  height: 14px;
+  rotate: -30deg;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ff8fb1 55%, white 55%);
+}
+.gameFeed {
+  grid-area: feed;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  max-height: calc(var(--high) - 50px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gameFeed li {
+  overflow-wrap: anywhere;
+}
+.gameFeed .right {
+  color: var(--ink);
+  font-weight: 800;
+}
+.gameFeed .close b {
+  color: var(--ink);
+}
+.gameGuess {
+  grid-area: guess;
+  display: flex;
+  gap: 6px;
+}
+.gameGuess[hidden] {
+  display: none;
+}
+.gameGuess input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+  /* iPhones zoom in on anything smaller */
+  font-size: 16px;
+}
+#games .gameGuess button.primary {
+  width: 46px;
+  padding: 0;
+}
+.gameSketch > .gameActions {
+  grid-area: status;
+  min-height: 0;
+}
+.gameBody.result:has(.gameGallery) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.gameGallery {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  text-align: center;
+  font-size: 12px;
+}
+.gameGallery li {
+  flex: none;
+  display: grid;
+  gap: 2px;
+}
+.gameGallery li canvas {
+  height: min(170px, 24dvh);
+  aspect-ratio: 4 / 3;
+  animation: none;
+}
+.gameGallery strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+@media (max-width: 850px) and (orientation: portrait), (max-width: 639px) {
+  .gameList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gameOptions.three .gameOption {
+    padding: 4px;
+  }
+  .gameSketch {
+    gap: 6px;
+    grid-template:
+      'ask ask' auto
+      'board feed' auto
+      'guess guess' auto
+      'status status' auto / auto minmax(0, 1fr);
+    /* the sheet leaves 104 px for the guesses beside it */
+    --high: min(50dvh - 170px, (100vw - 142px) * 0.75);
+    justify-content: stretch;
+  }
+  .gameSketch.drawing {
+    --high: min(50dvh - 132px, (100vw - 46px - var(--tools)) * 0.75);
+    grid-template:
+      'ask ask ask' auto
+      'board board tools' auto
+      'feed status status' auto / minmax(0, 1fr) 60px auto;
+  }
+  .gameSketch > .gameBoard {
+    justify-self: end;
+  }
+  .gameSketch .gameFeed {
+    max-height: var(--high);
+    font-size: 12px;
+  }
+  .gameSketch.drawing .gameFeed {
+    max-height: 34px;
+  }
+  .gameBody.result:has(.gameGallery) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .gameGallery li canvas {
+    height: min(110px, 15dvh);
+  }
+}
+@media (max-height: 700px) and (orientation: portrait), (max-height: 500px) {
+  .gameSketch {
+    --tools: 102px;
+  }
+  .gameTools {
+    grid-template-columns: repeat(3, 32px);
+    grid-auto-rows: 32px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 640px) {
+  .gaming .gameSketch {
+    grid-template:
+      'ask ask' auto
+      'board feed' auto
+      'guess guess' auto
+      'status status' auto / auto minmax(0, 1fr);
+    --high: min(100dvh - 235px, (42vw - 140px) * 0.75);
+    gap: 6px;
+  }
+  .gaming .gameSketch.drawing {
+    grid-template:
+      'ask ask ask' auto
+      'board board tools' auto
+      'feed status status' auto / minmax(0, 1fr) 60px auto;
+  }
+  .gaming .gameSketch .gameFeed {
+    max-height: var(--high);
+  }
+  .gaming .gameSketch.drawing .gameFeed {
+    max-height: 34px;
+  }
+  .gaming .gameBody.result:has(.gameGallery) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+/* the smallest phones keep the sheet and what is needed right now, the rest scrolls */
+@media (max-height: 600px) and (orientation: portrait) {
+  .gameSketch.guessing > .gameAsk,
+  .gameSketch.shown > .gameFeed {
+    display: none;
+  }
+  .gameSketch.shown {
+    grid-template: 'ask ask' auto 'board status' auto / auto minmax(0, 1fr);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .gameHead .gameMode {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  #games .result:has(.gameGallery) .gameActions button {
+    padding: 4px 9px;
+  }
+}

@@ -197,8 +197,9 @@ try {
   await tidy(a, 'kenal')
   await tidy(b, 'phone-kenal')
   assert.ok(await b.evaluate(() => { const h = document.querySelector('#games h2'); return h.scrollWidth <= h.clientWidth }), 'the title is cut off')
+  const asked = [await a.textContent('.gameAsk'), await b.textContent('.gameAsk')]
   await a.click(key('skip'))
-  await b.waitForFunction(() => JSON.parse(window.frames_.at(-1)).play?.step === 2)
+  for (const [i, p] of [a, b].entries()) await p.waitForFunction((t) => document.querySelector('.gameAsk').textContent !== t, asked[i])
   await a.click(key('pick-1'))
   await text(b, 'Tebak jawaban Rani')
   await b.click(key('pick-1'))
@@ -285,6 +286,163 @@ try {
   assert.ok(await inside('#full'), 'the full screen button is cut off')
   await a.setViewportSize({ width: 1366, height: 768 })
   step('sizes from 320 px to full HD')
+
+  // draw and guess: Rani with the mouse, Bima with a finger
+  for (const p of [a, b]) if (await p.locator(key('other')).isVisible()) await p.click(key('other'))
+  const word = (p) => p.evaluate(() => JSON.parse(window.frames_.filter((f) => f.includes('"play"')).at(-1)).play.word)
+  // a small copy of the sheet as it is shown
+  const sheet = (p) =>
+    p.evaluate(() => {
+      const small = Object.assign(document.createElement('canvas'), { width: 40, height: 30 }).getContext('2d')
+      small.drawImage(document.querySelector('.gameBoard'), 0, 0, 40, 30)
+      return [...small.getImageData(0, 0, 40, 30).data]
+    })
+  const ink = async (p) => (await sheet(p)).filter((v, i) => i % 4 < 3 && v < 200).length
+  const same = async () => {
+    await a.waitForTimeout(1100)
+    const [x, y] = [await sheet(a), await sheet(b)]
+    assert.ok(Math.max(...x.map((v, i) => Math.abs(v - y[i]))) < 60, 'the two drawings differ')
+  }
+  await start(a, 'gambar')
+  await b.click(key('join'))
+  await text(b, 'lagi milih')
+  await tidy(a, 'gambar-choose')
+  await a.click(key('pick-1'))
+  await a.waitForSelector('.drawing .gameBoard')
+  await b.waitForSelector('.guessing .gameBoard')
+  const secret = await word(a)
+  const box = await a.locator('.gameBoard').boundingBox()
+  const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  const stroke = async (...points) => {
+    await a.mouse.move(...at(...points[0]))
+    await a.mouse.down()
+    for (const p of points.slice(1)) await a.mouse.move(...at(...p), { steps: 8 })
+  }
+  await b.fill('.gameGuess input', 'belum sel')
+  await b.evaluate(() => (window.typing = document.activeElement))
+  await stroke([0.2, 0.3], [0.5, 0.1], [0.8, 0.3], [0.8, 0.8], [0.2, 0.8], [0.2, 0.3])
+  await b.waitForFunction(() => window.frames_.some((f) => f.includes('"ink"')))
+  await b.waitForTimeout(600)
+  assert.ok((await ink(b)) > 50, 'a drawing arrives only when the pen is lifted')
+  // a guess in the middle of a stroke disturbs neither the hand nor the typing
+  await b.fill('.gameGuess input', 'zebra cross')
+  await b.press('.gameGuess input', 'Enter')
+  await a.locator('.gameFeed').getByText('zebra cross').waitFor()
+  await a.mouse.move(...at(0.5, 0.5), { steps: 8 })
+  await a.mouse.up()
+  assert.equal(await b.evaluate(() => document.activeElement === window.typing && window.typing.isConnected), true)
+  await a.click(key('color1'))
+  await a.click(key('width2'))
+  await stroke([0.45, 0.6], [0.55, 0.6])
+  await a.mouse.up()
+  await same()
+  const drawn = await ink(a)
+  await tidy(a, 'gambar-draw')
+  await tidy(b, 'phone-gambar-guess')
+  await a.click(key('wipe'))
+  await a.waitForTimeout(100)
+  assert.equal(await ink(a), 0)
+  await a.click(key('undo'))
+  await same()
+  assert.equal(await ink(a), drawn)
+  // the word is nowhere in what the other page was sent, and a new page gets the drawing so far
+  assert.ok(!(await b.evaluate((w) => window.frames_.some((f) => f.includes(`"${w}"`)), secret)), 'the word was sent too early')
+  await b.reload()
+  await b.waitForSelector('.connected', { state: 'attached' })
+  if (!(await b.locator('.gameBoard').isVisible())) await b.click('#gameOpen')
+  await same()
+  await b.waitForTimeout(500)
+  await b.fill('.gameGuess input', secret.slice(0, -1) + 'x')
+  await b.press('.gameGuess input', 'Enter')
+  await b.locator('.gameFeed .close', { hasText: 'hampir!' }).waitFor()
+  await b.waitForTimeout(550)
+  await b.fill('.gameGuess input', secret.toUpperCase())
+  await b.press('.gameGuess input', 'Enter')
+  for (const p of [a, b]) await text(p, 'Jawabannya: ' + secret)
+  await text(b, 'Kamu berhasil menebak')
+  await tidy(b, 'phone-gambar-shown')
+  await tidy(a, 'gambar-shown')
+  await a.click(key('next'))
+
+  await b.click(key('pick-0'))
+  await a.waitForSelector('.guessing .gameBoard')
+  const touch = await b.context().newCDPSession(b)
+  const area = await b.locator('.gameBoard').boundingBox()
+  const finger = (type, x, y) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: area.x + area.width * x, y: area.y + area.height * y }] })
+  const scrolled = () => b.evaluate(() => [scrollY, document.querySelector('#games').scrollTop, visualViewport.pageTop])
+  const before = await scrolled()
+  await finger('touchStart', 0.3, 0.9)
+  for (let y = 0.9; y > 0.05; y -= 0.05) {
+    await finger('touchMove', 0.3 + (0.9 - y) / 2, y)
+    await b.waitForTimeout(20)
+  }
+  await finger('touchEnd')
+  assert.deepEqual(await scrolled(), before, 'the page scrolls under the drawing finger')
+  await same()
+  assert.ok((await ink(a)) > 10, 'nothing arrived from the phone')
+  await tidy(b, 'phone-gambar-draw')
+  await tidy(a, 'gambar-guess')
+  // the smallest phone, a phone on its side, a tablet: the same drawing, all tools within reach
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) {
+    for (const p of [a, b]) await p.setViewportSize({ width, height })
+    await tidy(b, 'gambar-draw-' + width)
+    await tidy(a, 'gambar-guess-' + width)
+    for (const p of [a, b]) {
+      const { width: w, height: h } = await p.locator('.gameBoard').boundingBox()
+      assert.ok(Math.abs(w / h - 4 / 3) < 0.02 && h > 100, `${width}: a sheet of ${w} x ${h}`)
+    }
+    const out = await b.evaluate(() => {
+      const panel = document.querySelector('#games').getBoundingClientRect()
+      return [...document.querySelectorAll('.gameTool, .gameBoard')].filter((e) => {
+        const r = e.getBoundingClientRect()
+        return r.right > panel.right || r.bottom > panel.bottom || r.top < panel.top
+      }).length
+    })
+    assert.equal(out, 0, width + ': tools or paper outside the panel')
+  }
+  await a.setViewportSize({ width: 1366, height: 768 })
+  await b.setViewportSize(phone.viewport)
+  // the admin switches chat off, and on again
+  const features = (noChat) => a.evaluate((noChat) => window.sock.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'features', noChat }) })), noChat)
+  await features(true)
+  assert.ok(await a.locator('.gameGuess input').isDisabled())
+  await features(false)
+  assert.ok(await a.locator('.gameGuess input').isEnabled())
+  // the word comes out while the button is held down: that click is not about the next round
+  await b.evaluate(() => (window.hold = document.querySelector('#games [data-key=next]')).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+  await a.waitForTimeout(550)
+  await a.fill('.gameGuess input', await word(b))
+  await a.press('.gameGuess input', 'Enter')
+  await text(a, 'Kamu berhasil menebak')
+  await b.evaluate(() => {
+    window.hold.click()
+    window.hold.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+  })
+  await text(b, 'Rani berhasil menebak')
+  await b.waitForTimeout(300)
+  await text(a, 'Jawabannya')
+  await b.click(key('quit'))
+  for (const p of [a, b]) await p.locator('.gameScore', { hasText: '2/2 gambar ketebak' }).waitFor()
+  assert.equal(await b.locator('.gameGallery li').count(), 2)
+  await tidy(a, 'gambar-end')
+  await tidy(b, 'phone-gambar-end')
+  const [saved] = await Promise.all([a.waitForEvent('download'), a.click(key('save'))])
+  assert.match(saved.suggestedFilename(), /^nobars-gambar-\d+\.png$/)
+  const picture = await readFile(await saved.path())
+  assert.equal(picture.readUInt32BE(16), 1080)
+  if (shots) await saved.saveAs(shots + '/gambar-gallery.png')
+  // the next game starts with an empty sheet
+  for (const p of [a, b]) await p.click(key('other'))
+  await start(a, 'gambar')
+  await b.click(key('join'))
+  const [maker, watcher] = (await a.locator(key('pick-0')).isVisible().catch(() => false)) || (await a.waitForSelector(key('pick-0'), { timeout: 1500 }).catch(() => null)) ? [a, b] : [b, a]
+  await maker.click(key('pick-0'))
+  await watcher.waitForSelector('.guessing')
+  await same()
+  assert.equal(await ink(a), 0, 'the drawing of the last game is still there')
+  await a.click(key('quit'))
+  step('one draws with mouse or finger, the other sees it live and guesses, and a gallery at the end')
 
   // a server from before the games: explained at once, nothing hangs
   const old = await browser.newContext()

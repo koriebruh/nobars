@@ -187,6 +187,43 @@ for (const [game, { messages, turn, quit }] of Object.entries(games))
     assert.equal(counted.writes, before.writes)
   })
 
+// draw and guess has a clock, so this one is played on a false one: six drawings without a pause
+test('a game of gambar for two costs less than 1,500 messages and no storage', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.now() })
+  const { object, counted } = await hub()
+  const people = []
+  for (const n of [1, 2]) {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.send = (text) => {
+      const m = JSON.parse(text)
+      if (m.type === 'game' && 'play' in m) socket.game = m.play
+    }
+    socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+    people.push(socket)
+  }
+  const before = { writes: counted.writes, messages: object.usage.messages }
+  const say = (p, what, extra) => p.hear({ type: 'game', do: what, id: p.game?.id, step: p.game?.step, ...extra })
+  say(people[0], 'start', { game: 'gambar', mode: 'pasangan' })
+  say(people[1], 'join')
+  for (let round = 0; round < 6; round++) {
+    const drawer = people.find((p) => p.game.turn.uid === p.game.me),
+      other = people.find((p) => p !== drawer)
+    say(drawer, 'pick', { choice: 0 })
+    for (let n = 0; n < 200 && !drawer.game.revealed; n++) {
+      say(drawer, 'draw', { ops: [[0, 0, 0, n, n]] })
+      if (n % 4 === 0 && n < 160) say(other, 'guess', { text: 'bukan ini ' + n })
+      t.mock.timers.tick(400)
+    }
+    say(drawer, 'next')
+  }
+  const cost = object.usage.messages - before.messages
+  console.log('gambar, two people who never pause:', cost)
+  assert.equal(people[0].game.score.of, 6)
+  assert.ok(cost > 1300 && cost < 1500, String(cost))
+  assert.equal(counted.writes, before.writes)
+})
+
 test('usage from a server before this version, and from yesterday, is read', async () => {
   const { object } = await hub({ usage: { day: today(), connections: 7, messages: 40 } })
   assert.equal(object.spent(), 2)

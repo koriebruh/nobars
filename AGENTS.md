@@ -33,7 +33,8 @@ because the server lacks them or its admin switched them off).
   (`scenes.js` shared backgrounds and the list of face add-ons, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
-  the cards (server only, sent as text; so deploy the Worker after changing them).
+  the cards (server only, sent as text; so deploy the Worker after changing them). "Tebak gambar": `sketchpad.js` the sheet on the page,
+  `sketch.js` drawing format and limits for both sides (its numbers decide the messages per game, see `tests/quota.mjs`).
 - `public/booth/` frames: `layout.json` plus either `bg`/`fg` SVG per theme and photo count, or (`"art": true`)
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
