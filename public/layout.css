@@ -621,7 +621,7 @@ body.lounge .peerIcon {
   }
 }
 @media (max-width: 850px) and (max-height: 740px) {
-  .gaming #access {
+  .gaming :is(#access, #welcome) {
     display: none;
   }
 }
