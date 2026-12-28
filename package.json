@@ -5,7 +5,7 @@
   "main": "server.mjs",
   "type": "module",
   "scripts": {
-    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/play.mjs tests/yt.mjs tests/quota.mjs tests/decor.mjs && node test.mjs",
+    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/play.mjs tests/yt.mjs tests/quota.mjs tests/decor.mjs tests/sayang.mjs && node test.mjs",
     "start": "node server.mjs",
     "dev": "npm run build && node server.mjs",
     "build": "node scripts/build.mjs",
@@ -30,6 +30,7 @@
     "test:booth": "node tests/booth.mjs",
     "test:decorate": "node tests/decorate.mjs",
     "test:lobby": "node tests/lobby.mjs",
+    "test:kenangan": "node tests/kenangan.mjs",
     "test:demo": "node tests/demo.mjs",
     "test:locked": "node tests/locked.mjs"
   },

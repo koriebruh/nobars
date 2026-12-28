@@ -2,6 +2,7 @@
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
+import { cardDate } from './jadian.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -18,6 +19,7 @@ export function photoBooth({
   mountLooks,
   icon,
   notify,
+  album,
 }) {
   const root = document.createElement('div')
   root.id = 'booth'
@@ -62,6 +64,7 @@ export function photoBooth({
           <button type="button" class="primary" data-do="save">Unduh foto</button>
           <button type="button" class="primary" data-do="gif">Unduh GIF</button>
         </div>
+        <div class="boothKeep" hidden></div>
         <button type="button" class="boothLink" data-do="previous" hidden>Unduh foto sebelumnya</button>
       </div>
     </div>
@@ -515,7 +518,7 @@ export function photoBooth({
       draw.font = date.size + 'px CherryBomb, sans-serif'
       draw.textAlign = 'center'
       draw.textBaseline = 'middle'
-      draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
+      draw.fillText(cardDate(), 0, 0)
       draw.restore()
     }
     if (trimming) draw.drawImage(trimming, 0, 0, layout.width, layout.height)
@@ -844,6 +847,8 @@ export function photoBooth({
     const start = q('[data-do=start]')
     start.hidden = done
     q('.boothDone').hidden = !done
+    // what the card is made of: another photo, frame or decoration makes it a new version of the same card
+    keeping.show(complete() && [session, theme, dressed && decor && !decor.empty ? decor.now : null, ...shots], done)
     const retake = q('[data-do=retake]')
     retake.hidden = selected === null
     retake.textContent = 'Ulang foto ' + (selected + 1)
@@ -1092,6 +1097,11 @@ export function photoBooth({
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
+  const keeping = album.mount(q('.boothKeep'), async () => {
+    // as it is on the screen, and never without a decoration that failed to load
+    const file = await render(dressed)
+    return file?.undressed ? null : file
+  })
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -1146,6 +1156,7 @@ export function photoBooth({
       if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
       previous = file
     }
+    await keeping.settle()
     clear()
     selected = null
     update()
@@ -1165,7 +1176,7 @@ export function photoBooth({
   q('[data-do=decorate]').onclick = decorate
   q('.boothDressed input').onchange = (e) => {
     dressed = e.target.checked
-    paint()
+    update()
   }
   q('[data-do=gif]').onclick = async () => {
     making = true
@@ -1202,6 +1213,7 @@ export function photoBooth({
       if (previous?.undressed) previous = await render()
       if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
     }
+    await keeping.settle()
     clear()
     theme = template
     total = n

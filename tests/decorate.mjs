@@ -295,8 +295,31 @@ try {
   await a.waitForSelector('.decoFrame:not([hidden])')
   await a.waitForTimeout(200)
   const star = await seen(a)
-  // closing the booth with it unsaved, and a connection that fails afterwards
   await deco(a, 'done')
+  // the album keeps cards by itself: a change to the decoration is a new version of the same card
+  const albumCards = () =>
+    a.evaluate(async () => {
+      const db = await new Promise((done) => (indexedDB.open('nobar-kenangan').onsuccess = (e) => done(e.target.result)))
+      const all = await new Promise((done) => (db.transaction('small').objectStore('small').getAll().onsuccess = (e) => done(e.target.result)))
+      db.close()
+      return all.map((c) => [c.id, c.size])
+    })
+  await a.locator('.boothKeep .check').click()
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  const [decorated] = await albumCards()
+  await a.getByLabel('Pakai hiasan').uncheck()
+  await a.getByRole('button', { name: 'Simpan ke Kenangan' }).waitFor()
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  const kept = await albumCards()
+  assert.equal(kept.length, 1, 'a second card instead of a new version')
+  assert.equal(kept[0][0], decorated[0])
+  assert.notEqual(kept[0][1], decorated[1], 'the album missed the decoration')
+  await a.getByLabel('Pakai hiasan').check()
+  await a.getByRole('button', { name: 'Simpan ke Kenangan' }).waitFor()
+  await a.getByRole('button', { name: 'Tersimpan di Kenangan' }).waitFor()
+  assert.equal((await albumCards())[0][1], decorated[1])
+  step('the album keeps the card as it is on the screen')
+  // closing the booth with it unsaved, and a connection that fails afterwards
   await a.click('.boothCard > .boothClose')
   await a.route('**/deco-*.webp', (r) => r.abort())
   await a.click('#boothOpen')

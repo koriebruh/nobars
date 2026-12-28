@@ -2,7 +2,10 @@ import { directSource } from './media'
 import { enterRoom, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
+import { createSayang, reactions } from './sayang'
 import { photoBooth } from './booth'
+import { createAlbum } from './kenangan'
+import { dateIdeas } from './kencan'
 import { createRTC } from './rtc'
 import { createGames } from './games'
 import { setupDevices } from './devices'
@@ -23,17 +26,26 @@ all('[data-i]').forEach((i) => i.replaceWith(icon(i.dataset.i)))
 const dialog = $('dialog'),
   content = $('#content'),
   toast = $('#toast')
+// an open dialog, or the element that fills the screen, hides everything outside it
+function toastHome() {
+  const home = dialog.open ? dialog : document.fullscreenElement || document.body
+  if (toast.parentNode !== home) home.append(toast)
+}
+document.addEventListener('fullscreenchange', toastHome)
+dialog.addEventListener('close', toastHome)
 let timer
 function notify(text) {
   clearTimeout(timer)
   toast.textContent = text
   toast.hidden = false
+  toastHome()
   timer = setTimeout(() => (toast.hidden = true), 4000)
 }
 function modal(title, html) {
   $('dialog > h2').textContent = title
   content.innerHTML = html
   dialog.showModal()
+  toastHome()
 }
 // What this server does not have (shared browser), or its admin switched off. Such a control stays in
 // sight, crossed out by layout.css, and pressing it says why. True when it is not available.
@@ -74,8 +86,9 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
+const album = createAlbum({ modal, notify })
 // `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
-let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal })
+let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, close: () => dialog.close() })
 let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
@@ -160,6 +173,7 @@ function addPeer(p) {
   wireMenu(tile)
   $('#other').before(tile)
   addPin(tile)
+  sayang.addButton(tile)
   mountDevices.route(voice)
 }
 function removePeer(id) {
@@ -272,6 +286,7 @@ function chat(open) {
     $('#chat').classList.remove('unread')
     $('#messages').scrollTop = 1e8
   }
+  sayang.moved()
 }
 $('#chat').onclick = () => {
   const closed = document.body.classList.contains('closed')
@@ -304,6 +319,7 @@ function message(text, mine, from) {
   if (box.childElementCount > 250) box.firstChild.remove()
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
+  if (reactions.includes(text.trim())) sayang.float(text.trim(), mine ? name : from || 'Teman')
 }
 let unsure = []
 function post(text) {
@@ -315,6 +331,12 @@ function post(text) {
   send({ type: 'chat', id, text })
   return true
 }
+$('#ideas').onclick = () =>
+  dateIdeas({
+    modal,
+    close: () => dialog.close(),
+    post: (text) => post(text) && (notify('Ide kencan dikirim ke chat.'), true),
+  })
 // the switched off field lets a press through to here
 $('#composer').onclick = (e) => {
   if (locked('chat')) e.preventDefault()
@@ -331,7 +353,7 @@ function emojis(parent, list, fn) {
     parent.append(b)
   }
 }
-emojis($('#reactions'), '❤️ 😂 😮 😢 😍 🔥', post)
+emojis($('#reactions'), reactions.join(' '), post)
 $('#emoji').onclick = () => {
   if ($('#picker')) return $('#picker').remove()
   const el = document.createElement('div')
@@ -352,17 +374,42 @@ const mountDevices = setupDevices({
     looks.open()
   },
 })
+const sayang = createSayang({
+  send,
+  icon,
+  notify,
+  may() {
+    if (locked('chat')) return false
+    const why = lacks('sayang') ? 'Server ruang ini masih versi lama, jadi belum bisa kirim sayang.' : ws?.readyState !== 1 && 'Menunggu koneksi…'
+    if (why) notify(why)
+    return !why
+  },
+  openMenu(tile, button) {
+    const who = tile.querySelector('.tag span').textContent,
+      r = button.getBoundingClientRect()
+    deviceMenu.replaceChildren(
+      Object.assign(document.createElement('strong'), { textContent: 'Kirim sayang ke ' + who }),
+      sayang.row(tile.id.slice(5), who, () => deviceMenu.hidePopover()),
+      Object.assign(document.createElement('p'), { textContent: 'Tahan tombol hatinya bareng-bareng, nanti hati kalian ketemu.' }),
+    )
+    showMenu(r.left - 180, r.bottom + 4)
+  },
+})
 const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
     'Pengaturan',
-    '<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
+    `<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p>${navigator.vibrate ? '<label><input id="buzz" type="checkbox"> Getar waktu dikirimi sayang</label>' : ''}<p>Gunakan earphone untuk mengurangi gema saat nobar.</p>`,
   )
   const slot = document.createElement('div')
   content.prepend(slot)
   mountDevices(slot)
   $('#low').checked = localStorage.nobarLow === '1'
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
+  if ($('#buzz')) {
+    $('#buzz').checked = localStorage.nobarBuzz !== '0'
+    $('#buzz').onchange = (e) => (localStorage.nobarBuzz = e.target.checked ? '1' : '0')
+  }
   $('#rename').onclick = () => edit(false)
 }
 const deviceMenu = $('#deviceMenu')
@@ -1001,6 +1048,7 @@ function features({ noChat, noBooth, noShare }) {
   $('#chat').title = noChat === true ? 'Chat tidak tersedia' : 'Chat'
   $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
+  if (noChat === true) sayang.quiet()
   // an explanation still on screen is wrong once the feature is back
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
@@ -1069,6 +1117,7 @@ function connect() {
           $('#searchForm button').title = 'Putar'
         }
         features(m)
+        document.body.classList.toggle('nosayang', m.sayang !== true)
         document.body.classList.toggle('nogames', m.games !== true)
         games.reset()
         rtc.disconnect()
@@ -1158,6 +1207,9 @@ function connect() {
         break
       case 'chat':
         message(m.text, false, m.name)
+        break
+      case 'sayang':
+        sayang.receive(m)
         break
     }
     if (m.title) {
@@ -1318,6 +1370,7 @@ function tileMenu(tile, x, y) {
     who = self ? name : tile.querySelector('.tag span').textContent
   deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
   if (!self) {
+    deviceMenu.append(sayang.row(id, who, () => deviceMenu.hidePopover()))
     const uid = tile.dataset.uid,
       sound = heard(uid)
     const label = Object.assign(document.createElement('label'), { className: 'volumeLabel' }),
@@ -1383,6 +1436,9 @@ function tileMenu(tile, x, y) {
         dialog.close()
       }
     })
+  showMenu(x, y)
+}
+function showMenu(x, y) {
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
@@ -1407,6 +1463,7 @@ function wireMenu(tile) {
 wireMenu($('#self'))
 
 const booth = photoBooth({
+  album,
   send,
   icon,
   notify,
