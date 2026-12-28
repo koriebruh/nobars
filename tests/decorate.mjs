@@ -46,6 +46,18 @@ async function shootAll(page, others = []) {
     await finished(one)
   }
 }
+// the booth opens with the chosen frame in its list, and the card still on the screen
+async function frameInView(page) {
+  const seen = () =>
+    page.evaluate(() => {
+      const q = (s) => document.querySelector('#booth ' + s).getBoundingClientRect(),
+        [frame, pane, row, foot, card] = ['.boothThemes [aria-pressed=true]', '.boothPane', '.boothThemes', '.boothFoot', '.boothStage canvas'].map(q)
+      const middle = [frame.left + frame.width / 2, frame.top + frame.height / 2]
+      return middle[0] > row.left && middle[0] < row.right && middle[1] > pane.top && middle[1] < foot.top && card.top >= 0
+    })
+  await page.waitForSelector('#booth .boothThemes [aria-pressed=true]')
+  assert.ok(await seen(), 'the chosen frame is out of sight')
+}
 // the switch for keeping every card lives in the album
 async function autoKeep(page) {
   await page.getByRole('button', { name: 'Lihat Kenangan' }).click()
@@ -119,7 +131,7 @@ try {
   await a.click('#cam')
   await a.waitForSelector('.peer', { state: 'attached' })
   await a.click('#boothOpen')
-  await a.waitForSelector('#booth .boothThemes button')
+  await frameInView(a)
   await shootAll(a, [b])
   assert.ok(!a.files.some((f) => /decorate/.test(f)), 'the editor was loaded before anybody asked for it')
   assert.ok(await a.locator('.boothDressed').isHidden())
@@ -484,7 +496,7 @@ try {
   // ---- fingers, on a small phone
   const p = await open(base, { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   await p.evaluate(() => document.querySelector('#boothOpen').click())
-  await p.waitForSelector('#booth .boothThemes button')
+  await frameInView(p)
   await shootAll(p)
   // ---- the finished card: one main button, and a picked photo leaves only taking it again, in view
   const actions = () => p.locator('.boothFoot button:visible:not([role=group] button)').allTextContents()
