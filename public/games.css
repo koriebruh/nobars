@@ -385,7 +385,9 @@ body:has(#games:not([hidden])).closed main {
   }
   .gameHead h2 {
     font-size: 16px;
+    line-height: 1.1;
     min-width: 0;
+    white-space: normal;
   }
   #games button.primary,
   #games button.secondary {
