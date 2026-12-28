@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="browser.css" />
     <link rel="stylesheet" href="layout.css" />
     <link rel="stylesheet" href="booth.css" />
+    <link rel="stylesheet" href="games.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body class="landing">
@@ -239,6 +240,8 @@
         </form>
       </aside>
     </main>
+    <div id="games" role="region" aria-label="Main bareng" hidden></div>
+    <p id="gameNews" role="status"></p>
     <footer>
       <div id="status"><i data-i="signal"></i><span>Menyambung…</span></div>
       <div class="row dock">
@@ -252,7 +255,8 @@
         ><button id="share" title="Bagikan layar"><i data-i="monitorUp"></i></button
         ><button id="webPower" title="Buka browser bersama"><i data-i="globe"></i></button
         ><button id="source" title="Pilih tontonan"><i data-i="switchSource"></i></button
-        ><button id="boothOpen" title="Photo booth"><i data-i="booth"></i></button>
+        ><button id="boothOpen" title="Photo booth"><i data-i="booth"></i></button
+        ><button id="gameOpen" title="Main bareng" aria-expanded="false" aria-controls="games"><i data-i="dice"></i></button>
         <div class="divider"></div>
         <button id="leave" title="Keluar ruang"><i data-i="phoneOff"></i></button>
         <div class="divider"></div>

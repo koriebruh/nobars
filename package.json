@@ -5,7 +5,7 @@
   "main": "server.mjs",
   "type": "module",
   "scripts": {
-    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/yt.mjs tests/quota.mjs && node test.mjs",
+    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/play.mjs tests/yt.mjs tests/quota.mjs && node test.mjs",
     "start": "node server.mjs",
     "dev": "npm run build && node server.mjs",
     "build": "node scripts/build.mjs",
@@ -25,6 +25,7 @@
     "test:share": "node tests/share.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:layout": "node tests/layout.mjs",
+    "test:games": "node tests/games.mjs",
     "test:group": "node tests/group.mjs",
     "test:booth": "node tests/booth.mjs",
     "test:demo": "node tests/demo.mjs",

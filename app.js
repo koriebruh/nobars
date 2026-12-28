@@ -4,6 +4,7 @@ import { createVolume, heard } from './volume'
 import icons from './icons'
 import { photoBooth } from './booth'
 import { createRTC } from './rtc'
+import { createGames } from './games'
 import { setupDevices, backgrounds, chooseBackdrop } from './devices'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
@@ -372,6 +373,7 @@ function exit(title) {
   clearTimeout(giveUp)
   rtc.stop()
   booth.close()
+  games.close()
   movie.pause()
   yt?.pauseVideo?.()
   modal(
@@ -1051,6 +1053,8 @@ function connect() {
           $('#searchForm button').title = 'Putar'
         }
         features(m)
+        document.body.classList.toggle('nogames', m.games !== true)
+        games.reset()
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -1114,6 +1118,9 @@ function connect() {
         unsure = unsure.filter((u) => u.at > m.time)
         offset = m.now - (Date.now() + m.time) / 2
         $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
+        break
+      case 'game':
+        games.receive(m)
         break
       case 'booth':
         booth.start(m)
@@ -1403,6 +1410,12 @@ const booth = photoBooth({
   ],
 })
 $('#boothOpen').onclick = () => locked('booth') || booth.open()
+const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()] })
+$('#gameOpen').onclick = () => {
+  if (!lacks('games')) return games.toggle()
+  modal('Main bareng belum ada', '<p data-lacks="games">Server ruang ini masih versi lama. Begitu server diperbarui, tombolnya langsung bisa dipakai.</p><button class="primary">Oke</button>')
+  $('#content button').onclick = () => dialog.close()
+}
 lounge()
 
 // The floating dock comes back when the pointer nears the bottom edge or the handle is tapped.
