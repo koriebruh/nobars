@@ -58,6 +58,8 @@ export function photoBooth({
         <div role="group" class="boothTimerRow"><span>Hitung mundur</span><div class="boothTimers"></div></div>
         <button type="button" class="primary" data-do="start">Mulai foto</button>
         <div class="boothDone">
+          <button type="button" class="secondary" data-do="decorate">Hias foto</button>
+          <label class="boothDressed"><input type="checkbox" checked> Pakai hiasan</label>
           <button type="button" class="secondary" data-do="retake">Ulang foto</button>
           <button type="button" class="secondary" data-do="again">Sesi baru</button>
           <button type="button" class="primary" data-do="save">Unduh foto</button>
@@ -126,6 +128,16 @@ export function photoBooth({
     making = false,
     unsaved = false,
     previous,
+    // "Hias foto" (decorate.js): what was put on the card, whether it is shown, and the open editor
+    decor = null,
+    dressed = true,
+    editor = null,
+    opening = false,
+    // cards on their way out: what is added to one now would be lost
+    putting = 0,
+    decorateTools = null,
+    // the decoration at preview size, and of which card it is
+    trim = null,
     timer,
     run = 0
 
@@ -439,7 +451,7 @@ export function photoBooth({
 
   // Draws the whole card. `size` caps the long side; `picture(i)` overrides what a box shows;
   // `guides` adds the box numbers and selection, which never end up in a download.
-  function compose(target, size, { picture, guides } = {}) {
+  function compose(target, size, { picture, guides, trimming } = {}) {
     const key = theme + '-' + total,
       layout = layouts[key]
     if (!layout) return false
@@ -512,6 +524,7 @@ export function photoBooth({
       draw.fillText(cardDate(), 0, 0)
       draw.restore()
     }
+    if (trimming) draw.drawImage(trimming, 0, 0, layout.width, layout.height)
     if (guides) layout.slots.forEach((slot, i) => guide(draw, slot, i, all))
     return !!(front && (back || !bg(key)))
   }
@@ -556,7 +569,86 @@ export function photoBooth({
     }
     const key = theme + '-' + total
     for (const name of art.keys()) if (name !== bg(key) && name !== fg(key)) art.delete(name)
-    compose(canvas, PREVIEW, { guides: true })
+    compose(canvas, PREVIEW, { guides: true, trimming: trimmed(key) })
+  }
+
+  const loadDecorate = async () => (decorateTools ??= await import(new URL('./booth/decorate.js', import.meta.url).href))
+  // The decoration to lay over a card drawn at `size`, or nothing. It is only asked for with a card done.
+  async function trimming(size) {
+    if (!decor || decor.empty) return
+    const { now } = decor,
+      { width, height } = current(),
+      scale = Math.min(1, size / Math.max(width, height))
+    return (await loadDecorate()).overlay(now, Math.round(width * scale), Math.round(height * scale))
+  }
+  // the same for the preview: made once, shown as soon as it is there
+  function trimmed(key) {
+    if (!decor || !dressed || !current()) return
+    if (trim?.now === decor.now && trim.key === key) return trim.canvas
+    dropTrim()
+    const mine = (trim = { now: decor.now, key })
+    trimming(PREVIEW).then(
+      (made) => {
+        if (trim !== mine) return made && (made.width = 0)
+        mine.canvas = made
+        paint()
+      },
+      (error) => {
+        console.warn('decoration', error)
+        // stays marked as asked for: tried again after a change or when the booth is opened again, not on every paint
+        if (trim === mine && !root.hidden) notify('Hiasan gagal dimuat.')
+      },
+    )
+  }
+  function dropTrim() {
+    if (trim?.canvas) trim.canvas.width = 0
+    trim = null
+  }
+  async function decorate() {
+    if (opening || editor || putting) return
+    opening = true
+    const now = run,
+      { width, height } = current(),
+      key = theme + '-' + total,
+      still = () => now === run && !putting && !root.hidden && complete() && step === null && key === theme + '-' + total
+    try {
+      const [{ createDecor, openEditor }] = await Promise.all([loadDecorate(), artReady()])
+      if (!still()) return
+      const card = document.createElement('canvas')
+      // sharp enough to zoom in on, small enough for a phone to hold a few of them
+      if (!compose(card, Math.max(width, height) * Math.min(1, Math.sqrt(1.5e6 / (width * height))))) {
+        art.clear() // fetched again next time
+        throw Error('frame art')
+      }
+      decor ??= createDecor()
+      const names = [...new Set([...Array(total).keys()].flatMap((i) => boxPeople(i)).map((f) => f.name))].filter((name) => name !== 'Kamu')
+      const opened = await openEditor({
+        host: root,
+        decor,
+        card,
+        suggestions: [
+          ...(names.length > 1 ? [names.slice(0, 2).join(' ♡ ')] : names),
+          new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }),
+          'Kangen kamu',
+        ],
+        onChange() {
+          unsaved = dressed = true
+        },
+        onClose() {
+          editor = null
+          update()
+          if (!root.hidden) q('[data-do=decorate]').focus({ preventScroll: true })
+        },
+      })
+      editor = opened
+      // a new photo, card or frame came while it was opening
+      if (!still()) opened.close()
+    } catch (error) {
+      console.warn('decorate', error)
+      notify('Hias foto gagal dibuka. Coba lagi.')
+    } finally {
+      opening = false
+    }
   }
 
   const probe = document.createElement('canvas').getContext('2d')
@@ -758,8 +850,8 @@ export function photoBooth({
     const start = q('[data-do=start]')
     start.hidden = done
     q('.boothDone').hidden = !done
-    // what the card is made of: another photo or frame makes it a new version of the same card
-    keeping.show(complete() && [session, theme, ...shots], done)
+    // what the card is made of: another photo, frame or decoration makes it a new version of the same card
+    keeping.show(complete() && [session, theme, dressed && decor && !decor.empty ? decor.now : null, ...shots], done)
     const retake = q('[data-do=retake]')
     retake.hidden = selected === null
     retake.textContent = 'Ulang foto ' + (selected + 1)
@@ -767,6 +859,8 @@ export function photoBooth({
     gif.disabled = making
     gif.textContent = making ? 'Membuat GIF…' : 'Unduh GIF'
     q('[data-do=previous]').hidden = !previous || busy
+    q('.boothDressed').hidden = !decor || decor.empty
+    q('.boothDressed input').checked = dressed
 
     shooting()
 
@@ -812,7 +906,14 @@ export function photoBooth({
   }
   // One countdown, one photo; what comes next is up to whoever is looking at it. A box keeps its
   // old photo until the new one is taken.
+  // a new photo or card: what was made in the editor is kept, and the keyboard stays in the booth
+  function leaveEditor() {
+    if (!editor) return
+    editor.close()
+    q('.boothCard').focus({ preventScroll: true })
+  }
   async function shoot(i, delay) {
+    leaveEditor()
     const mine = ++run
     busy = true
     step = i
@@ -880,6 +981,9 @@ export function photoBooth({
     session = null
     step = null
     unsaved = false
+    decor = null
+    dressed = true
+    dropTrim()
   }
 
   // the room under the booth cannot be seen, so the keyboard does not go there either
@@ -892,10 +996,11 @@ export function photoBooth({
   }
   document.addEventListener('keydown', (e) => {
     // an open dialog or menu lies on top and takes it first
-    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open')) close()
+    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open'))
+      editor ? editor.back() : close()
   })
   // photos exist nowhere else until they are downloaded or in the album
-  const atRisk = () => unsaved && complete()
+  const atRisk = () => (unsaved || !!editor?.busy) && complete()
   addEventListener('beforeunload', (e) => atRisk() && e.preventDefault())
 
   async function open() {
@@ -929,7 +1034,11 @@ export function photoBooth({
     }, 100)
   }
   function close() {
+    editor?.close()
     stop()
+    dropTrim()
+    // not while they are needed for a card that is not saved: they might not load again
+    if (!unsaved) decorateTools?.free()
     dropCutter()
     trouble = false
     art.clear()
@@ -940,18 +1049,34 @@ export function photoBooth({
     clearInterval(timer)
   }
 
-  // the card as a file
-  async function render() {
-    // the booth may be closed, which lets go of the frame art
+  // the booth may be closed, which lets go of the frame art
+  const artReady = () => {
     const key = theme + '-' + total
-    await Promise.all([bg(key), fg(key)].filter(Boolean).map((n) => layer(n).img.decode())).catch(() => {})
+    return Promise.all([bg(key), fg(key)].filter(Boolean).map((n) => layer(n).img.decode())).catch(() => {})
+  }
+  // the card as a file, with or without what was put on it
+  async function render(withDecor = true) {
+    await artReady()
     const out = document.createElement('canvas')
+    let over,
+      undressed
+    if (withDecor)
+      try {
+        over = await trimming(Infinity)
+      } catch (error) {
+        console.warn('decoration', error)
+        undressed = true
+      }
     // without its frame art the card is marked bare: still worth keeping as a backup of the photos, not
     // worth saving as the card. Dropping the broken pictures lets a retry load them.
-    const bare = !compose(out, Infinity)
+    const bare = !compose(out, Infinity, { trimming: over })
+    if (over) over.width = 0
     if (bare) art.clear()
     return new Promise((done) =>
-      out.toBlob((blob) => done(blob && { blob, bare, name: 'nobars-' + theme + '-' + Date.now() + '.png' }), 'image/png'),
+      out.toBlob((blob) => {
+        out.width = 0
+        done(blob && { blob, bare, undressed, name: 'nobars-' + theme + '-' + Date.now() + '.png' })
+      }, 'image/png'),
     )
   }
   // every box moves; drawn there and back so it loops without a jump
@@ -961,10 +1086,11 @@ export function photoBooth({
       // a new session or retake while this runs must not mix into it
       moving = clips.slice(),
       name = 'nobars-' + theme + '-' + Date.now() + '.gif',
-      made = theme + '-' + total
+      made = theme + '-' + total,
+      over = dressed ? await trimming(size) : undefined
     const frame = (k) => {
       if (made !== theme + '-' + total) throw Error('card changed')
-      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)] })) {
+      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)], trimming: over })) {
         art.clear() // a picture that failed to load is fetched again next time
         throw Error('frame art not ready')
       }
@@ -997,10 +1123,23 @@ export function photoBooth({
       // let the page breathe between frames
       await wait(0)
     }
+    if (over) over.width = 0
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
-  const keeping = album.mount(q('.boothKeep'), render, (kept) => (unsaved = !kept))
+  // the card is shown without the decoration it has
+  const plain = () => !dressed && !!decor && !decor.empty
+  let filed
+  const keeping = album.mount(q('.boothKeep'), async () => {
+    // as it is on the screen, and never without a decoration that failed to load
+    filed = decor?.now
+    const file = await render(dressed)
+    return file?.undressed ? null : file
+  }, (kept) => {
+    // without its decoration it does not count, and neither does one that changed in the meantime
+    if (!kept) unsaved = true
+    else if (!plain() && filed === decor?.now) unsaved = false
+  })
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -1050,17 +1189,38 @@ export function photoBooth({
     update()
   }
   q('[data-do=again]').onclick = async () => {
-    if (unsaved) previous = await render()
-    await keeping.settle()
-    clear()
+    putting++
+    try {
+      if (unsaved) {
+        const file = await render()
+        if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
+        previous = file
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
+    }
     selected = null
     update()
   }
-  q('[data-do=save]').onclick = async () => {
-    const file = await render()
+  async function saveCard(withDecor) {
+    const whole = withDecor || !plain(),
+      at = decor?.now,
+      turn = run,
+      file = await render(withDecor)
     if (file?.bare) return notify('Bingkai gagal dimuat. Coba simpan lagi.')
-    if (file) unsaved = false
+    if (file?.undressed) return notify('Hiasan gagal dimuat. Coba simpan lagi.')
+    // the card without its decoration does not count as saving the decoration
+    // and neither does a card that changed in the meantime
+    if (file && whole && at === decor?.now && turn === run) unsaved = false
     download(file)
+  }
+  q('[data-do=save]').onclick = () => saveCard(dressed)
+  q('[data-do=decorate]').onclick = decorate
+  q('.boothDressed input').onchange = (e) => {
+    dressed = e.target.checked
+    update()
   }
   q('[data-do=gif]').onclick = async () => {
     making = true
@@ -1091,9 +1251,19 @@ export function photoBooth({
       return shoot(only, message.seconds)
     }
     // someone else starting again must not wipe a card that was never saved
-    if (unsaved && complete()) previous = await render()
-    await keeping.settle()
-    clear()
+    leaveEditor()
+    putting++
+    try {
+      if (unsaved && complete()) {
+        previous = await render()
+        if (previous?.undressed) previous = await render()
+        if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
+    }
     theme = template
     total = n
     plan = message.who.slice()
@@ -1119,7 +1289,8 @@ export function photoBooth({
   return {
     open,
     unsaved: atRisk,
-    save: () => q('[data-do=save]').click(),
+    // the last chance to have it, so with everything that is on it
+    save: () => saveCard(true),
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++

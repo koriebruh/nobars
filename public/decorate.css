@@ -1,0 +1,320 @@
+/* "Hias foto", the editor for the finished photo booth card (decorate.js); loaded with it */
+.decoEditor {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 360px;
+  grid-template-areas: 'top top' 'view tools';
+  gap: 10px 14px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: var(--card);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.decoEditor:focus {
+  outline: none;
+}
+.decoTop {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.decoTop h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  white-space: nowrap;
+}
+.decoEditor button {
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+}
+.decoEditor button:disabled {
+  opacity: 0.35;
+}
+.decoEditor button svg {
+  width: 21px;
+  height: 21px;
+}
+.decoEditor :is(.decoTop, .decoBar) button:not(.primary) {
+  padding: 0;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.decoTop .primary {
+  padding: 0 16px;
+}
+.decoView {
+  grid-area: view;
+  display: grid;
+  overflow: auto;
+  border-radius: 16px;
+  background: var(--soft);
+  scrollbar-width: thin;
+}
+/* auto margins, not centring: a card larger than the view must be reachable on every side */
+.decoPaper {
+  position: relative;
+  margin: auto;
+  line-height: 0;
+}
+.decoPaper canvas {
+  display: block;
+  width: 100%;
+}
+.decoPaper .decoInk {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.decoInk:focus-visible {
+  outline-offset: -3px;
+}
+.drawing .decoInk {
+  cursor: crosshair;
+}
+.decoFrame {
+  position: absolute;
+  border: 2px dashed #7c3aed;
+  outline: 2px dashed #fff;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.decoFrame[hidden] {
+  display: none;
+}
+.decoEditor .decoTurn {
+  position: absolute;
+  right: -22px;
+  bottom: -22px;
+  min-width: 0;
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: nwse-resize;
+}
+.decoTurn::after {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #7c3aed;
+  box-shadow: 0 1px 5px #0006;
+}
+.decoTools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+}
+.decoTools p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.decoSay:empty {
+  display: none;
+}
+.decoBar,
+.decoTabs {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+.decoBar button,
+.decoTabs button {
+  flex: 1;
+}
+.decoTabs {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.decoTabs button {
+  min-height: 36px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-weight: 750;
+}
+.decoTabs button[aria-selected='true'] {
+  background: var(--accent);
+  color: white;
+}
+.decoPanel {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+.decoPanel[hidden] {
+  display: none;
+}
+.decoPanel.decoStamps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.decoStamps[hidden] {
+  display: none !important;
+}
+.decoStamps button {
+  height: 62px;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 14px;
+  /* light in both themes: the drawings are made for it */
+  background: #eadff8;
+  color: #2b1d3a;
+  font-size: 11px;
+}
+.decoStamps :is(img, canvas) {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.decoRow {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.decoRow button:not(.primary, .decoColour) {
+  flex: 1;
+  padding: 0 12px;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.decoRow button[aria-pressed='true']:not(.decoColour) {
+  border-color: var(--focus);
+  background: var(--chip);
+  color: var(--chip-ink);
+}
+.decoRow i {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: currentColor;
+}
+.decoRow button[data-font='bulat'] {
+  font: 400 17px CherryBomb;
+}
+.decoRow button[data-font='santai'] {
+  font: 800 16px Grandstander;
+}
+.decoRow:has(> .decoColour) {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 3px;
+}
+.decoRow .decoColour {
+  flex: 0 1 34px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--colour);
+}
+.decoRow .decoColour[aria-pressed='true'] {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.decoRow input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--soft);
+  /* 16px, or iPhones zoom in on it */
+  font-size: 16px;
+}
+.decoRow.decoIdeas button {
+  flex: 1 0 auto;
+}
+.decoWipe {
+  flex: none;
+  border-radius: 13px;
+  background: var(--soft);
+  font-size: 13px;
+}
+/* a phone held upright: the card on top, the tools below it */
+@media (max-width: 700px) and (orientation: portrait) {
+  .decoEditor {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: 'top' 'view' 'tools';
+  }
+  .decoPanel {
+    height: 196px;
+  }
+  .decoNote {
+    font-size: 11px !important;
+  }
+}
+@media (max-width: 380px) {
+  .decoEditor {
+    padding-inline: 8px;
+  }
+  .decoTop h2 {
+    font-size: 17px;
+  }
+  .decoTop .primary {
+    padding: 0 10px;
+  }
+  .decoEditor .decoTop button,
+  .decoEditor .decoBar button {
+    min-width: 36px;
+  }
+}
+@media (max-width: 350px) {
+  .decoTop h2 {
+    font-size: 14px;
+  }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .decoEditor {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 42vw);
+    row-gap: 6px;
+    padding-block: 6px;
+  }
+  .decoTools {
+    gap: 6px;
+    overflow: auto;
+  }
+  .decoNote {
+    order: 1;
+  }
+  .decoPanel {
+    flex: none;
+    overflow: visible;
+  }
+}
