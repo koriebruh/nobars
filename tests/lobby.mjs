@@ -345,11 +345,17 @@ try {
   await titled.goto(base)
   await plan(titled, 'Malam minggu berdua di rumah nenek 💜 sampai pagi', 3 * HOUR)
   await titled.click('#close')
-  for (const [width, height] of [[1366, 768], [390, 844]]) {
+  for (const [width, height] of [[1366, 768], [390, 844], [390, 664], [360, 640]]) {
     await titled.setViewportSize({ width, height })
     const at = await titled.evaluate(() => [scrollY, document.querySelector('#plans strong').getBoundingClientRect().bottom, document.querySelector('.strips').getBoundingClientRect().top])
     assert.ok(at[0] === 0 && at[1] < height && at[1] < at[2], `the plan is out of sight at ${width}: ${at}`)
   }
+  // but a message is still told
+  await titled.goto('about:blank')
+  await titled.goto(base + '/#abc123')
+  await titled.getByText('rusak atau terpotong').waitFor()
+  await titled.goto('about:blank')
+  await titled.goto(base)
   step('a planned date is on the first screen')
   await titled.locator('#plans li button').first().click()
   await connected(titled)

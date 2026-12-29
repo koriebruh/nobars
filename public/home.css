@@ -262,7 +262,7 @@ body.landing {
   :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
     grid-template: 'welcome' 'enter' / minmax(0, 1fr);
   }
-  :is([data-plans] #home, #home:has(#plans:not([hidden]))) .heroArt {
+  :is([data-plans] #home, #home:has(#plans:not([hidden]))) :is(.heroArt, #intro:not(.says)) {
     display: none;
   }
 }

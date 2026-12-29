@@ -419,13 +419,18 @@ function home(ui, { broken, server, creatorKey }) {
     if (!link?.key) return refuse('Tempel link undangan Nobar yang lengkap.')
     if (named()) location.hash = roomLink(link).split('#')[1]
   }
+  // a message in place of the introduction stays in sight, also with a date planned (home.css)
+  const say = (text) => {
+    $('#intro').textContent = text
+    $('#intro').classList.add('says')
+  }
   const open = NOBAR_OPEN && !server
   $('#demoNote').hidden = !open
   if (NOBAR_CLOUD && !open && !sessionStorage[creatorKey]) {
     $('#makeRoom').hidden = $('#boothRoom2').hidden = true
-    $('#intro').textContent = 'Masukkan link undangan dari pembuat ruang.'
+    say('Masukkan link undangan dari pembuat ruang.')
   }
-  if (broken) $('#intro').textContent = 'Link undangannya rusak atau terpotong. Minta link baru ke temanmu, ya.'
+  if (broken) say('Link undangannya rusak atau terpotong. Minta link baru ke temanmu, ya.')
   // The room is made when it starts, so the server must still be there then and must still let this
   // person make one: not a quick tunnel, and not a server that wants a host key.
   const own = !NOBAR_CLOUD && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
