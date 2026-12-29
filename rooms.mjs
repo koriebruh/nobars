@@ -2,7 +2,8 @@
 // your own, and by cloudflare/worker.js, which has no shared browser.
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { directSource } from './media.js'
-import { scenes } from './scenes.js'
+import { scenes, stickers } from './scenes.js'
+import { play, away, view, tick, drawings } from './referee.mjs'
 
 export function createRooms({
   frames,
@@ -28,6 +29,7 @@ function drop(key) {
   const room = rooms.get(key)
   if (!room) return
   clearTimeout(room.timer)
+  clearTimeout(room.clock)
   room.browser?.stop()
   rooms.delete(key)
   onDrop(key)
@@ -86,6 +88,30 @@ function endShare(room) {
   room.armed = false
   for (const c of room.members) send(c, { type: 'share', on: false })
   roles(room)
+}
+// everybody gets their own copy: an answer is hidden from the others until it is revealed
+function tellGame(room, only) {
+  const all = only ? [only] : [...room.members],
+    g = room.game
+  // the drawings go ahead of the end they are shown at, once
+  if (!only && g?.phase === 'end' && !g.shown) {
+    g.shown = true
+    for (const c of all) tellDrawings(room, c)
+  }
+  for (const c of all) send(c, { type: 'game', play: view(room, c) })
+  if (only) return
+  wind(room)
+}
+// the clock of a drawing
+function wind(room) {
+  clearTimeout(room.clock)
+  if (!room.game?.until || rooms.get(room.key) !== room) return
+  room.clock = setTimeout(() => (tick(room) ? tellGame(room) : wind(room)), Math.max(0, room.game.until - Date.now()) + 20)
+  room.clock.unref?.()
+}
+function tellDrawings(room, c) {
+  const sheets = drawings(room)
+  if (sheets) send(c, { type: 'game', ...sheets })
 }
 // `off` changed: tell every page, and end what is no longer allowed
 function switched() {
@@ -154,9 +180,14 @@ function accept(s) {
     s.vp8 = auth.vp8 === true
     s.rejoin = auth.rejoin === true
     s.tab = typeof auth.tab === 'string' && tokenPattern.test(auth.tab) ? auth.tab : ''
-    join(s, key, auth.token)
+    join(s, key, auth.token, planned(key, auth.proof))
   })
 }
+
+// The key of a scheduled room is the start of the SHA-256 of a secret that only the planner's browser has
+// (newPlan in lobby.js). Whoever knows it is the host, also when a guest was quicker to open the room.
+const planned = (key, proof) =>
+  typeof proof === 'string' && tokenPattern.test(proof) && createHash('sha256').update(proof).digest('hex').slice(0, 32) === key
 
 function newRoom(key, token, at = Date.now(), banned = []) {
   return {
@@ -178,15 +209,37 @@ function newRoom(key, token, at = Date.now(), banned = []) {
   }
 }
 
+// what one person can send another; both holding the heart at the same time makes it a shared one
+const affections = new Set(['heart', 'hug', 'kiss', 'kangen', 'hold', 'release'])
 const diagnostics = new Set(['call-failed', 'call-disconnected', 'camera-stalled', 'camera-muted'])
 
-function join(s, key, token) {
+function join(s, key, token, proven) {
   const room = rooms.get(key) ?? newRoom(key, token)
   s.staff = staff(key, token)
-  if (room.banned.has(token)) return s.close(room.banned.get(token))
+  // the admin's own seat never becomes the host
+  const claims = proven && !s.staff && token !== room.host
+  // a guest who took the planner's place may have thrown them out; the admin of the server still can
+  if (room.banned.has(token) && !(claims && room.banned.get(token) === 4009)) return s.close(room.banned.get(token))
   const old = [...room.members].find((c) => c.token === token)
   // a page reconnecting after another tab of the same person took over stays out
   if (s.rejoin && room.tabs.has(token) && room.tabs.get(token) !== s.tab) return s.close(4010)
+  if (claims) {
+    // whoever was thrown out was thrown out by somebody who had no right to
+    for (const [out, code] of room.banned) if (code === 4009) room.banned.delete(out)
+    const others = [...room.members].filter((c) => c.token !== token && !c.staff),
+      before = others.find((c) => c.token === room.host)
+    if (room.guests.size < 100) room.guests.add(room.host)
+    room.host = room.controller = token
+    room.lent = null
+    // in a full room the seat of the host is the one to give up
+    if (before && others.length >= limits.users) {
+      before.leave()
+      before.close(4002)
+      setTimeout(() => before.terminate(), 1000).unref?.()
+    }
+    room.browser?.write({ action: 'release' })
+    onRoom(key, saved(room))
+  }
   if (old) {
     old.leave()
     old.close(4010)
@@ -201,8 +254,9 @@ function join(s, key, token) {
   s.token = token
   if (s.tab) room.tabs.set(token, s.tab)
   s.id = randomBytes(6).toString('hex')
-  const host = token === room.host
-  if (host) {
+  // asked every time: the planner may take the room over
+  const isHost = () => token === room.host
+  if (isHost()) {
     clearTimeout(room.hostTimer)
     room.hostTimer = null
   } else if (room.guests.size < 100) room.guests.add(token)
@@ -227,8 +281,12 @@ function join(s, key, token) {
     state: room.state,
     id: s.id,
     peers: [...room.members].map((c) => c.info),
+    sayang: true, // an older server does not say, and would never answer
     max: limits.users,
     noBrowser: !room.allowBrowser,
+    noSearch: !searchYouTube,
+    games: true, // an older server does not say, and would never answer
+    drawing: true, // "Tebak gambar" came later
     ...off,
     now: Date.now(),
     iceServers,
@@ -240,6 +298,10 @@ function join(s, key, token) {
     room.lent = null
   }
   roles(room)
+  if (room.game) {
+    tellDrawings(room, s)
+    tellGame(room)
+  }
   if (room.browser) {
     send(s, room.browser.info)
     room.browser.stream(s)
@@ -256,7 +318,7 @@ function join(s, key, token) {
     try {
       const m = JSON.parse(raw),
         type = m.type
-      const control = room.controller === token || host
+      const control = room.controller === token || isHost()
       if (type === 'ack' && Number.isSafeInteger(m.bytes)) return void (s.acked = m.bytes)
       if (type === 'ping') return send(s, { type, now: Date.now(), time: m.time })
       if (type === 'profile') {
@@ -264,10 +326,12 @@ function join(s, key, token) {
         // judged without what cannot be seen (zero width, variation selectors), shown as typed
         const bare = given.normalize('NFKC').replace(/[\p{Cf}\p{Mn}]/gu, '').trim()
         const own = bare && bare !== 'Teman' && !/^admin/i.test(bare) ? given : fallback
-        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam }
+        // the face add-on, which the photo booth of the others needs to know
+        const sticker = stickers.some(([key]) => key === m.sticker) ? m.sticker : ''
+        s.info = { id: s.id, uid, name: s.staff ? adminName : own, mic: !!m.mic, cam: !!m.cam, sticker }
         broadcast({ type, peer: s.info })
       }
-      if (type === 'title' && host && m.title.trim())
+      if (type === 'title' && isHost() && m.title.trim())
         broadcast({ type, title: (room.title = m.title.trim().slice(0, 36)) }, true)
       if (type === 'chat' && !off.noChat && m.text.trim()) {
         // a page resends what it is not sure arrived
@@ -276,6 +340,25 @@ function join(s, key, token) {
         if (id) room.said.add(id)
         if (room.said.size > 200) room.said.delete(room.said.values().next().value)
         broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
+      }
+      if (type === 'sayang' && !off.noChat && affections.has(m.what)) {
+        const now = Date.now(),
+          target = [...room.members].find((c) => c !== s && c.id === m.to),
+          tell = (to, by, what) => send(to, { type, what, from: by.id, name: by.info.name })
+        if (m.what === 'release') {
+          // only what is held can be let go, so this is as rare as holding
+          if (target && s.holding?.to === target.id) tell(target, s, m.what)
+          s.holding = null
+        } else if (target && now - (s.lastSayang || 0) >= 1000) {
+          s.lastSayang = now
+          if (m.what !== 'hold') return tell(target, s, m.what)
+          s.holding = { to: target.id, at: now }
+          // a page lets go after 10 seconds by itself
+          if (target.holding?.to !== s.id || now - target.holding.at > 12000) return tell(target, s, m.what)
+          s.holding = target.holding = null
+          tell(target, s, 'both')
+          tell(s, target, 'both')
+        }
       }
       if (type === 'rtc') {
         // signalling goes to one person only
@@ -346,6 +429,19 @@ function join(s, key, token) {
               })
         }
       }
+      if (type === 'game') {
+        const now = Date.now()
+        if (now - (s.gameSince || 0) > 10000) {
+          s.gameSince = now
+          s.gameCount = 0
+        }
+        // forty in ten seconds is more than any hand does; said once, then silence
+        if (++s.gameCount > 40) return void (s.gameCount === 41 && send(s, { type, wait: true }))
+        const changed = play(room, s, m, !off.noChat)
+        if (changed === 'ink') broadcast({ type, id: m.id, step: m.step, ink: m.ops })
+        else if (changed === 'wait') send(s, { type, wait: true })
+        else tellGame(room, changed ? undefined : s)
+      }
       if (type === 'ytsearch') {
         const q = typeof m.q === 'string' ? m.q.trim() : ''
         if (!control || !q || q.length > 200 || Date.now() - (s.lastSearch || 0) < 1500) return
@@ -357,19 +453,19 @@ function join(s, key, token) {
           return reply([], 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
         searchYouTube(q).then(
           (items) => reply(items),
-          () => reply([], 'Pencarian YouTube gagal. Coba lagi atau buka lewat browser.'),
+          () => reply([], 'Pencarian YouTube gagal. Coba lagi' + (room.allowBrowser ? ' atau buka lewat browser.' : ', atau tempel link videonya.')),
         )
       }
       if (type === 'ytfail' && control && /^yt:[\w-]{11}$/.test(m.src)) {
         if (room.noDirect.size >= 50) room.noDirect.delete(room.noDirect.values().next().value)
         room.noDirect.add(m.src)
       }
-      if (type === 'exit' && host) {
+      if (type === 'exit' && isHost()) {
         room.browser?.stop()
         return
       }
       if (type === 'browser') {
-        if (m.action === 'close' && (control || host)) {
+        if (m.action === 'close' && control) {
           room.browser?.stop()
           return
         }
@@ -395,7 +491,7 @@ function join(s, key, token) {
         }
         return
       }
-      if (type === 'grant' && host && typeof m.to === 'string') {
+      if (type === 'grant' && isHost() && typeof m.to === 'string') {
         const target = [...room.members].find((c) => c.id === m.to)
         if (target) {
           room.browser?.write({ action: 'release' })
@@ -408,7 +504,7 @@ function join(s, key, token) {
         s.lastDiag = Date.now()
         console.warn(new Date().toISOString(), 'seat', s.seat, m.what)
       }
-      if (type === 'kick' && host && typeof m.to === 'string') {
+      if (type === 'kick' && isHost() && typeof m.to === 'string') {
         const target = [...room.members].find((c) => c.id === m.to && c.token !== room.host)
         if (target) ban(room, target, 4009)
       }
@@ -429,7 +525,7 @@ function join(s, key, token) {
       }
       if (
         (type === 'share' && m.on === false && room.owner === s) ||
-        (type === 'stopShare' && host && room.owner)
+        (type === 'stopShare' && isHost() && room.owner)
       ) {
         if (type === 'stopShare') send(room.owner, { type: 'stopShare' })
         endShare(room)
@@ -473,7 +569,7 @@ function join(s, key, token) {
       const left = [...room.members]
       if (left.length && !left.some((c) => !!c.vp8 === !!s.vp8)) room.browser?.stream()
     }, 30000).unref?.()
-    if (host && room.browser) {
+    if (isHost() && room.browser) {
       room.hostTimer = setTimeout(() => {
         room.browser?.stop()
         room.hostTimer = null
@@ -484,12 +580,16 @@ function join(s, key, token) {
       broadcast({ type: 'share', on: false })
     }
     if (!room.owner) room.armed = false
-    if (room.controller === token && !host) {
+    if (room.controller === token && !isHost()) {
       room.controller = room.host
       room.lent = { token, at: Date.now() }
     }
     broadcast({ type: 'leave', id: s.id })
     roles(room)
+    if (room.game) {
+      away(room, s)
+      tellGame(room)
+    }
     // whoever leaves last, an empty room must not keep a browser running. The room itself stays:
     // a phone that switched apps to send the invitation has to find it again.
     if (!room.members.size)

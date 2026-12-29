@@ -90,6 +90,34 @@ test('one connection writes at most four rows, and refusals write none', async (
   assert.ok(counted.writes - before <= 1, 'refused connections were written down')
 })
 
+test('a planner who takes a scheduled room back costs one write, and stays the host after a restart', async () => {
+  const { createHash } = await import('node:crypto')
+  const proof = hex(77),
+    room = createHash('sha256').update(proof).digest('hex').slice(0, 32)
+  const enter = async (object, n, extra) => {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.send = (text) => {
+      const m = JSON.parse(text)
+      if (m.type === 'roles') socket.host = m.host
+    }
+    socket.hear({ type: 'auth', room, token: hex(n), ...extra })
+    return socket
+  }
+  const { object, counted } = await hub()
+  const thief = await enter(object, 1, { create: true })
+  assert.equal(thief.host, true)
+  assert.equal(counted.writes, 1)
+  for (let n = 0; n < 3; n++) assert.equal((await enter(object, 2, { create: true, proof })).host, true)
+  assert.equal(thief.host, false)
+  assert.equal(counted.writes, 2)
+  assert.ok(!JSON.stringify([...counted.data]).includes(proof), 'the secret is stored')
+  const { object: next, counted: later } = await hub(Object.fromEntries(counted.data))
+  assert.equal((await enter(next, 1)).host, false)
+  assert.equal((await enter(next, 2)).host, true)
+  assert.equal(later.writes, 0)
+})
+
 // not a Request: that drops some of these headers
 const visitor = (ip) => ({
   url: 'https://server.example/room',
@@ -146,6 +174,82 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
   const by = {}
   for (let n = 0; n < connections; n++) by[`2001:db8:${n.toString(16)}:ffff`] = { connections: 2000, messages: 300_000 }
   assert.ok(serialize(by).length < 1_500_000, 'the usage nears the size limit of a stored value')
+})
+
+// both people play a whole game; what it costs in messages, besides the pings the page sends anyway
+const games = {
+  // start, join, ten times two answers, and one "Lanjut" a round
+  pilih: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  // ten turns: choose, "Udah, lanjut"; every other card is swapped once; then somebody stops
+  berani: {
+    messages: 28,
+    turn: (say, n) => (say(n % 2, 'pick', { choice: 1 }), n % 2 && say(1, 'skip'), say(n % 2, 'next')),
+    quit: true,
+  },
+  // ten cards, twice a level deeper
+  cerita: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
+  kenal: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+}
+for (const [game, { messages, turn, quit }] of Object.entries(games))
+  test(`a game of ${game} costs ${messages} messages and no storage`, async () => {
+    const { object, counted } = await hub()
+    const people = []
+    for (const n of [1, 2]) {
+      await object.fetch(from('10.0.0.' + n))
+      const socket = last
+      socket.send = (text) => {
+        const m = JSON.parse(text)
+        if (m.type === 'game') socket.game = m.play
+      }
+      socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+      people.push(socket)
+    }
+    const before = { writes: counted.writes, messages: object.usage.messages }
+    const say = (n, what, extra) => people[n].hear({ type: 'game', do: what, id: people[n].game?.id, step: people[n].game?.step, ...extra })
+    say(0, 'start', { game, mode: 'pasangan' })
+    say(1, 'join')
+    for (let n = 0; n < 10; n++) turn(say, n)
+    if (quit) say(0, 'quit')
+    assert.equal(people[1].game.phase, 'end')
+    assert.equal(object.usage.messages - before.messages, messages)
+    assert.equal(counted.writes, before.writes)
+  })
+
+// draw and guess has a clock, so this one is played on a false one: six drawings without a pause
+test('a game of gambar for two costs less than 1,500 messages and no storage', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.now() })
+  const { object, counted } = await hub()
+  const people = []
+  for (const n of [1, 2]) {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.send = (text) => {
+      const m = JSON.parse(text)
+      if (m.type === 'game' && 'play' in m) socket.game = m.play
+    }
+    socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+    people.push(socket)
+  }
+  const before = { writes: counted.writes, messages: object.usage.messages }
+  const say = (p, what, extra) => p.hear({ type: 'game', do: what, id: p.game?.id, step: p.game?.step, ...extra })
+  say(people[0], 'start', { game: 'gambar', mode: 'pasangan' })
+  say(people[1], 'join')
+  for (let round = 0; round < 6; round++) {
+    const drawer = people.find((p) => p.game.turn.uid === p.game.me),
+      other = people.find((p) => p !== drawer)
+    say(drawer, 'pick', { choice: 0 })
+    for (let n = 0; n < 200 && !drawer.game.revealed; n++) {
+      say(drawer, 'draw', { ops: [[0, 0, 0, n, n]] })
+      if (n % 4 === 0 && n < 160) say(other, 'guess', { text: 'bukan ini ' + n })
+      t.mock.timers.tick(400)
+    }
+    say(drawer, 'next')
+  }
+  const cost = object.usage.messages - before.messages
+  console.log('gambar, two people who never pause:', cost)
+  assert.equal(people[0].game.score.of, 6)
+  assert.ok(cost > 1300 && cost < 1500, String(cost))
+  assert.equal(counted.writes, before.writes)
 })
 
 test('usage from a server before this version, and from yesterday, is read', async () => {
@@ -225,4 +329,36 @@ test('removing someone who is no longer there is not reported as done', async ()
     )
   const { rooms } = JSON.parse((await admin('/admin/state')).body)
   assert.equal((await admin('/admin/close', { room: rooms[0].id, person: 'sudah-pergi' })).status, 404)
+})
+
+test('a hug costs one message, a shared heart four, and neither is stored', async () => {
+  const { object, counted } = await hub()
+  const people = []
+  for (const n of [1, 2]) {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    socket.got = []
+    socket.send = (text) => socket.got.push(JSON.parse(text))
+    socket.hear({ type: 'auth', room: hex(1), token: hex(n), create: n === 1 })
+    people.push(socket)
+  }
+  const [a, b] = people,
+    id = (s) => s.got.find((m) => m.type === 'init').id
+  const before = { writes: counted.writes, messages: object.usage.messages }
+  const cost = () => object.usage.messages - before.messages
+  a.hear({ type: 'sayang', what: 'hug', to: id(b) })
+  assert.equal(b.got.at(-1).what, 'hug')
+  assert.equal(cost(), 1)
+  const now = Date.now
+  Date.now = () => now() + 5000
+  try {
+    a.hear({ type: 'sayang', what: 'hold', to: id(b) })
+    b.hear({ type: 'sayang', what: 'hold', to: id(a) })
+    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'sayang', what: 'release', to: id(other) })
+  } finally {
+    Date.now = now
+  }
+  for (const s of people) assert.equal(s.got.filter((m) => m.what === 'both').length, 1)
+  assert.equal(cost(), 5)
+  assert.equal(counted.writes, before.writes)
 })

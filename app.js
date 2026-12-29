@@ -1,10 +1,17 @@
 import { directSource } from './media'
-import { enterRoom, randomId } from './lobby'
+import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
+import { createSayang, reactions } from './sayang'
 import { photoBooth } from './booth'
+import { createAlbum } from './kenangan'
+import { dateIdeas } from './kencan'
 import { createRTC } from './rtc'
-import { setupDevices, backgrounds, chooseBackdrop } from './devices'
+import { createGames } from './games'
+import { setupDevices } from './devices'
+import { createLooks } from './looks'
+import { stickers } from './scenes'
+import { remember } from './storage'
 import { browserUI, needsVp8, soundControl } from './browser/client'
 const $ = (s) => document.querySelector(s),
   all = (s) => document.querySelectorAll(s)
@@ -20,21 +27,35 @@ all('[data-i]').forEach((i) => i.replaceWith(icon(i.dataset.i)))
 const dialog = $('dialog'),
   content = $('#content'),
   toast = $('#toast')
+// an open dialog, or the element that fills the screen, hides everything outside it
+function toastHome() {
+  const home = dialog.open ? dialog : document.fullscreenElement || document.body
+  if (toast.parentNode !== home) home.append(toast)
+}
+document.addEventListener('fullscreenchange', toastHome)
+dialog.addEventListener('close', toastHome)
 let timer
 function notify(text) {
   clearTimeout(timer)
   toast.textContent = text
   toast.hidden = false
+  toastHome()
   timer = setTimeout(() => (toast.hidden = true), 4000)
 }
 function modal(title, html) {
-  $('h2').textContent = title
+  $('dialog > h2').textContent = title
   content.innerHTML = html
   dialog.showModal()
+  toastHome()
 }
 // What this server does not have (shared browser), or its admin switched off. Such a control stays in
 // sight, crossed out by layout.css, and pressing it says why. True when it is not available.
 const lacks = (what) => document.body.classList.contains('no' + what)
+// Search and browsing are not offered where they cannot work; this one line stands in for them.
+const lackNote = () =>
+  lacks('browser')
+    ? `<p class="lackNote">${lacks('search') ? 'Cari video dan browser bersama' : 'Browser bersama'} butuh server sendiri.</p>`
+    : ''
 function locked(what) {
   if (!lacks(what)) return false
   if (what === 'browser') {
@@ -66,15 +87,21 @@ function newRoom() {
   history.replaceState(null, '', '/')
   location.reload()
 }
-const { key, server, creatorKey } = await enterRoom()
-let invitation = location.href
+const canShare = !!navigator.mediaDevices?.getDisplayMedia // no phone has it
+const album = createAlbum({ modal, notify })
+// `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
+let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, close: () => dialog.close() })
+let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
     (b.onclick = () => {
       modal(
         'Undang teman',
-        `<p>Siapa pun dengan link ini bisa masuk selama masih ada tempat. Maksimal ${maxUsers} orang.</p><input readonly><button class="primary">Salin link</button>`,
+        `<p>Siapa pun dengan link ini bisa masuk selama masih ada tempat. Maksimal ${maxUsers} orang.</p><input readonly><button class="primary">Salin link</button>${navigator.share ? '<button class="secondary">Bagikan</button>' : ''}`,
       )
+      if (navigator.share)
+        $('#content .secondary').onclick = () =>
+          navigator.share({ title: "Nobar's", text: 'Nobar bareng, yuk!', url: invitation }).catch(() => {})
       $('#content input').value = invitation
       $('#content button').onclick = async () => {
         try {
@@ -101,7 +128,10 @@ let name = localStorage.nobarName || 'Kamu',
 const send = (m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m))
 }
-const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local })
+// what the server calls a room that nobody named (rooms.mjs)
+const NEW_ROOM = 'Movie Night'
+let unnamed = false
+const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local, sticker: rtc.worn() })
 function edit(room) {
   modal(
     room ? 'Nama ruang' : 'Nama kamu',
@@ -115,9 +145,12 @@ function edit(room) {
     e.preventDefault()
     const value = input.value.trim()
     if (!value) return
-    if (room) send({ type: 'title', title: value })
-    else {
-      localStorage.nobarName = name = value
+    if (room) {
+      if (value === NEW_ROOM && !server) planNamed(key)
+      send({ type: 'title', title: value })
+    } else {
+      name = value
+      remember('nobarName', name)
       profile()
       render()
     }
@@ -151,6 +184,7 @@ function addPeer(p) {
   wireMenu(tile)
   $('#other').before(tile)
   addPin(tile)
+  sayang.addButton(tile)
   mountDevices.route(voice)
 }
 function removePeer(id) {
@@ -167,6 +201,7 @@ function paint(tile, p) {
   tag.classList.toggle('live', p.mic)
   tag.firstElementChild.replaceWith(icon(p.mic ? 'mic' : 'micOff'))
 }
+let onAir = false
 function render() {
   paint($('#self'), { ...local, name })
   for (const p of peers.values()) {
@@ -177,6 +212,10 @@ function render() {
     badge.textContent = p.name[0]?.toUpperCase() || ''
   }
   $('#self .avatar').hidden = local.cam
+  // said until camera or microphone was used once on this device
+  if ((local.cam || local.mic) && !onAir) remember('nobarOnAir', '1')
+  onAir ||= local.cam || local.mic || !!localStorage.nobarOnAir
+  $('#offNote').hidden = onAir
   $('#other').hidden = peers.size > 0 // later invites go through the people button
   $('#people span').textContent = peers.size + 1
   document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)
@@ -263,6 +302,7 @@ function chat(open) {
     $('#chat').classList.remove('unread')
     $('#messages').scrollTop = 1e8
   }
+  sayang.moved()
 }
 $('#chat').onclick = () => {
   const closed = document.body.classList.contains('closed')
@@ -295,6 +335,7 @@ function message(text, mine, from) {
   if (box.childElementCount > 250) box.firstChild.remove()
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
+  if (reactions.includes(text.trim())) sayang.float(text.trim(), mine ? name : from || 'Teman')
 }
 let unsure = []
 function post(text) {
@@ -306,6 +347,12 @@ function post(text) {
   send({ type: 'chat', id, text })
   return true
 }
+$('#ideas').onclick = () =>
+  dateIdeas({
+    modal,
+    close: () => dialog.close(),
+    post: (text) => post(text) && (notify('Ide kencan dikirim ke chat.'), true),
+  })
 // the switched off field lets a press through to here
 $('#composer').onclick = (e) => {
   if (locked('chat')) e.preventDefault()
@@ -322,7 +369,7 @@ function emojis(parent, list, fn) {
     parent.append(b)
   }
 }
-emojis($('#reactions'), '❤️ 😂 😮 😢 😍 🔥', post)
+emojis($('#reactions'), reactions.join(' '), post)
 $('#emoji').onclick = () => {
   if ($('#picker')) return $('#picker').remove()
   const el = document.createElement('div')
@@ -334,18 +381,51 @@ $('#emoji').onclick = () => {
     $('#message').focus()
   })
 }
-const mountDevices = setupDevices({ rtc, notify })
+const looks = createLooks({ rtc, notify, tile: $('#self'), popover: $('#looks') })
+const mountDevices = setupDevices({
+  rtc,
+  notify,
+  openLooks() {
+    deviceMenu.hidePopover()
+    looks.open()
+  },
+})
+const sayang = createSayang({
+  send,
+  icon,
+  notify,
+  may() {
+    if (locked('chat')) return false
+    const why = lacks('sayang') ? 'Server ruang ini masih versi lama, jadi belum bisa kirim sayang.' : ws?.readyState !== 1 && 'Menunggu koneksi…'
+    if (why) notify(why)
+    return !why
+  },
+  openMenu(tile, button) {
+    const who = tile.querySelector('.tag span').textContent,
+      r = button.getBoundingClientRect()
+    deviceMenu.replaceChildren(
+      Object.assign(document.createElement('strong'), { textContent: 'Kirim sayang ke ' + who }),
+      sayang.row(tile.id.slice(5), who, () => deviceMenu.hidePopover()),
+      Object.assign(document.createElement('p'), { textContent: 'Tahan tombol hatinya bareng-bareng, nanti hati kalian ketemu.' }),
+    )
+    showMenu(r.left - 180, r.bottom + 4)
+  },
+})
 const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
     'Pengaturan',
-    '<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p><p>Gunakan earphone untuk mengurangi gema saat nobar.</p>',
+    `<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p>${navigator.vibrate ? '<label><input id="buzz" type="checkbox"> Getar waktu dikirimi sayang</label>' : ''}<p>Gunakan earphone untuk mengurangi gema saat nobar.</p>`,
   )
   const slot = document.createElement('div')
   content.prepend(slot)
   mountDevices(slot)
   $('#low').checked = localStorage.nobarLow === '1'
   $('#low').onchange = (e) => rtc.economy(e.target.checked)
+  if ($('#buzz')) {
+    $('#buzz').checked = localStorage.nobarBuzz !== '0'
+    $('#buzz').onchange = (e) => remember('nobarBuzz', e.target.checked ? '1' : '0')
+  }
   $('#rename').onclick = () => edit(false)
 }
 const deviceMenu = $('#deviceMenu')
@@ -359,6 +439,7 @@ for (const kind of ['mic', 'cam'])
     await mountDevices.menu(deviceMenu, kind)
     deviceMenu.style.left =
       Math.max(8, Math.min(anchor.left - 60, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
+    focusMenu()
   }
 function exit(title) {
   done = true
@@ -367,12 +448,18 @@ function exit(title) {
   clearTimeout(giveUp)
   rtc.stop()
   booth.close()
+  games.close()
   movie.pause()
   yt?.pauseVideo?.()
   modal(
     title,
-    '<button class="primary">Buat ruang baru</button><button class="secondary">Gabung lagi</button>',
+    '<button class="primary">Ke beranda</button><button class="secondary">Gabung lagi</button>',
   )
+  if (booth.unsaved()) {
+    const b = Object.assign(document.createElement('button'), { className: 'secondary', textContent: 'Unduh foto booth' })
+    b.onclick = booth.save
+    content.append(b)
+  }
   $('#content .primary').onclick = newRoom
   $('#content .secondary').onclick = () => location.reload()
   $('#close').hidden = true
@@ -723,6 +810,7 @@ function ytShow(error) {
   }
   if (!error && box.childElementCount) return
   note(error || 'Tidak ada hasil.')
+  if (lacks('browser')) return
   const fallback = Object.assign(document.createElement('button'), {
     type: 'button',
     className: 'secondary browseSearch',
@@ -736,20 +824,23 @@ function ytShow(error) {
 }
 function youtubeSearch() {
   if (!can()) return access()
+  // a link can still be pasted there
+  if (lacks('search')) return $('#source').click()
   modal(
     'YouTube',
     `<form><input required maxlength="200" id="youtubeInput" placeholder="Cari judul atau tempel link YouTube" autocomplete="off"><button class="primary">Cari</button></form>
  <div id="ytResults"></div>
- <button class="secondary" id="browseYoutube">Jelajahi YouTube di browser bersama</button>`,
+ ${lackNote() || '<button class="secondary" id="browseYoutube">Jelajahi YouTube di browser bersama</button>'}`,
   )
   const input = $('#youtubeInput')
   input.value = ytQuery
   input.focus()
   if (ytItems.length) ytShow()
-  $('#browseYoutube').onclick = () => {
-    dialog.close()
-    web.open('https://www.youtube.com/', true)
-  }
+  if ($('#browseYoutube'))
+    $('#browseYoutube').onclick = () => {
+      dialog.close()
+      web.open('https://www.youtube.com/', true)
+    }
   $('#content form').onsubmit = (e) => {
     e.preventDefault()
     const value = input.value.trim()
@@ -769,30 +860,34 @@ function youtubeSearch() {
   }
 }
 $('[data-site="https://www.youtube.com/"]').onclick = youtubeSearch
+$('#pickVideo').onclick = () => $('#source').click()
 $('#source').onclick = () => {
   if (!can()) return access()
   modal(
     'Pilih tontonan',
     `<form><input required maxlength="2048" placeholder="${lacks('browser') ? 'Tempel link video…' : 'Cari atau tempel link video…'}"><button class="primary">Buka</button></form>
  <p>Link YouTube, MP4, dan WebM bisa diputar langsung di semua perangkat.${lacks('browser') ? '' : ' Situs lain terbuka di browser bersama.'}</p>
- <button id="searchYoutube" class="secondary">Cari di YouTube</button>
- <button id="browse" class="secondary">Beranda browser</button>
- <button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>
+ ${lacks('search') ? '' : '<button id="searchYoutube" class="secondary">Cari di YouTube</button>'}
+ ${lacks('browser') ? '' : '<button id="browse" class="secondary">Beranda browser</button>'}
+ ${canShare ? '<button id="tab" class="secondary">Bagikan tab dari perangkat ini</button>' : ''}
  <button id="demo" class="secondary">Langit Senja · Piano 2 menit</button>
- ${lacks('browser') ? '' : '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
+ ${lackNote() || '<p>Halaman dan isian browser terlihat oleh semua peserta. Hindari memasukkan data pribadi. Konten DRM mungkin tidak tersedia.</p>'}`,
   )
-  $('#searchYoutube').onclick = () => {
-    dialog.close()
-    youtubeSearch()
-  }
-  $('#browse').onclick = () => {
-    dialog.close()
-    update(0, false, '')
-  }
-  $('#tab').onclick = () => {
-    dialog.close()
-    $('#share').click()
-  }
+  if ($('#searchYoutube'))
+    $('#searchYoutube').onclick = () => {
+      dialog.close()
+      youtubeSearch()
+    }
+  if ($('#browse'))
+    $('#browse').onclick = () => {
+      dialog.close()
+      update(0, false, '')
+    }
+  if (canShare)
+    $('#tab').onclick = () => {
+      dialog.close()
+      $('#share').click()
+    }
   $('#demo').onclick = () => {
     dialog.close()
     update(0, false, 'demo')
@@ -828,7 +923,9 @@ function access() {
         : 'Kontrol dipegang temanmu. ') +
     (roles.host
       ? 'Sebagai host, kamu bisa memberikan atau mengambil kembali kontrol kapan saja.'
-      : 'Hanya host yang bisa memindahkan kontrol.')
+      : roles.holder === myId
+        ? 'Hanya host yang bisa memindahkan kontrol.'
+        : 'Yang pegang kontrol yang memilih dan menjeda video. Mau gantian? Minta ke host.')
   function action(text, fn) {
     const b = document.createElement('button')
     b.className = 'secondary'
@@ -844,7 +941,7 @@ function access() {
     for (const p of peers.values())
       if (p.id !== roles.holder)
         action('Berikan kontrol ke ' + p.name, () => send({ type: 'grant', to: p.id }))
-  }
+  } else if (roles.holder !== myId) action('Minta kontrol', askControl)
   if (!peers.size) action('Undang teman', () => setTimeout(() => $('#add').click()))
   if (roles.shared) {
     const note = document.createElement('p')
@@ -863,6 +960,10 @@ function access() {
   }
 }
 accessButton.onclick = access
+function askControl() {
+  send({ type: 'askControl' })
+  notify('Permintaan kontrol dikirim ke pemilik ruang.')
+}
 function bridge(nobar, extra = {}) {
   window.postMessage({ nobar, ...extra }, location.origin)
 }
@@ -943,7 +1044,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     // back from another app: reconnect now, not after the back-off
-    if (ws?.readyState === 3 && !done) {
+    if (ws?.readyState === 3 && !done && !host?.waiting) {
       clearTimeout(retry)
       connect()
     }
@@ -977,14 +1078,24 @@ function features({ noChat, noBooth, noShare }) {
   $('#chat').title = noChat === true ? 'Chat tidak tersedia' : 'Chat'
   $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
+  games.features()
+  if (noChat === true) sayang.quiet()
   // an explanation still on screen is wrong once the feature is back
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
 }
-let asked = false,
+let asked = !!waited,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
+let spare
+function seat(id) {
+  try {
+    return (localStorage[id] ??= randomId())
+  } catch {
+    return (spare ??= randomId()) // a full storage: the seat lasts as long as this page
+  }
+}
 function connect() {
   if (done) return
   unanswered = 0
@@ -1002,8 +1113,10 @@ function connect() {
       creator: sessionStorage['create-' + key] === '1' ? sessionStorage[creatorKey] : undefined,
       // one seat per person and browser, so a new or reloaded tab never shows up twice
       // the admin page leaves a seat of its own in the tab it opens (demo server only)
-      token: (!server && sessionStorage['admin-' + key]) || (localStorage[id] ??= randomId()),
+      token: (!server && sessionStorage['admin-' + key]) || seat(id),
       tab: tabId,
+      // a room planned here belongs to us; the secret is for our own server only
+      proof: server ? undefined : proofOf(key),
       vp8: needsVp8(),
       // an automatic retry takes over its own dead socket, but never the seat of a newer tab,
       // even when that happens before the first answer
@@ -1021,6 +1134,11 @@ function connect() {
         clearTimeout(giveUp)
         giveUp = null
         retryDelay = 1200
+        if (host) {
+          host.arrived()
+          host = null
+          history.replaceState(null, '', roomLink({ key, server }))
+        }
         delete sessionStorage['create-' + key]
         if (NOBAR_CLOUD) delete sessionStorage.nobarCreator
         // a room on a friend's server is invited from the page we are on, which names that server
@@ -1028,14 +1146,23 @@ function connect() {
         offset = m.now - Date.now()
         ice = m.iceServers
         myId = m.id
+        unnamed = m.title === NEW_ROOM
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
+        // finding videos needs no shared browser; a server that does not say is asked, and answers
+        document.body.classList.toggle('nosearch', m.noSearch === true)
+        $('#startPage .lackNote')?.remove()
+        $('.sites').insertAdjacentHTML('afterend', lackNote())
         if (m.noBrowser === true) {
-          $('#search').placeholder = 'Tempel link YouTube, MP4, atau WebM'
+          $('#search').placeholder = $('#search').ariaLabel = 'Tempel link YouTube, MP4, atau WebM'
           $('#searchForm button').title = 'Putar'
         }
         features(m)
+        document.body.classList.toggle('nosayang', m.sayang !== true)
+        document.body.classList.toggle('nogames', m.games !== true)
+        document.body.classList.toggle('nodrawing', m.drawing !== true)
+        games.reset()
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
         $('#status').classList.add('connected')
@@ -1048,6 +1175,8 @@ function connect() {
         for (const { id, text } of unsure) send({ type: 'chat', id, text })
         ping()
         render()
+        if (boothFirst) $('#boothOpen').click()
+        boothFirst = false
         break
       case 'join':
         addPeer(m.peer)
@@ -1072,6 +1201,9 @@ function connect() {
       case 'roles':
         rtc.sharer(m.sharer)
         permissions(m)
+        // a planned room gets the title of the plan, unless somebody named it already
+        if (m.host && unnamed && !server && planTitle(key)) send({ type: 'title', title: planTitle(key) })
+        if (m.host) unnamed = false
         break
       case 'features':
         features(m)
@@ -1100,6 +1232,9 @@ function connect() {
         offset = m.now - (Date.now() + m.time) / 2
         $('#status span').textContent = 'Terhubung · ' + (Date.now() - m.time) + ' ms'
         break
+      case 'game':
+        games.receive(m)
+        break
       case 'booth':
         booth.start(m)
         break
@@ -1119,8 +1254,12 @@ function connect() {
       case 'chat':
         message(m.text, false, m.name)
         break
+      case 'sayang':
+        sayang.receive(m)
+        break
     }
     if (m.title) {
+      if (m.type === 'title') unnamed = false
       $('#room span').textContent = m.title
       document.title = "Nobar's — " + m.title
     }
@@ -1149,9 +1288,11 @@ function connect() {
     if (e.code === 4012) return exit('Jatah harian server demo habis. Coba lagi besok.')
     if (e.code === 4013) return exit('Dikeluarkan oleh admin')
     if (e.code === 4008) return exit('Terlalu banyak permintaan. Coba gabung lagi.')
+    if (e.code === 4005 && host) return host.absent(connect)
     if (e.code === 4005) return exit('Link sudah kedaluwarsa atau ruang belum dibuat')
     if (e.code === 4002 || e.code === 4003)
       return exit(e.code === 4002 ? 'Ruang sudah penuh' : 'Akses ditolak')
+    if (host) return host.absent(connect, true)
     // only the calls drop; camera and mic keep running for the reconnect, but not for ever
     giveUp ??= setTimeout(() => rtc.stop(), 120000)
     if ($('#status').classList.contains('connected')) notify('Koneksi terputus, menyambung ulang…')
@@ -1276,6 +1417,7 @@ function tileMenu(tile, x, y) {
     who = self ? name : tile.querySelector('.tag span').textContent
   deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
   if (!self) {
+    deviceMenu.append(sayang.row(id, who, () => deviceMenu.hidePopover()))
     const uid = tile.dataset.uid,
       sound = heard(uid)
     const label = Object.assign(document.createElement('label'), { className: 'volumeLabel' }),
@@ -1309,7 +1451,7 @@ function tileMenu(tile, x, y) {
     menuButton(local.cam ? 'Matikan kamera' : 'Nyalakan kamera', () => rtc.toggleCam())
     const mirrored = localStorage.nobarMirror !== '0'
     menuButton(mirrored ? 'Jangan cerminkan videoku' : 'Cerminkan videoku', () => {
-      localStorage.nobarMirror = mirrored ? '0' : '1'
+      remember('nobarMirror', mirrored ? '0' : '1')
       $('#local').style.transform = mirrored ? 'none' : 'scaleX(-1)'
     })
     menuButton('Ganti nama', () => edit(false))
@@ -1317,10 +1459,7 @@ function tileMenu(tile, x, y) {
   if (self && roles.holder !== myId)
     if (roles.host) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     else
-      menuButton('Minta kontrol', () => {
-        send({ type: 'askControl' })
-        notify('Permintaan kontrol dikirim ke pemilik ruang.')
-      })
+      menuButton('Minta kontrol', askControl)
   if (!self && roles.host)
     if (roles.holder === id) menuButton('Ambil kembali kontrol', () => send({ type: 'grant', to: myId }))
     else
@@ -1341,10 +1480,18 @@ function tileMenu(tile, x, y) {
         dialog.close()
       }
     })
+  showMenu(x, y)
+}
+// the menu is at the end of the page: a keyboard would never reach it. Escape goes back by itself.
+function focusMenu() {
+  if (deviceMenu.matches(':popover-open')) deviceMenu.querySelector('button, input, select')?.focus({ preventScroll: true })
+}
+function showMenu(x, y) {
   deviceMenu.showPopover()
   deviceMenu.style.bottom = 'auto'
   deviceMenu.style.left = Math.max(8, Math.min(x, innerWidth - deviceMenu.offsetWidth - 8)) + 'px'
   deviceMenu.style.top = Math.max(8, Math.min(y, innerHeight - deviceMenu.offsetHeight - 8)) + 'px'
+  focusMenu()
 }
 function wireMenu(tile) {
   const more = tile.querySelector('.expand')
@@ -1365,29 +1512,34 @@ function wireMenu(tile) {
 wireMenu($('#self'))
 
 const booth = photoBooth({
+  album,
   send,
   icon,
   notify,
-  turnOnCamera: () => rtc.toggleCam(),
-  backgrounds,
-  chooseBackdrop: () => chooseBackdrop(notify),
+  mountLooks: looks.mount,
   setMirror: (on) => {
-    localStorage.nobarMirror = on ? '1' : '0'
+    remember('nobarMirror', on ? '1' : '0')
     $('#local').style.transform = on ? 'scaleX(-1)' : 'none'
   },
-  effect: () => rtc.effect(),
-  setEffect: (mode) => rtc.setEffect(mode),
   faces: () => [
-    { id: myId, self: true, video: $('#local'), name, on: local.cam, mirrored: localStorage.nobarMirror !== '0' },
+    { id: myId, self: true, video: $('#local'), name, on: local.cam, sticker: rtc.worn(), mirrored: localStorage.nobarMirror !== '0' },
     ...[...peers.values()].map((p) => ({
       id: p.id,
       name: tileOf(p.id)?.querySelector('.tag span').textContent || p.name,
       video: tileOf(p.id)?.querySelector('video'),
       on: p.cam,
+      // it ends up in an address, whatever a friend's server sends
+      sticker: stickers.some(([id]) => id === p.sticker) ? p.sticker : '',
     })),
   ],
 })
 $('#boothOpen').onclick = () => locked('booth') || booth.open()
+const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()], lacks })
+$('#gameOpen').onclick = () => {
+  if (!lacks('games')) return games.toggle()
+  modal('Main bareng belum ada', '<p data-lacks="games">Server ruang ini masih versi lama. Begitu server diperbarui, tombolnya langsung bisa dipakai.</p><button class="primary">Oke</button>')
+  $('#content button').onclick = () => dialog.close()
+}
 lounge()
 
 // The floating dock comes back when the pointer nears the bottom edge or the handle is tapped.
@@ -1405,4 +1557,4 @@ addEventListener('pointermove', (e) => e.clientY > innerHeight - 70 && showDock(
 
 // Short landscape screens start with the chat closed only when there is no room for it.
 if (matchMedia('(max-height: 500px) and (orientation: landscape)').matches) chat(false)
-if (!navigator.mediaDevices?.getDisplayMedia) $('#share').hidden = true
+if (!canShare) $('#share').hidden = true

@@ -1,0 +1,265 @@
+/* Reactions, hugs and hearts (sayang.js). Nothing here takes a click or lies over a control. */
+.float,
+.sayang {
+  pointer-events: none;
+  user-select: none;
+}
+/* the controls of the player and the pictures stay on top of what floats by */
+#player > :is(#big, #controls, #sync),
+.tile > :is(button, .tag) {
+  z-index: 2;
+}
+.float {
+  position: absolute;
+  z-index: 1;
+  bottom: 14%;
+  left: var(--x);
+  display: grid;
+  justify-items: center;
+  font: 34px/1.1 sans-serif;
+  animation: floatUp 2.7s ease-out both;
+}
+#player > .float,
+.viewport > .float {
+  z-index: 2;
+  font-size: 46px;
+}
+/* behind the search field, in front of the picture */
+#startPage > .float {
+  z-index: -1;
+  font-size: 46px;
+}
+.float small {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: #0a0a12a6;
+  color: white;
+  font: 700 11px/1.3 Grandstander, sans-serif;
+}
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  50% {
+    transform: translateY(-70px) rotate(8deg);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-150px) rotate(-8deg);
+  }
+}
+
+.sayang {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  animation: sayangFade 3.8s both;
+}
+.sayang i {
+  position: absolute;
+  left: var(--x);
+  bottom: 0;
+  font: calc(15cqh * var(--s)) / 1 sans-serif;
+  animation: sayangRise 2.4s ease-in var(--d) both;
+}
+.sayangMiddle {
+  display: flex;
+  font: 50cqh/1.1 sans-serif;
+}
+.sayangMiddle span {
+  animation: sayangPop 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 4 alternate both;
+}
+/* from both sides into each other */
+.sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span {
+  animation: sayangMeet 1.3s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  --from: -45cqw;
+  margin-inline: 0 -0.32em;
+}
+.sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span + span {
+  --from: 45cqw;
+  margin-inline: -0.32em 0;
+}
+/* what floats by goes behind the words */
+.sayang p {
+  position: relative;
+  z-index: 1;
+  margin: 0 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 16px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: 400 clamp(16px, 8cqh, 24px) / 1.25 CherryBomb, Grandstander, sans-serif;
+}
+.sayang.slim {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.sayang.slim i {
+  font-size: calc(45cqh * var(--s));
+}
+.sayang.slim .sayangMiddle {
+  font-size: 66cqh;
+}
+.sayang.slim p {
+  margin: 0;
+  padding: 2px 12px;
+  font-size: 15px;
+}
+@keyframes sayangFade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
+  }
+}
+@keyframes sayangRise {
+  0% {
+    opacity: 0;
+    transform: translateY(20%);
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-85cqh) rotate(20deg);
+  }
+}
+@keyframes sayangPop {
+  from {
+    transform: scale(0.75) rotate(-6deg);
+  }
+  to {
+    transform: scale(1.1) rotate(6deg);
+  }
+}
+@keyframes sayangMeet {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+
+.sayangButton {
+  position: absolute;
+  right: 50px;
+  bottom: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #0a0a12a6;
+  color: white;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.sayangButton svg.lucide {
+  width: 19px;
+  height: 19px;
+  pointer-events: none;
+}
+.sayangButton.holding {
+  background: #ff5c8a;
+  scale: 1.25;
+}
+.sayangButton.asked {
+  animation: sayangAsk 0.7s ease-in-out infinite alternate;
+}
+@keyframes sayangAsk {
+  to {
+    background: #ff5c8a;
+    scale: 1.3;
+  }
+}
+@media (max-width: 850px) {
+  .sayangButton {
+    right: 42px;
+    bottom: 4px;
+  }
+}
+.sayangSpoken {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nochat :is(.sayangButton, .sayangRow) {
+  display: none;
+}
+/* the name leaves room for two buttons */
+.tile.peer .tag {
+  max-width: calc(100% - 104px);
+}
+@container (max-width: 200px) {
+  .sayangButton {
+    right: 40px;
+    bottom: 6px;
+    width: 28px;
+    height: 28px;
+  }
+  .tile.peer .tag {
+    max-width: calc(100% - 82px);
+  }
+}
+body:not(.nochat) #deviceMenu .sayangRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+#deviceMenu .sayangRow button {
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 12px;
+}
+.sayangRow span {
+  display: block;
+  font: 26px/1.25 sans-serif;
+}
+#content #buzz {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float,
+  .sayang,
+  .sayang *,
+  .sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span,
+  .sayangButton.asked {
+    animation: none;
+  }
+  .sayang i {
+    display: none;
+  }
+  .sayangButton.asked {
+    background: #ff5c8a;
+  }
+}

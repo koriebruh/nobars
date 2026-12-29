@@ -10,6 +10,7 @@ for (const file of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm'])
 await build({ entryPoints: ['effects-worker.js'], outfile: 'public/vision/worker.js', bundle: true, format: 'iife', minify: true })
 await build({ entryPoints: ['face-worker.js'], outfile: 'public/vision/face.js', bundle: true, format: 'iife', minify: true })
 await build({ entryPoints: ['effects.js'], outfile: 'public/vision/effects.js', bundle: true, format: 'esm', minify: true })
+await build({ entryPoints: ['decorate.js'], outfile: 'public/booth/decorate.js', bundle: true, format: 'esm', minify: true })
 await build({
   entryPoints: ['app.js'],
   outfile: 'public/app.js',

@@ -1,5 +1,6 @@
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
+import { named } from './named.mjs'
 const browser = await firefox.launch({
   firefoxUserPrefs: {
     'media.navigator.streams.fake': true,
@@ -8,7 +9,7 @@ const browser = await firefox.launch({
   },
 })
 try {
-  const page = await browser.newPage()
+  const page = await named(await browser.newPage())
   page.setDefaultTimeout(9000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e))
@@ -44,6 +45,24 @@ try {
   await page.click('#settings')
   assert.ok(await page.locator('#low').isChecked())
   assert.ok(!(await page.getByLabel(/Cerminkan/).isChecked()))
+  await page.click('#close')
+  // the camera arrow lists cameras only; looks are one button away
+  await page.click('#camMenu')
+  await page.locator('#deviceMenu').getByRole('button', { name: 'Filter, hiasan & latar' }).click()
+  assert.ok(await page.locator('#deviceMenu').isHidden())
+  const tab = (name) => page.locator('#looks').getByRole('tab', { name })
+  await tab('Filter').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await tab('Hiasan').getAttribute('aria-selected'), 'true')
+  // the offer to turn the camera on, no add-on, the cat
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  const cat = page.locator('#looks').getByRole('button', { name: 'Kucing' })
+  assert.equal(await cat.getAttribute('aria-pressed'), 'true')
+  assert.ok(await cat.evaluate((b) => b === document.activeElement), 'the choice lost the focus')
+  assert.equal(await page.evaluate(() => localStorage.nobarSticker), 'cat')
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#looks').isHidden())
   assert.deepEqual(errors, [])
   console.log('Device preferences OK')
 } finally {

@@ -1,5 +1,5 @@
 // The hosted site (nobars.vercel.app) with the free demo server, both run locally: the frontend is
-// served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787.
+// served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787 (DEMO_PORT).
 // Needs nothing else running. Not covered: Cloudflare's own network and connect-src for the socket,
 // which Playwright replaces before the page's policy is asked.
 import { chromium, devices } from 'playwright'
@@ -10,10 +10,12 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
+import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const site = 'https://nobars.vercel.app'
-const local = 'http://127.0.0.1:8787'
+const port = process.env.DEMO_PORT || '8787'
+const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
 const temp = mkdtempSync(join(tmpdir(), 'nobars-demo-'))
 const shots = process.env.SHOTS
@@ -42,12 +44,12 @@ await build({
 let wrangler, browser
 const vars = join(root, '.dev.vars')
 async function startServer() {
-  assert.ok(!(await fetch(local).catch(() => null)), 'port 8787 is in use')
+  assert.ok(!(await fetch(local).catch(() => null)), 'port ' + port + ' is in use')
   writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
   // its own state, so earlier rooms, limits and settings do not leak in
   wrangler = spawn(
     'npx',
-    ['--yes', 'wrangler@4', 'dev', '--port', '8787', '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
+    ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', join(temp, 'state')],
     { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
   )
   let log = ''
@@ -98,7 +100,7 @@ function media(route, path, extra) {
   })
 }
 async function context(options = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options })
+  const ctx = await named(await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }))
   ctx.setDefaultTimeout(20000)
   await ctx.exposeBinding('reportCsp', (_, text) => errors.push('CSP ' + text))
   await ctx.addInitScript(() => {
@@ -267,6 +269,11 @@ try {
   if (shots) await phone.screenshot({ path: shots + '/demo-phone.png' })
   step('chat both ways')
 
+  await phone.locator('.peer .sayangButton').tap()
+  await phone.locator('#deviceMenu .sayangRow').getByRole('button', { name: 'Peluk' }).tap()
+  await host.locator('.sayang p', { hasText: 'peluk kamu' }).waitFor()
+  step('a hug crosses the friend’s screen')
+
   // ---- what this server cannot do has to say so
   await host.click('#webPower')
   await says(host, 'Browser bersama belum ada')
@@ -274,12 +281,10 @@ try {
   step('the shared browser explains that it needs another server')
 
   await press(host, 'Putar link video')
-  await press(host, 'Cari di YouTube')
-  await host.fill('#youtubeInput', 'big buck bunny')
-  await press(host, 'Cari')
-  await says(host, 'Cari YouTube butuh server di laptop atau VPS. Tempel link videonya saja.')
+  assert.equal(await host.locator('#content .lackNote').innerText(), 'Cari video dan browser bersama butuh server sendiri.')
+  assert.equal(await host.getByRole('button', { name: 'Cari di YouTube' }).count(), 0)
   await host.click('#close')
-  step('YouTube search says it needs another server')
+  step('YouTube search is not offered, and says it needs another server')
 
   // ---- watching together
   await pickSource(host, film)
@@ -290,10 +295,57 @@ try {
   const [a, b] = await Promise.all([movie(host), movie(phone)])
   assert.ok(!a.paused && !b.paused && a.at > 3 && b.at > 3, `stopped: ${JSON.stringify([a, b])}`)
   assert.ok(Math.abs(a.at - b.at) < 1, `out of step: ${a.at} and ${b.at}`)
+  // ---- a game beside it: this server plays by the same rules, and the film goes on
+  const game = (page, key) => page.locator(`#games [data-key="${key}"]`)
+  await host.click('#gameOpen')
+  const before = (await movie(host)).at
+  await game(host, 'start-pilih').click()
+  await game(phone, 'join').tap()
+  await game(host, 'pick-0').click()
+  await phone.locator('.gameAsk', { hasText: 'Kamu tim mana?' }).waitFor()
+  assert.equal(await phone.locator('#games small').count(), 0)
+  await game(phone, 'pick-0').tap()
+  for (const page of [host, phone]) await page.getByText('Sehati!').first().waitFor()
+  await until(async () => (await movie(host)).at > before + 0.5 && !(await movie(phone)).paused, 'the film goes on during a game')
+  if (shots) await phone.screenshot({ path: shots + '/demo-game-phone.png' })
+  await game(host, 'next').click()
+  await game(host, 'pick-0').click()
+  await game(host, 'quit').click()
+  for (const page of [host, phone]) await page.locator('.gameScore', { hasText: '1/1 sehati' }).waitFor()
+  await host.click('#gameOpen')
+  await phone.tap('#gameOpen')
+  step('a game runs on this server while the film plays')
+
   await host.hover('#player')
   await host.click('#play')
   await until(async () => (await movie(host)).paused && (await movie(phone)).paused, 'pause reaches both')
   step(`a pasted video plays in step (${a.at.toFixed(2)} and ${b.at.toFixed(2)} s) and pauses on both`)
+
+  await host.click('#gameOpen')
+  await game(host, 'other').click()
+  await game(host, 'start-gambar').click()
+  await phone.tap('#gameOpen')
+  await game(phone, 'join').tap()
+  await game(host, 'pick-0').click()
+  await phone.locator('.guessing .gameBoard').waitFor()
+  const word = (await host.locator('.drawing .gameAsk').textContent()).replace('Gambar: ', '')
+  const paper = await host.locator('.gameBoard').boundingBox()
+  await host.mouse.move(paper.x + 40, paper.y + 40)
+  await host.mouse.down()
+  await host.mouse.move(paper.x + 150, paper.y + 120, { steps: 10 })
+  await host.mouse.up()
+  await until(
+    () => phone.evaluate(() => document.querySelector('.gameBoard').getContext('2d').getImageData(0, 0, 1000, 750).data.some((v, i) => i % 4 === 0 && v < 100)),
+    'the drawing reaches the phone',
+  )
+  await phone.fill('.gameGuess input', word)
+  await phone.press('.gameGuess input', 'Enter')
+  for (const page of [host, phone]) await page.getByText('Jawabannya: ' + word).waitFor()
+  await game(host, 'quit').click()
+  for (const page of [host, phone]) await page.locator('.gameGallery li').waitFor()
+  await host.click('#gameOpen')
+  await phone.tap('#gameOpen')
+  step('a drawing travels through this server, and is guessed')
 
   await host.click('#source')
   await host.click('#demo')

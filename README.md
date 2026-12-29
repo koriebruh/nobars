@@ -21,6 +21,10 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 | 📹 | Video call and chat | Camera, microphone, messages |
 | 🪄 | Camera backgrounds | Blur, colour, green screen, scenery, your own picture |
 | 📸 | Photo booth | Fun frames, one shot at a time, download as PNG or GIF |
+| 💞 | For two | Reactions that float over everyone's screen, **Kirim sayang** (a hug, a kiss, a heart you hold together), a day counter, date ideas |
+| 🗂️ | Album (**Kenangan**) | Photo booth cards kept in your own browser |
+| 🎲 | Main bareng | Five small games for two to four people while you watch |
+| 📅 | Scheduled rooms | Pick a time, share the link, add it to a calendar |
 
 ## 🧱 Architecture
 
@@ -102,9 +106,9 @@ To use a phone, run `cat ~/.config/nobars/link.txt` and send the link to your ow
 
 > 🔒 The host link is secret. Anyone who has it can create rooms on your computer.
 
-**3. Click Buat ruang** (Create room) when the button appears.
+**3. Type your name and click Buat ruang** (Create room).
 
-**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They just open it.
+**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They open it and type their name; the browser remembers it.
 
 **5. Use it**
 
@@ -137,6 +141,16 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ## 🎮 Using the room
 
+### Planning ahead
+
+**Jadwalkan** (Schedule) on the home page makes the link for a later time, with a Google Calendar link and an `.ics` file. Your plans are listed there under **Jadwalku**, and the title becomes the name of the room when you open it.
+
+- Nothing is stored on the server. The start time is part of the link (`#<key>&at=<minutes since 1970>`) and the title stays in your browser until you open the room, share it or add it to a calendar.
+- **Open it from the browser that made the plan**, early if you like: the page of an invited friend never creates the room. Somebody you invited who modifies the page could still open it before you, but you take the host seat back when you arrive. That works only from the browser that made the plan, because the proof is a secret kept there, and not for a plan made on a plain `http://` address (`localhost` is fine): there, whoever opens the room first is its host. Use the same device and do not clear its site data. Safari may clear the data of a site you have not opened for about a week.
+- Friends who are early see a countdown and use no server quota. If you are late, their page tries ten times over about 15 minutes, then waits for them to press the button.
+- A plan disappears from the list 12 hours after its start, and the link no longer opens a room.
+- It is offered on the demo server and on `localhost`. A quick tunnel (`&server=` links and the single-file app) has a new address every time, so a link for later would not work there.
+
 ### Watching
 
 - **Pick something to watch:** an MP4/WebM file link, a YouTube link or a YouTube title. This is the lightest path. Seeking in a file requires an origin server that supports Range requests.
@@ -158,20 +172,39 @@ The app also comes as one downloadable Linux x86_64 binary that needs no Node.js
 
 ### 📸 Photo booth
 
-1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring and background).
+1. Choose **Bingkai** (Frame: 3, 4 or 6 photos), **Isi kotak** (People per box: 1 to 3) and **Kamera** (Camera: mirroring, filters, add-ons and your own background).
    Some frames come with 3, 4 and 6 photos; the picture frames (Hollywood, Memories and others) each have either 3 or 4, so they show under that count.
 2. Choose a 3, 5 or 10 second countdown, then start.
 3. After each photo choose **Ulang foto ini** (Retake this photo) or **Oke, lanjut foto …** (OK, on to photo …). Nothing advances on its own.
-4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. It happens on each device right after the photo is taken; if someone cannot be found, that photo stays normal and the app says so.
-5. When finished, you can retake a single photo. Download the result as PNG or GIF.
+4. **Latar bareng** (Shared background, under **Isi kotak**; off by default) cuts everyone out of their room and puts them on one background. Besides the sky, night and plain colours there are red and blue curtains, a studio backdrop, an elevator, tinsel and retro tiles. Whoever starts picks it for the whole card. Ears, hats and other add-ons stay on. The card and the countdown already show it, cut out on each device. Whoever cannot be cut out (not found, or the model is still loading) stands in a white frame on the background, and the app says who.
+5. When finished, you can retake a single photo. **Hias foto** (Decorate) puts stickers, pen strokes and short texts on the card, by finger, pen, mouse or keyboard. It is only on your own copy: nothing is sent, and your friend decorates theirs. A retake or another frame keeps it, and unticking **Pakai hiasan** gives you the plain card.
+6. Download the result as PNG or GIF. **Simpan ke Kenangan** (Keep in the album) stores the card in this browser, up to 150 MB; a switch in the album does it for every card. The album is on the home page too. Clearing the site's data deletes it.
+
+### 🎲 Main bareng (Games)
+
+The dice button opens a panel under the video; the film, calls and chat go on above it. Choose **Pasangan** (couple) or **Teman** (friends) and a game. The others get a one-line invitation they can put off. Everything also works on the free demo server.
+
+| Game | How it goes |
+|---|---|
+| This or That | Ten times two options, chosen in secret and revealed together. Ends with "Kalian 8/10 sehati" and a card to save as a picture |
+| Seberapa kenal kamu | One person answers about themselves, the others guess, then the roles switch. The person it is about can swap the question |
+| Truth or Dare | In turns; swapping or passing a card is always allowed. Dares work in front of a camera |
+| Deep talk | One card at a time, in three levels from light to deep. No score |
+| Tebak gambar | One person picks one of three words and draws it, the others type guesses; 75 seconds, then the roles switch. A nearly right guess says "hampir". Ends with a gallery to save as a picture. Needs chat to be on |
+
+An answer stays on the server until everybody has answered. Nothing is stored: a game is gone when the room is. The questions and words are in `questions.js`. A drawing travels through the room's own connection in small batches, at most 2.5 a second.
 
 ### 🪄 Camera backgrounds
 
-Found in the camera arrow menu and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+In the **Latar** tab of the **Filter** button on your own camera, and in the photo booth. They are processed on the sender's device with MediaPipe (Apache 2.0), so friends see the same result. The first use downloads about 13 MB. If a background fails, your camera is switched off and you are asked before your real room is shown.
+
+### ✨ Colour filters
+
+Press **Filter** on your own camera (or the button in the camera arrow menu) and pick one by its picture: smooth, bright, sweet pink, warm, cool, vintage, black and white or film. Friends and the photo booth see it too. Filters need no download, work with a background and an add-on at the same time, and are remembered on this device. With the camera off you can choose first; it applies when the camera goes on.
 
 ### 🎀 Face add-ons (Hiasan)
 
-In the same camera arrow menu: cat ears, Santa hat, party hat, clown nose, blush or glasses. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
+In the **Hiasan** tab of the same panel: 20 of them, such as cat, bunny and puppy ears, blush, hearts, a flower crown, a tiara, a bow, glasses, and strawberry, frog and Santa hats. They follow your face, work with or without a background, and also appear in photo booth shots. Off by default. The face is found on your own device, about 8 times a second, with a 229 KB MediaPipe model (Apache 2.0) on top of the same 13 MB runtime.
 
 ## 📊 Performance and limits
 
@@ -252,7 +285,7 @@ The admin page manages this demo server only, not rooms on your own server.
 | Quota a day | What uses it | Most this server uses |
 | --- | --- | --- |
 | 100,000 Worker requests | everything that reaches the address, also what is refused | **not limited by code** |
-| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages | visitors stop at about 80,000, the rest is for the admin page |
+| 100,000 Durable Object requests | 1 per connection or admin call, 1 per 20 messages (a game of Main bareng is about 30, Tebak gambar for two less than 1,500) | visitors stop at about 80,000, the rest is for the admin page |
 | 100,000 rows written | at most 4 per connection, 1 per 2,000 messages | about 41,000 |
 | 13,000 GB-s | one object, awake while somebody is connected | 11,060 |
 
@@ -302,9 +335,15 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
-| `scenes.js` | the booth's shared backgrounds, also checked by the server |
-| `effects.js`, `effects-worker.js` | camera backgrounds |
-| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.svg` | face add-ons |
+| `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
+| `sketchpad.js`, `sketch.js` | Tebak gambar: the sheet on the page; what a drawing is and its limits, for page and server |
+| `decorate.js`, `stamps.js` | "Hias foto": stickers, pen and text on a finished card |
+| `scenes.js` | the shared backgrounds of the booth and the list of add-ons, also checked by the server |
+| `looks.js`, `public/looks.css` | the picker for filters, add-ons and backgrounds |
+| `filters.js` | colour filter recipes |
+| `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
+| `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
+| `sayang.js`, `kenangan.js`, `jadian.js`, `kencan.js` | reactions and hugs, album, day counter, date ideas |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/` | single-file app (`npm run selfhost`) |
 
@@ -326,6 +365,10 @@ These need a running server on port 3000 and a shared browser that is not in use
 npm run test:e2e
 npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
+npm run test:decorate      # photo booth: stickers, pen and text on the card
+npm run test:lobby         # home page: name, scheduled rooms, photo booth button
+npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
+npm run test:games        # Main bareng
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
 npm run test:playback      # uses its own temporary server

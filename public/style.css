@@ -523,7 +523,7 @@ h2 {
 .msg strong {
   display: block;
   font-size: 12px;
-  color: var(--accent);
+  color: var(--chip-ink);
 }
 .msg time {
   color: var(--muted);
@@ -633,13 +633,16 @@ h2 {
 @media (max-height: 740px) and (max-width: 850px) {
   #welcome svg,
   #welcome p,
-  #reactions {
+  .gaming #reactions {
     display: none;
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   body {
     min-height: 340px;
+  }
+  #reactions {
+    display: none;
   }
 }
 #access {
@@ -882,9 +885,6 @@ aside {
     width: 34px;
     height: 34px;
   }
-  .invite {
-    font-size: 0 !important;
-  }
 }
 @media (max-width: 850px) {
   .themeToggle {
@@ -976,8 +976,4 @@ legend {
   .playing:not(:hover, .reveal) #sync {
     pointer-events: none;
   }
-}
-#demoNote {
-  font-size: 13px;
-  opacity: 0.75;
 }

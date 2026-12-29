@@ -2,6 +2,8 @@
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
+import { cardDate } from './jadian.js'
+import { remember } from './storage.js'
 
 const counts = [3, 4, 6]
 const timers = [3, 5, 10]
@@ -14,19 +16,16 @@ const SHOT = [800, 600],
 export function photoBooth({
   send,
   faces,
-  turnOnCamera,
   setMirror,
-  backgrounds,
-  chooseBackdrop,
-  effect,
-  setEffect,
+  mountLooks,
   icon,
   notify,
+  album,
 }) {
   const root = document.createElement('div')
   root.id = 'booth'
   root.hidden = true
-  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth">
+  root.innerHTML = `<div class="boothCard" role="dialog" aria-label="Photo booth" tabindex="-1">
     <div class="boothStage"><canvas></canvas></div>
     <div class="boothSide">
       <h2>Photo booth</h2>
@@ -43,30 +42,30 @@ export function photoBooth({
         </section>
         <section data-pane="people">
           <div role="group" class="boothPresetRow"><span>Atur sekaligus</span><div class="boothPresets"></div></div>
-          <div role="group"><span>Pilih kotak (atau klik di gambar)</span><div class="boothSlots"></div></div>
+          <div role="group"><span>Pilih kotak (atau tap di gambar)</span><div class="boothSlots"></div></div>
           <div role="group"><span class="boothAsk"></span><div class="boothPeople"></div></div>
           <div role="group"><span>Latar bareng</span><div class="boothScenes"></div></div>
-          <p class="boothSceneHint">Semua dipotong dari kamarnya dan ditaruh di satu latar, begitu fotonya diambil.</p>
+          <p class="boothSceneHint" aria-live="polite"></p>
         </section>
         <section data-pane="camera">
           <video class="boothMe" muted autoplay playsinline hidden></video>
-          <div role="group"><span>Kameraku</span><div class="boothCam">
-            <button type="button" data-do="camera">Nyalakan kamera</button>
-            <button type="button" data-do="mirror">Cermin</button>
-          </div></div>
-          <div role="group"><span>Latar aku</span><div class="boothBacks"></div></div>
-          <p class="boothHint" aria-live="polite"></p>
+          <button type="button" class="secondary boothMirror" data-do="mirror">Cermin</button>
+          <div class="boothLooks"></div>
         </section>
       </div>
       <div class="boothFoot">
         <p class="boothSummary" aria-live="polite"></p>
+        <div role="group" class="boothAgain"><span>Mau ulang foto?</span><div class="boothRetakes"></div></div>
         <div role="group" class="boothTimerRow"><span>Hitung mundur</span><div class="boothTimers"></div></div>
         <button type="button" class="primary" data-do="start">Mulai foto</button>
         <div class="boothDone">
-          <button type="button" class="secondary" data-do="retake">Ulang foto</button>
-          <button type="button" class="secondary" data-do="again">Sesi baru</button>
+          <button type="button" class="primary" data-do="retake">Ulang foto</button>
+          <label class="boothDressed"><input type="checkbox" checked> Pakai hiasan</label>
+          <button type="button" class="secondary" data-do="decorate">Hias foto</button>
           <button type="button" class="primary" data-do="save">Unduh foto</button>
-          <button type="button" class="primary" data-do="gif">Unduh GIF</button>
+          <button type="button" class="secondary" data-do="gif">Unduh GIF</button>
+          <div class="boothKeep" hidden></div>
+          <button type="button" class="boothLink" data-do="again">Sesi baru</button>
         </div>
         <button type="button" class="boothLink" data-do="previous" hidden>Unduh foto sebelumnya</button>
       </div>
@@ -91,7 +90,7 @@ export function photoBooth({
     count = q('.count'),
     art = new Map()
   for (const b of root.querySelectorAll('.boothClose')) b.append(icon('x'))
-  // a little room behind the camera, for telling the backgrounds apart without reading
+  // for telling the backgrounds apart without reading
   const person = '<svg viewBox="0 0 64 48"><circle cx="32" cy="19" r="10"/><path d="M12 48c2-14 9-19 20-19s18 5 20 19z"/></svg>'
 
   let theme = localStorage.nobarBooth || 'love',
@@ -104,9 +103,22 @@ export function photoBooth({
     scene = '',
     // finds the people for it, a promise; kept only while a card is being shot
     cutter,
+    // the newest cut-out of each camera, for the preview; whoever has none stands on it in a frame
+    cuts = new Map(),
+    cutting = false,
+    // a first look was taken, so the cutter is ready
+    looked = false,
+    rest = 0,
+    // nobody can be cut out on this device
+    trouble = false,
+    // the background asked for, until the server answers; the clock says that it never did
+    asked,
+    unanswered,
     // the people of a photo that was just taken, while they are being cut out
     held = null,
     tab = 'frame',
+    // the chosen frame is still to be scrolled to
+    aim = false,
     layouts = {},
     shots = [],
     clips = [],
@@ -114,11 +126,21 @@ export function photoBooth({
     step = null,
     session = null,
     pace = 3,
-    applying = false,
+    refreshLooks,
     busy = false,
     making = false,
     unsaved = false,
     previous,
+    // "Hias foto" (decorate.js): what was put on the card, whether it is shown, and the open editor
+    decor = null,
+    dressed = true,
+    editor = null,
+    opening = false,
+    // cards on their way out: what is added to one now would be lost
+    putting = 0,
+    decorateTools = null,
+    // the decoration at preview size, and of which card it is
+    trim = null,
     timer,
     run = 0
 
@@ -188,13 +210,19 @@ export function photoBooth({
     const cw = w / people.length
     ctx.fillStyle = '#e9e4ff'
     ctx.fillRect(0, 0, w, h)
-    if (people.some((person) => person.cut)) backdrop(ctx, w, h)
+    ctx.save()
+    // an outstretched arm stays inside the photo
+    ctx.beginPath()
+    ctx.rect(0, 0, w, h)
+    ctx.clip()
+    if (scene) backdrop(ctx, w, h)
     people.forEach((person, i) => {
       const x = i * cw,
-        v = person.video
-      if (person.cut) stand(ctx, person, x, cw, h)
-      else if (person.still) cover(ctx, person.still, person.still.width, person.still.height, x, 0, cw, h, person.mirrored)
-      else if (filming(person)) cover(ctx, v, v.videoWidth, v.videoHeight, x, 0, cw, h, person.mirrored)
+        source = person.still || (filming(person) && person.video),
+        // a photo has its own cut-outs (null: not found), the preview the newest ones
+        cut = scene && source && (person.cut === undefined ? cuts.get(person.id) : person.cut)
+      if (cut) stand(ctx, cut, person.mirrored, x, cw, h, w)
+      else if (source) (scene ? framed : cover)(ctx, source, source.videoWidth || source.width, source.videoHeight || source.height, x, 0, cw, h, person.mirrored)
       else {
         ctx.fillStyle = '#c9b8ff'
         ctx.fillRect(x + 4, 4, cw - 8, h - 8)
@@ -204,14 +232,43 @@ export function photoBooth({
         ctx.fillText(person.name, x + cw / 2, h / 2 + h / 30, cw - 30)
       }
     })
+    ctx.restore()
   }
 
-  const scenery = new Image()
+  // Somebody who is not cut out: their camera as a picture hung on the shared background.
+  function framed(ctx, source, sw, sh, x, y, w, h, mirrored) {
+    const edge = w * 0.07,
+      wide = w - edge * 2,
+      tall = Math.min(h - edge * 2, wide * 1.2),
+      top = y + (h - tall) / 2
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(x + edge, top, wide, tall, edge)
+    ctx.lineWidth = edge * 0.7
+    ctx.strokeStyle = 'white'
+    ctx.stroke()
+    ctx.clip()
+    cover(ctx, source, sw, sh, x + edge, top, wide, tall, mirrored)
+    ctx.restore()
+  }
+
+  let scenery = new Image(),
+    sceneryOf = ''
+  // fetched as soon as it is chosen; one that failed is fetched again the next time
+  function loadScenery() {
+    if (!scene || scene.startsWith('#') || (sceneryOf === scene && !(scenery.complete && !scenery.naturalWidth))) return
+    sceneryOf = scene
+    scenery = new Image()
+    scenery.onload = () => root.hidden || paint()
+    scenery.src = scene + '.webp'
+  }
   function backdrop(ctx, w, h) {
     if (scene.startsWith('#')) {
       ctx.fillStyle = scene
       return ctx.fillRect(0, 0, w, h)
     }
+    // not there yet, or not to be had: the plain colour underneath
+    if (sceneryOf !== scene || !scenery.naturalWidth) return
     // day and night have a drawn couple on the right, so only their left is used
     const { naturalWidth: sw, naturalHeight: sh } = scenery,
       part = scene === 'day' || scene === 'night' ? 0.66 : 1,
@@ -220,18 +277,42 @@ export function photoBooth({
     ctx.drawImage(scenery, left, 0, w / scale, h / scale, 0, 0, w, h)
   }
   // One cut-out person in their part of the box. They may reach into their neighbour's part, as
-  // shoulders do, but the edges of their own camera picture never show inside theirs.
-  function stand(ctx, { cut, mirrored }, x, cw, h) {
+  // shoulders do. `box` is the width of the whole box.
+  const faded = document.createElement('canvas')
+  function stand(ctx, cut, mirrored, x, cw, h, box) {
     const { picture } = cut,
       scale = Math.max(cw / picture.width, h / picture.height),
       w = picture.width * scale,
       tall = picture.height * scale,
       middle = (mirrored ? 1 - cut.middle : cut.middle) * w,
       clamp = (value, low, high) => Math.min(high, Math.max(low, value))
+    const left = clamp(x + cw / 2 - middle, x + cw - w, x),
+      soft = w * 0.12
+    // an arm or shoulder that leaves the camera picture ends in the middle of the box: fade it out there
+    let shown = picture
+    if (left > 1 || left + w < box - 1) {
+      if (faded.width !== Math.ceil(w) || faded.height !== Math.ceil(tall)) {
+        faded.width = Math.ceil(w)
+        faded.height = Math.ceil(tall)
+      }
+      const ink = faded.getContext('2d'),
+        fade = ink.createLinearGradient(0, 0, w, 0),
+        [start, end] = mirrored ? [left + w < box - 1, left > 1] : [left > 1, left + w < box - 1]
+      fade.addColorStop(0, start ? 'transparent' : 'black')
+      fade.addColorStop(soft / w, 'black')
+      fade.addColorStop(1 - soft / w, 'black')
+      fade.addColorStop(1, end ? 'transparent' : 'black')
+      ink.globalCompositeOperation = 'copy'
+      ink.drawImage(picture, 0, 0, w, tall)
+      ink.globalCompositeOperation = 'destination-in'
+      ink.fillStyle = fade
+      ink.fillRect(0, 0, faded.width, faded.height)
+      shown = faded
+    }
     ctx.save()
-    ctx.translate(clamp(x + cw / 2 - middle, x + cw - w, x), clamp(h * 0.06 - cut.top * tall, h - tall, 0))
+    ctx.translate(left, clamp(h * 0.06 - cut.top * tall, h - tall, 0))
     if (mirrored) ctx.transform(-1, 0, 0, 1, w, 0)
-    ctx.drawImage(picture, 0, 0, w, tall)
+    ctx.drawImage(shown, 0, 0, w, tall)
     ctx.restore()
   }
 
@@ -253,41 +334,107 @@ export function photoBooth({
   function dropCutter() {
     cutter?.then((c) => c.stop()).catch(() => {})
     cutter = null
+    looked = false
+    cuts.clear()
   }
-  // The same moments with everyone cut out, the photo first; null when someone in it is not found.
-  async function cutOut(moments) {
-    const { cut } = await loadCutter()
-    if (!scene.startsWith('#')) {
-      scenery.src = scene + '.webp'
-      await scenery.decode()
+  // Everybody on the card cut out a few times a second, so the background is seen before the
+  // countdown. It rests as long as it works, which leaves a slow phone room for the call.
+  async function follow() {
+    if (cutting || trouble || !scene || held || performance.now() < rest) return
+    const shown = new Map()
+    for (const i of step === null ? Array(total).keys() : busy ? [step] : [])
+      for (const person of boxPeople(i)) if (filming(person)) shown.set(person.id, person)
+    // a camera that comes back starts afresh
+    const on = new Set(faces().filter(filming).map((person) => person.id))
+    for (const id of cuts.keys()) if (!on.has(id)) cuts.delete(id)
+    if (!shown.size || (step === null && complete())) return
+    cutting = true
+    const began = performance.now(),
+      mine = loadCutter()
+    try {
+      const { cut } = await mine
+      for (const person of shown.values()) {
+        // the photo goes first
+        if (held || mine !== cutter) break
+        if (!filming(person)) continue
+        const [{ still }] = freeze([person], 360),
+          found = await cut(still, person.sticker),
+          old = cuts.get(person.id)
+        still.width = 0
+        if (mine !== cutter) break
+        looked = true
+        // one missed look does not make somebody jump into a frame and back
+        if (!found && !(old && performance.now() - old.at > 1000)) continue
+        if (old) old.picture.width = 0
+        if (found) cuts.set(person.id, { ...found, at: performance.now() })
+        else cuts.delete(person.id)
+      }
+    } catch (error) {
+      if (mine === cutter) {
+        console.warn('shared background', error)
+        dropCutter()
+        trouble = true
+      }
     }
-    const done = []
-    for (const people of moments) {
+    cutting = false
+    rest = performance.now() + Math.min(1000, performance.now() - began)
+    sceneHint()
+  }
+  function sceneHint() {
+    const text = !scene
+      ? shots.length ? '' : 'Semua dipotong dari kamarnya dan ditaruh di satu latar.'
+      : trouble
+      ? 'Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai di atas latar.'
+      : looked
+      ? 'Begini jadinya nanti. Yang tidak kebaca kamera tampil di bingkai.'
+      : faces().some(filming)
+      ? 'Menyiapkan potongan kalian… sementara ini tampil di bingkai.'
+      : 'Nyalakan kamera biar kalian kelihatan di latar ini.'
+    // only on a change, or a screen reader says it over and over
+    if (q('.boothSceneHint').textContent !== text) q('.boothSceneHint').textContent = text
+  }
+  // The photo and the moments before it, with everyone cut out. The background always stays: whoever
+  // is not found, or not in time, gets `cut: null` and is drawn in a frame on it.
+  async function share([photo, ...moments]) {
+    const mine = run
+    let failed
+    const cutOut = async (people, until) => {
       const all = []
-      for (const person of people) all.push(person.still ? { ...person, cut: await cut(person.still) } : person)
-      if (all.every((person) => !person.still || person.cut)) done.push(all)
-      // a moment of the GIF can be missed, the photo cannot
-      else if (!done.length) return null
+      for (const person of people) {
+        let cut = null,
+          timer
+        if (person.still && !failed && mine === run)
+          try {
+            const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), until - performance.now())))
+            cut = await Promise.race([loadCutter().then((c) => c.cut(person.still, person.sticker)), late])
+          } catch (error) {
+            failed = error
+            // a slow first download goes on, for the next photo
+            if (mine === run) console.warn('shared background', error)
+            if (mine === run && error.message !== 'timeout') {
+              dropCutter()
+              trouble = true
+            }
+          }
+        clearTimeout(timer)
+        all.push(person.still ? { ...person, cut } : person)
+      }
+      return all
+    }
+    const done = [await cutOut(photo, performance.now() + 30000)],
+      lost = done[0].filter((person) => person.cut === null).map(label)
+    if (mine !== run) return done
+    if (failed?.message === 'timeout') notify('Pemotong latarnya belum siap: ' + lost.join(', ') + ' tampil di bingkai. Coba ulang foto ini sebentar lagi.')
+    else if (failed) notify('Perangkat ini gagal memotong kalian dari kamar, jadi kalian tampil di bingkai.')
+    else if (lost.length) notify(lost.join(', ') + ' tidak kebaca kamera, jadi tampil di bingkai.')
+    // The GIF gets what a slow phone manages in a while; moments that do not match the photo are left out.
+    const until = performance.now() + 8000
+    for (const people of moments) {
+      if (mine !== run || performance.now() > until) break
+      const next = await cutOut(people, until)
+      if (next.every((p) => !p.cut === !done[0].find((other) => other.id === p.id)?.cut)) done.push(next)
     }
     return done
-  }
-  // What to draw for a photo and the moments before it: on the shared background when that works,
-  // as they were when it does not.
-  async function share(moments) {
-    let timer
-    try {
-      const late = new Promise((_, fail) => (timer = setTimeout(() => fail(Error('timeout')), 30000)))
-      const done = await Promise.race([cutOut(moments), late])
-      if (done) return done
-      return { problem: 'Ada yang tidak kebaca kamera, jadi foto ini tanpa latar bareng.' }
-    } catch (error) {
-      console.warn('shared background', error)
-      // a slow first download goes on, for the next photo
-      if (error.message !== 'timeout') dropCutter()
-      return { problem: 'Latar bareng gagal dimuat, jadi foto ini pakai latar masing-masing.' }
-    } finally {
-      clearTimeout(timer)
-    }
   }
 
   const current = () => layouts[theme + '-' + total]
@@ -307,7 +454,7 @@ export function photoBooth({
 
   // Draws the whole card. `size` caps the long side; `picture(i)` overrides what a box shows;
   // `guides` adds the box numbers and selection, which never end up in a download.
-  function compose(target, size, { picture, guides } = {}) {
+  function compose(target, size, { picture, guides, trimming } = {}) {
     const key = theme + '-' + total,
       layout = layouts[key]
     if (!layout) return false
@@ -377,9 +524,10 @@ export function photoBooth({
       draw.font = date.size + 'px CherryBomb, sans-serif'
       draw.textAlign = 'center'
       draw.textBaseline = 'middle'
-      draw.fillText(new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }), 0, 0)
+      draw.fillText(cardDate(), 0, 0)
       draw.restore()
     }
+    if (trimming) draw.drawImage(trimming, 0, 0, layout.width, layout.height)
     if (guides) layout.slots.forEach((slot, i) => guide(draw, slot, i, all))
     return !!(front && (back || !bg(key)))
   }
@@ -424,7 +572,86 @@ export function photoBooth({
     }
     const key = theme + '-' + total
     for (const name of art.keys()) if (name !== bg(key) && name !== fg(key)) art.delete(name)
-    compose(canvas, PREVIEW, { guides: true })
+    compose(canvas, PREVIEW, { guides: true, trimming: trimmed(key) })
+  }
+
+  const loadDecorate = async () => (decorateTools ??= await import(new URL('./booth/decorate.js', import.meta.url).href))
+  // The decoration to lay over a card drawn at `size`, or nothing. It is only asked for with a card done.
+  async function trimming(size) {
+    if (!decor || decor.empty) return
+    const { now } = decor,
+      { width, height } = current(),
+      scale = Math.min(1, size / Math.max(width, height))
+    return (await loadDecorate()).overlay(now, Math.round(width * scale), Math.round(height * scale))
+  }
+  // the same for the preview: made once, shown as soon as it is there
+  function trimmed(key) {
+    if (!decor || !dressed || !current()) return
+    if (trim?.now === decor.now && trim.key === key) return trim.canvas
+    dropTrim()
+    const mine = (trim = { now: decor.now, key })
+    trimming(PREVIEW).then(
+      (made) => {
+        if (trim !== mine) return made && (made.width = 0)
+        mine.canvas = made
+        paint()
+      },
+      (error) => {
+        console.warn('decoration', error)
+        // stays marked as asked for: tried again after a change or when the booth is opened again, not on every paint
+        if (trim === mine && !root.hidden) notify('Hiasan gagal dimuat.')
+      },
+    )
+  }
+  function dropTrim() {
+    if (trim?.canvas) trim.canvas.width = 0
+    trim = null
+  }
+  async function decorate() {
+    if (opening || editor || putting) return
+    opening = true
+    const now = run,
+      { width, height } = current(),
+      key = theme + '-' + total,
+      still = () => now === run && !putting && !root.hidden && complete() && step === null && key === theme + '-' + total
+    try {
+      const [{ createDecor, openEditor }] = await Promise.all([loadDecorate(), artReady()])
+      if (!still()) return
+      const card = document.createElement('canvas')
+      // sharp enough to zoom in on, small enough for a phone to hold a few of them
+      if (!compose(card, Math.max(width, height) * Math.min(1, Math.sqrt(1.5e6 / (width * height))))) {
+        art.clear() // fetched again next time
+        throw Error('frame art')
+      }
+      decor ??= createDecor()
+      const names = [...new Set([...Array(total).keys()].flatMap((i) => boxPeople(i)).map((f) => f.name))].filter((name) => name !== 'Kamu')
+      const opened = await openEditor({
+        host: root,
+        decor,
+        card,
+        suggestions: [
+          ...(names.length > 1 ? [names.slice(0, 2).join(' ♡ ')] : names),
+          new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' }),
+          'Kangen kamu',
+        ],
+        onChange() {
+          unsaved = dressed = true
+        },
+        onClose() {
+          editor = null
+          update()
+          if (!root.hidden) q('[data-do=decorate]').focus({ preventScroll: true })
+        },
+      })
+      editor = opened
+      // a new photo, card or frame came while it was opening
+      if (!still()) opened.close()
+    } catch (error) {
+      console.warn('decorate', error)
+      notify('Hias foto gagal dibuka. Coba lagi.')
+    } finally {
+      opening = false
+    }
   }
 
   const probe = document.createElement('canvas').getContext('2d')
@@ -460,10 +687,20 @@ export function photoBooth({
       ((e.clientY - box.top) / box.height) * layout.height,
     )
     if (hit === null) return
-    selected = hit
-    tab = 'people'
+    const done = complete() && step === null
+    if (done) pickAgain(hit)
+    else {
+      selected = hit
+      tab = 'people'
+    }
     update()
-    reveal()
+    // on a finished card the photo that was picked stays in view
+    if (!done) reveal()
+  }
+  // the second time lets go of it
+  function pickAgain(i) {
+    selected = i === selected ? null : i
+    tab = 'people'
   }
   // on a phone the card scrolls and the footer covers its end: bring the settings into view
   const reveal = () => tab === 'people' && q('.boothPeople').scrollIntoView({ block: 'nearest' })
@@ -520,20 +757,29 @@ export function photoBooth({
       me = people.find((f) => f.self),
       done = complete() && step === null
     if (selected !== null && selected >= total) selected = null
+    // a finished card has only its frame left to choose; who and how matter again for a retake
+    const settled = done && selected === null
+    if (settled) tab = 'frame'
+    q('.boothTabs').hidden = settled
+    // one card, one number of photos and one background
+    for (const box of ['.boothCounts', '.boothScenes']) q(box).parentElement.hidden = shots.length > 0
     for (const b of root.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab)
     for (const pane of root.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== tab
     // rebuilt every time, so remember where the list was and what had the keyboard
     const list = q('.boothPane'),
       scrolled = list.scrollTop,
+      row = q('.boothThemes'),
+      along = row.scrollLeft,
       focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
       spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
-    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'People', 'Scenes', 'Backs', 'Timers'])
+    for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'Retakes', 'People', 'Scenes', 'Timers'])
       q('.booth' + box).replaceChildren()
 
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
-        localStorage.nobarBoothCount = n
+        aim = 'row' // these buttons stay under the finger
+        remember('nobarBoothCount', n)
         settle()
       })
       // photos already taken belong to this count
@@ -543,7 +789,8 @@ export function photoBooth({
       if (!key.endsWith('-' + total)) continue
       const name = key.slice(0, key.lastIndexOf('-'))
       const b = choice(q('.boothThemes'), '', name === theme, () => {
-        theme = localStorage.nobarBooth = name
+        theme = name
+        remember('nobarBooth', name)
       })
       // a tiny picture of the frame, from the same files the card is drawn with
       const thumb = document.createElement('span')
@@ -554,7 +801,7 @@ export function photoBooth({
       b.append(thumb, layout.title || name)
     }
 
-    q('.boothPresetRow').hidden = people.length < 2
+    q('.boothPresetRow').hidden = people.length < 2 || done
     if (people.length > 1) presets(people)
     const slot = (text, value) => {
       const b = choice(q('.boothSlots'), text, selected === value, () => (selected = value))
@@ -562,6 +809,11 @@ export function photoBooth({
     }
     slot('Semua', null)
     for (let i = 0; i < total; i++) slot(String(i + 1), i)
+    // on a finished card these pick the photo to take again, and let go of it; the card itself needs a pointer
+    q('.boothSlots').parentElement.hidden = done
+    q('.boothAgain').hidden = !done
+    for (let i = 0; done && i < total; i++)
+      choice(q('.boothRetakes'), String(i + 1), selected === i, () => pickAgain(i)).setAttribute('aria-label', 'Foto ' + (i + 1))
     q('.boothAsk').textContent =
       (selected === null ? 'Siapa di semua kotak?' : 'Siapa di kotak ' + (selected + 1) + '?') + ' (maks. 3)'
     const boxes = selected === null ? Array.from({ length: total }, (_, i) => i) : [selected]
@@ -574,7 +826,11 @@ export function photoBooth({
       )
 
     for (const [key, text] of scenes) {
-      const b = choice(q('.boothScenes'), '', key === scene, () => (scene = key))
+      const b = choice(q('.boothScenes'), '', key === scene, () => {
+        scene = key
+        trouble = false
+        loadScenery()
+      })
       // one card, one background
       b.disabled = busy || shots.length > 0
       b.className = 'boothSwatch'
@@ -584,58 +840,30 @@ export function photoBooth({
       b.append(look, text)
     }
 
-    const camera = q('[data-do=camera]'),
-      mirror = q('[data-do=mirror]')
-    camera.textContent = me?.on ? 'Kamera nyala' : 'Nyalakan kamera'
-    camera.setAttribute('aria-pressed', !!me?.on)
-    camera.disabled = busy || !!me?.on
+    sceneHint()
+
+    const mirror = q('[data-do=mirror]')
     mirror.setAttribute('aria-pressed', !!me?.mirrored)
     mirror.textContent = me?.mirrored ? 'Cermin: ya' : 'Cermin: tidak'
-    for (const [mode, text] of backgrounds) {
-      const pressed = mode === effect()
-      const b = choice(q('.boothBacks'), '', pressed, async () => {
-        // the upload is asked for when there is none yet, or when tapped again to change it
-        if (mode === 'custom' && (pressed || !localStorage.nobarBackdrop) && !(await chooseBackdrop())) return
-        applying = !!mode && !!me?.on
-        const applied = setEffect(mode)
-        update()
-        await applied
-        applying = false
-        update()
-      })
-      b.className = 'boothSwatch'
-      const look = Object.assign(document.createElement('i'), { innerHTML: person, ariaHidden: 'true' })
-      look.dataset.back = mode.startsWith('#') ? 'color' : mode || 'none'
-      if (mode.startsWith('#')) look.style.background = mode
-      if (mode === 'custom' && localStorage.nobarBackdrop)
-        look.style.backgroundImage = 'url(' + localStorage.nobarBackdrop + ')'
-      else if (mode === 'custom') look.innerHTML = '+'
-      b.append(look, text)
-    }
     // the own camera, so a background can be judged right where it is picked
     const mine = q('.boothMe'),
       stream = me?.on && tab === 'camera' ? me.video.srcObject : null
     mine.hidden = !stream
     if (mine.srcObject !== stream) mine.srcObject = stream
     mine.style.transform = me?.mirrored ? 'scaleX(-1)' : ''
-    q('.boothHint').textContent = applying
-      ? 'Memuat efek…'
-      : me?.on
-      ? effect() === 'custom'
-        ? 'Tap "Foto sendiri" lagi buat ganti gambarnya.'
-        : 'Latar ikut kelihatan di video call kamu.'
-      : 'Pilihan latar dipakai begitu kamera nyala.'
+    // filled on first use; it draws from the camera, so only while it is seen
+    if (tab === 'camera') (refreshLooks ??= mountLooks(q('.boothLooks')))()
 
     for (const n of timers)
       choice(q('.boothTimers'), n + ' dtk', n === seconds, () => {
         seconds = n
-        localStorage.nobarBoothTimer = n
+        remember('nobarBoothTimer', n)
       })
     const inside = new Set()
     for (let i = 0; i < total; i++) for (const f of boxPeople(i, people)) inside.add(f)
     const off = [...inside].filter((f) => !f.on).map(label)
     q('.boothSummary').textContent = done
-        ? 'Tap foto yang mau diulang.'
+        ? 'Nggak jadi diulang? Tap fotonya lagi.'
         : total +
           ' foto · ' +
           (current()?.title || theme) +
@@ -645,10 +873,14 @@ export function photoBooth({
           (scene ? ' · Latar bareng: ' + scenes.find(([key]) => key === scene)[1] : '') +
           (off.length ? ' · Kamera mati: ' + off.join(', ') : '')
     // on a finished card the countdown only matters once there is a box to retake
-    q('.boothTimerRow').hidden = done && selected === null
+    q('.boothTimerRow').hidden = settled
+    q('.boothSummary').hidden = settled
     const start = q('[data-do=start]')
     start.hidden = done
     q('.boothDone').hidden = !done
+    q('.boothDone').classList.toggle('picked', selected !== null)
+    // what the card is made of: another photo, frame or decoration makes it a new version of the same card
+    keeping.show(complete() && [session, theme, dressed && decor && !decor.empty ? decor.now : null, ...shots], done)
     const retake = q('[data-do=retake]')
     retake.hidden = selected === null
     retake.textContent = 'Ulang foto ' + (selected + 1)
@@ -656,10 +888,21 @@ export function photoBooth({
     gif.disabled = making
     gif.textContent = making ? 'Membuat GIF…' : 'Unduh GIF'
     q('[data-do=previous]').hidden = !previous || busy
+    q('.boothDressed').hidden = !decor || decor.empty
+    q('.boothDressed input').checked = dressed
 
     shooting()
 
     list.scrollTop = scrolled
+    row.scrollLeft = along
+    const chosen = aim && tab === 'frame' && q('.boothThemes [aria-pressed=true]')
+    if (chosen) {
+      // only the list itself: scrollIntoView would also push the card off a phone
+      const [a, b, c] = [chosen, list, row].map((el) => el.getBoundingClientRect())
+      if (aim !== 'row') list.scrollTop += a.top + a.height / 2 - b.top - b.height / 2
+      row.scrollLeft += a.left + a.width / 2 - c.left - c.width / 2
+      aim = false
+    }
     if (spot) q('.' + spot[0])?.children[spot[1]]?.focus({ preventScroll: true })
   }
 
@@ -701,15 +944,23 @@ export function photoBooth({
   }
   // One countdown, one photo; what comes next is up to whoever is looking at it. A box keeps its
   // old photo until the new one is taken.
+  // a new photo or card: what was made in the editor is kept, and the keyboard stays in the booth
+  function leaveEditor() {
+    if (!editor) return
+    editor.close()
+    q('.boothCard').focus({ preventScroll: true })
+  }
   async function shoot(i, delay) {
+    leaveEditor()
     const mine = ++run
     busy = true
     step = i
     pace = delay
     selected = null
     update()
-    // loads during the countdown; a failure is dealt with once the photo is taken
-    if (scene) loadCutter().catch(() => {})
+    // whatever failed before is tried again for every photo
+    trouble = false
+    if (scene) loadScenery()
     // on a shared background these are the frozen people, drawn after the photo
     let clip = []
     for (let n = delay; n > 0; n--) {
@@ -731,19 +982,19 @@ export function photoBooth({
     if (scene) {
       held = people = freeze(people, 1080)
       update()
-      if (people.some((person) => person.still)) {
-        const result = await share([people, ...clip])
-        if (mine !== run) return
-        if (result.problem) notify(result.problem)
-        else [people, ...clip] = result
-      }
+      // the picture itself may still be on its way; without it the colour underneath is used
+      if (!scene.startsWith('#')) await Promise.race([scenery.decode().catch(() => {}), wait(5000)])
+      if (mine !== run) return
+      ;[people, ...clip] = await share([people, ...clip])
+      if (mine !== run) return
       clip = clip.map((moment) => grab(moment, shaped(i, CLIP)))
       held = null
     }
     shots[i] = grab(people, shaped(i, SHOT))
     clips[i] = [...clip, grab(people, shaped(i, CLIP))]
     busy = false
-    if (missing() === undefined) dropCutter()
+    // somebody in a frame may want to repeat this one, so a cutter that is still loading goes on
+    if (missing() === undefined && people.every((person) => person.cut !== null)) dropCutter()
     unsaved = true
     root.classList.add('flash')
     update()
@@ -761,18 +1012,40 @@ export function photoBooth({
     const last = shots.findLastIndex(Boolean)
     step = last < 0 || shots.filter(Boolean).length === total ? null : last
   }
+  // the cutter stays: it may still be loading, for the card that starts now
   function clear() {
-    dropCutter()
     shots = []
     clips = []
     session = null
     step = null
     unsaved = false
+    decor = null
+    dressed = true
+    dropTrim()
   }
+
+  // the room under the booth cannot be seen, so the keyboard does not go there either
+  let before
+  function behind(on) {
+    if (on) before = document.activeElement
+    for (const el of document.querySelectorAll('main, footer, #games, #dockHandle')) el.inert = on
+    if (on) q('.boothCard').focus({ preventScroll: true })
+    else (before?.isConnected && before !== document.body ? before : document.querySelector('#boothOpen')).focus({ preventScroll: true })
+  }
+  document.addEventListener('keydown', (e) => {
+    // an open dialog or menu lies on top and takes it first
+    if (e.key === 'Escape' && !e.defaultPrevented && !root.hidden && !document.querySelector('dialog[open], :popover-open'))
+      editor ? editor.back() : close()
+  })
+  // photos exist nowhere else until they are downloaded or in the album
+  const atRisk = () => (unsaved || !!editor?.busy) && complete()
+  addEventListener('beforeunload', (e) => atRisk() && e.preventDefault())
 
   async function open() {
     if (!root.hidden) return
     root.hidden = false
+    behind(true)
+    aim = true
     controls()
     if (!Object.keys(layouts).length)
       layouts = await fetch('booth/layout.json')
@@ -786,8 +1059,9 @@ export function photoBooth({
     clearInterval(timer)
     timer = setInterval(() => {
       abandoned()
+      follow()
       const now = faces()
-        .map((f) => f.id + f.name + f.on + f.mirrored)
+        .map((f) => f.id + f.name + f.on + f.mirrored + (f.self ? f.video.srcObject?.id : ''))
         .join()
       if (now !== known) {
         // a box whose people all left would quietly fill with everyone else
@@ -799,25 +1073,49 @@ export function photoBooth({
     }, 100)
   }
   function close() {
+    editor?.close()
     stop()
+    dropTrim()
+    // not while they are needed for a card that is not saved: they might not load again
+    if (!unsaved) decorateTools?.free()
     dropCutter()
+    trouble = false
     art.clear()
-    root.hidden = true
+    if (!root.hidden) {
+      root.hidden = true
+      behind(false)
+    }
     clearInterval(timer)
   }
 
-  // the card as a file
-  async function render() {
-    // the booth may be closed, which lets go of the frame art
+  // the booth may be closed, which lets go of the frame art
+  const artReady = () => {
     const key = theme + '-' + total
-    await Promise.all([bg(key), fg(key)].filter(Boolean).map((n) => layer(n).img.decode())).catch(() => {})
+    return Promise.all([bg(key), fg(key)].filter(Boolean).map((n) => layer(n).img.decode())).catch(() => {})
+  }
+  // the card as a file, with or without what was put on it
+  async function render(withDecor = true) {
+    await artReady()
     const out = document.createElement('canvas')
+    let over,
+      undressed
+    if (withDecor)
+      try {
+        over = await trimming(Infinity)
+      } catch (error) {
+        console.warn('decoration', error)
+        undressed = true
+      }
     // without its frame art the card is marked bare: still worth keeping as a backup of the photos, not
     // worth saving as the card. Dropping the broken pictures lets a retry load them.
-    const bare = !compose(out, Infinity)
+    const bare = !compose(out, Infinity, { trimming: over })
+    if (over) over.width = 0
     if (bare) art.clear()
     return new Promise((done) =>
-      out.toBlob((blob) => done(blob && { blob, bare, name: 'nobars-' + theme + '-' + Date.now() + '.png' }), 'image/png'),
+      out.toBlob((blob) => {
+        out.width = 0
+        done(blob && { blob, bare, undressed, name: 'nobars-' + theme + '-' + Date.now() + '.png' })
+      }, 'image/png'),
     )
   }
   // every box moves; drawn there and back so it loops without a jump
@@ -827,10 +1125,11 @@ export function photoBooth({
       // a new session or retake while this runs must not mix into it
       moving = clips.slice(),
       name = 'nobars-' + theme + '-' + Date.now() + '.gif',
-      made = theme + '-' + total
+      made = theme + '-' + total,
+      over = dressed ? await trimming(size) : undefined
     const frame = (k) => {
       if (made !== theme + '-' + total) throw Error('card changed')
-      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)] })) {
+      if (!compose(out, size, { picture: (i) => moving[i][Math.floor((k / CLIP_FRAMES) * moving[i].length)], trimming: over })) {
         art.clear() // a picture that failed to load is fetched again next time
         throw Error('frame art not ready')
       }
@@ -863,9 +1162,23 @@ export function photoBooth({
       // let the page breathe between frames
       await wait(0)
     }
+    if (over) over.width = 0
     gif.finish()
     return { blob: new Blob([gif.bytes()], { type: 'image/gif' }), name }
   }
+  // the card is shown without the decoration it has
+  const plain = () => !dressed && !!decor && !decor.empty
+  let filed
+  const keeping = album.mount(q('.boothKeep'), async () => {
+    // as it is on the screen, and never without a decoration that failed to load
+    filed = decor?.now
+    const file = await render(dressed)
+    return file?.undressed ? null : file
+  }, (kept) => {
+    // without its decoration it does not count, and neither does one that changed in the meantime
+    if (!kept) unsaved = true
+    else if (!plain() && filed === decor?.now) unsaved = false
+  })
   function download(file) {
     if (!file) return notify('Foto gagal disimpan.')
     const link = document.createElement('a')
@@ -883,13 +1196,20 @@ export function photoBooth({
       reveal()
     }
   for (const b of root.querySelectorAll('[data-do=close]')) b.onclick = close
-  q('[data-do=camera]').onclick = turnOnCamera
   q('[data-do=mirror]').onclick = () => {
     setMirror(!faces().find((f) => f.self).mirrored)
     update()
   }
   const who = () => Array.from({ length: total }, (_, i) => boxPeople(i).map((f) => f.id))
-  q('[data-do=start]').onclick = () => send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
+  q('[data-do=start]').onclick = () => {
+    asked = scene
+    clearTimeout(unanswered)
+    unanswered = setTimeout(() => {
+      asked = undefined
+      notify('Server tidak menjawab. Coba lagi, atau pilih latar dan bingkai lain.')
+    }, 4000)
+    send({ type: 'booth', template: theme, count: total, seconds, who: who(), scene })
+  }
   q('[data-do=retake]').onclick = () => shootBox(selected, seconds)
   const shootBox = (only, delay) =>
     send({ type: 'booth', template: theme, count: total, seconds: delay, who: who(), scene, session, only })
@@ -901,22 +1221,45 @@ export function photoBooth({
     update()
   }
   q('[data-do=abort]').onclick = () => {
-    // also ends a countdown that is under way
+    // also ends a countdown that is under way, and a photo that waits for the cutter
     stop()
+    dropCutter()
     clear()
     update()
   }
   q('[data-do=again]').onclick = async () => {
-    if (unsaved) previous = await render()
-    clear()
+    putting++
+    try {
+      if (unsaved) {
+        const file = await render()
+        if (file?.undressed) return notify('Hiasan gagal dimuat. Coba lagi.')
+        previous = file
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
+    }
     selected = null
     update()
   }
-  q('[data-do=save]').onclick = async () => {
-    const file = await render()
+  async function saveCard(withDecor) {
+    const whole = withDecor || !plain(),
+      at = decor?.now,
+      turn = run,
+      file = await render(withDecor)
     if (file?.bare) return notify('Bingkai gagal dimuat. Coba simpan lagi.')
-    if (file) unsaved = false
+    if (file?.undressed) return notify('Hiasan gagal dimuat. Coba simpan lagi.')
+    // the card without its decoration does not count as saving the decoration
+    // and neither does a card that changed in the meantime
+    if (file && whole && at === decor?.now && turn === run) unsaved = false
     download(file)
+  }
+  q('[data-do=save]').onclick = () => saveCard(dressed)
+  q('[data-do=decorate]').onclick = decorate
+  q('.boothDressed input').onchange = (e) => {
+    dressed = e.target.checked
+    update()
   }
   q('[data-do=gif]').onclick = async () => {
     making = true
@@ -933,7 +1276,7 @@ export function photoBooth({
   q('[data-do=previous]').onclick = () => download(previous)
 
   // the server tells everyone at once, so the countdowns line up
-  async function follow(message) {
+  async function begin(message) {
     const { template, count: n, only } = message
     if (!counts.includes(n)) return
     if (only !== undefined) {
@@ -947,13 +1290,30 @@ export function photoBooth({
       return shoot(only, message.seconds)
     }
     // someone else starting again must not wipe a card that was never saved
-    if (unsaved && complete()) previous = await render()
-    clear()
+    leaveEditor()
+    putting++
+    try {
+      if (unsaved && complete()) {
+        previous = await render()
+        if (previous?.undressed) previous = await render()
+        if (previous?.undressed) notify('Hiasan di foto sebelumnya gagal dimuat.')
+      }
+      await keeping.settle()
+      clear()
+    } finally {
+      putting--
+    }
     theme = template
     total = n
     plan = message.who.slice()
     session = message.session
     scene = scenes.some(([key]) => key === message.scene) ? message.scene : ''
+    // a server from before the shared backgrounds leaves it out: whoever asked still gets theirs
+    if (message.scene === undefined && asked) {
+      scene = asked
+      notify('Server ini versi lama, jadi latar bareng cuma ada di perangkatmu.')
+    }
+    asked = undefined
     selected = null
     const run = generation
     await open()
@@ -967,15 +1327,23 @@ export function photoBooth({
     generation = 0
   return {
     open,
+    unsaved: atRisk,
+    // the last chance to have it, so with everything that is on it
+    save: () => saveCard(true),
     // leaving the room: requests still waiting must not bring the booth back
     close() {
       generation++
+      clearTimeout(unanswered)
       close()
     },
     start(message) {
-      if (message.wait) return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
-      const asked = generation
-      queue = queue.then(() => asked === generation && follow(message)).catch((error) => console.warn('booth', error))
+      clearTimeout(unanswered)
+      if (message.wait) {
+        asked = undefined
+        return notify('Sebentar, photo booth baru saja dipakai. Coba lagi.')
+      }
+      const now = generation
+      queue = queue.then(() => now === generation && begin(message)).catch((error) => console.warn('booth', error))
     },
   }
 }

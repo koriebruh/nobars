@@ -1,62 +1,17 @@
 // Device settings: microphone, camera, speaker, mirror, audio processing.
 
-export const backgrounds = [
-  ['', 'Asli'],
-  ['blur', 'Buram'],
-  ['#00b140', 'Green screen'],
-  ['#c9b8ff', 'Ungu'],
-  ['#ffd1e3', 'Pink'],
-  ['scenery', 'Langit'],
-  ['#fffaf0', 'Tanpa latar'],
-  ['custom', 'Foto sendiri'],
-]
-// face add-ons, drawn from public/vision/sticker-<id>.svg
-export const stickers = [
-  ['', 'Tanpa hiasan'],
-  ['cat', 'Telinga kucing'],
-  ['santa', 'Topi Santa'],
-  ['party', 'Topi pesta'],
-  ['clown', 'Hidung badut'],
-  ['blush', 'Pipi merona'],
-  ['glasses', 'Kacamata'],
-]
+import { remember } from './storage'
 
-// Lets the user use their own picture as the backdrop. It is shrunk and kept on this device only.
-export function chooseBackdrop(notify) {
-  return new Promise((done) => {
-    const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' })
-    input.oncancel = () => done(false)
-    input.onchange = async () => {
-      try {
-        const picture = await createImageBitmap(input.files[0]),
-          scale = Math.min(1, 960 / Math.max(picture.width, picture.height))
-        const canvas = Object.assign(document.createElement('canvas'), {
-          width: Math.round(picture.width * scale),
-          height: Math.round(picture.height * scale),
-        })
-        const ctx = canvas.getContext('2d')
-        ctx.fillStyle = 'white'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.drawImage(picture, 0, 0, canvas.width, canvas.height)
-        localStorage.nobarBackdrop = canvas.toDataURL('image/jpeg', 0.85)
-        done(true)
-      } catch {
-        notify('Gambar itu tidak bisa dipakai. Coba JPG atau PNG yang lain.')
-        done(false)
-      }
-    }
-    input.click()
-  })
-}
 const sinkSupported = () => 'setSinkId' in HTMLMediaElement.prototype
 
-export function setupDevices({ rtc, notify }) {
+export function setupDevices({ rtc, notify, openLooks }) {
   const media = navigator.mediaDevices
   let view, // nodes of the mounted panel
     renders = 0,
     outputs = null // last enumerated speaker ids, null while unknown
 
-  const speaker = () => localStorage.nobarSpeaker || ''
+  let chosen = localStorage.nobarSpeaker || ''
+  const speaker = () => chosen
   const mirrored = () => localStorage.nobarMirror !== '0'
 
   function mirror() {
@@ -156,10 +111,10 @@ export function setupDevices({ rtc, notify }) {
 
   async function chooseSpeaker(id) {
     const previous = speaker()
-    localStorage.nobarSpeaker = id
+    remember('nobarSpeaker', (chosen = id))
     if (outputs && id && !outputs.includes(id)) outputs.push(id)
     if (await routeAll()) return
-    localStorage.nobarSpeaker = previous
+    remember('nobarSpeaker', (chosen = previous))
     await routeAll()
     notify('Speaker itu tidak bisa dipakai. Pilihan sebelumnya dipertahankan.')
   }
@@ -241,7 +196,7 @@ export function setupDevices({ rtc, notify }) {
     button('Tes speaker', testSpeaker)
 
     checkbox('Cerminkan video saya (hanya tampilan di layar ini)', mirrored(), (on) => {
-      localStorage.nobarMirror = on ? '1' : '0'
+      remember('nobarMirror', on ? '1' : '0')
       mirror()
     })
     const supported = media?.getSupportedConstraints?.() ?? {},
@@ -284,28 +239,7 @@ export function setupDevices({ rtc, notify }) {
     }
     if (kind === 'cam') {
       section('Kamera', 'videoinput', state.cam, (id) => rtc.setDevice('cam', id), 'Kamera')
-      nodes.push(node('strong', 'Latar belakang'))
-      for (const [mode, label] of backgrounds) {
-        const button = node('button', label, { type: 'button' })
-        button.setAttribute('aria-pressed', String(mode === rtc.effect()))
-        button.onclick = async () => {
-          if (mode === 'custom' && (mode === rtc.effect() || !localStorage.nobarBackdrop))
-            if (!(await chooseBackdrop(notify))) return
-          await rtc.setEffect(mode)
-          menu(panel, kind)
-        }
-        nodes.push(button)
-      }
-      nodes.push(node('strong', 'Hiasan'))
-      for (const [id, label] of stickers) {
-        const button = node('button', label, { type: 'button' })
-        button.setAttribute('aria-pressed', String(id === rtc.sticker()))
-        button.onclick = async () => {
-          await rtc.setSticker(id)
-          menu(panel, kind)
-        }
-        nodes.push(button)
-      }
+      nodes.push(node('button', 'Filter, hiasan & latar', { type: 'button', className: 'secondary', onclick: openLooks }))
     } else {
       section('Mikrofon', 'audioinput', state.mic, (id) => rtc.setDevice('mic', id), 'Mikrofon')
       if (sinkSupported()) {
