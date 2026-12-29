@@ -323,15 +323,18 @@ try {
   const inside = (id) =>
     a.evaluate((id) => document.querySelector(id).getBoundingClientRect().right <= document.querySelector('#player').getBoundingClientRect().right, id)
   assert.ok(await inside('#full'), 'the full screen button is cut off')
-  await a.setViewportSize({ width: 844, height: 390 })
-  await a.waitForTimeout(300)
-  const row = await a.evaluate(() =>
-    [...document.querySelectorAll('#controls .row > :not(.push)')].filter((e) => e.checkVisibility()).map((e) => [e.id, e.getBoundingClientRect().left, e.getBoundingClientRect().right]),
-  )
-  assert.ok(row.length > 3 && !row.some(([id]) => id === 'theater'), 'player buttons: ' + row)
-  for (const [i, [id, x]] of row.slice(1).entries()) assert.ok(x >= row[i][2] + 2, `${row[i][0]} touches ${id}`)
-  assert.ok(await inside('#full'), 'the full screen button is cut off on its side')
-  if (shots) await a.screenshot({ path: shots + '/games-film-side.png' })
+  for (const [width, height] of [[844, 390], [740, 360], [667, 375]]) {
+    await a.setViewportSize({ width, height })
+    await a.waitForTimeout(300)
+    const row = await a.evaluate(() =>
+      [...document.querySelectorAll('#controls .row > :not(.push)')].filter((e) => e.checkVisibility()).map((e) => [e.id, e.getBoundingClientRect().left, e.getBoundingClientRect().right]),
+    )
+    assert.ok(['play', 'sound', 'full', ...(width > 700 ? ['speed'] : [])].every((id) => row.some(([shown]) => shown === id)) && !row.some(([id]) => id === 'theater'), `player buttons at ${width}: ${row}`)
+    for (const [i, [id, x]] of row.slice(1).entries()) assert.ok(x >= row[i][2] + 2, `${row[i][0]} touches ${id} at ${width}`)
+    assert.ok(row.every(([, x, y]) => y - x > 16), `squeezed at ${width}: ${row}`)
+    assert.ok(await inside('#full'), 'the full screen button is cut off on its side')
+    if (shots) await a.screenshot({ path: `${shots}/games-film-side-${width}.png` })
+  }
   await a.setViewportSize({ width: 1366, height: 768 })
   step('sizes from 320 px to full HD')
 
