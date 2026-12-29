@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, proofOf, randomId, roomLink } from './lobby'
+import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
@@ -128,6 +128,9 @@ let name = localStorage.nobarName || 'Kamu',
 const send = (m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m))
 }
+// what the server calls a room that nobody named (rooms.mjs)
+const NEW_ROOM = 'Movie Night'
+let unnamed = false
 const profile = () => send({ type: 'profile', name: name === 'Kamu' ? 'Teman' : name, ...local, sticker: rtc.worn() })
 function edit(room) {
   modal(
@@ -142,8 +145,10 @@ function edit(room) {
     e.preventDefault()
     const value = input.value.trim()
     if (!value) return
-    if (room) send({ type: 'title', title: value })
-    else {
+    if (room) {
+      if (value === NEW_ROOM && !server) planNamed(key)
+      send({ type: 'title', title: value })
+    } else {
       name = value
       remember('nobarName', name)
       profile()
@@ -196,6 +201,7 @@ function paint(tile, p) {
   tag.classList.toggle('live', p.mic)
   tag.firstElementChild.replaceWith(icon(p.mic ? 'mic' : 'micOff'))
 }
+let onAir = false
 function render() {
   paint($('#self'), { ...local, name })
   for (const p of peers.values()) {
@@ -206,6 +212,10 @@ function render() {
     badge.textContent = p.name[0]?.toUpperCase() || ''
   }
   $('#self .avatar').hidden = local.cam
+  // said until camera or microphone was used once on this device
+  if ((local.cam || local.mic) && !onAir) remember('nobarOnAir', '1')
+  onAir ||= local.cam || local.mic || !!localStorage.nobarOnAir
+  $('#offNote').hidden = onAir
   $('#other').hidden = peers.size > 0 // later invites go through the people button
   $('#people span').textContent = peers.size + 1
   document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)
@@ -1136,6 +1146,7 @@ function connect() {
         offset = m.now - Date.now()
         ice = m.iceServers
         myId = m.id
+        unnamed = m.title === NEW_ROOM
         // a number, whatever a friend's server sends: it ends up in markup
         maxUsers = Number(m.max) || 4
         document.body.classList.toggle('nobrowser', m.noBrowser === true)
@@ -1190,6 +1201,9 @@ function connect() {
       case 'roles':
         rtc.sharer(m.sharer)
         permissions(m)
+        // a planned room gets the title of the plan, unless somebody named it already
+        if (m.host && unnamed && !server && planTitle(key)) send({ type: 'title', title: planTitle(key) })
+        if (m.host) unnamed = false
         break
       case 'features':
         features(m)
@@ -1245,6 +1259,7 @@ function connect() {
         break
     }
     if (m.title) {
+      if (m.type === 'title') unnamed = false
       $('#room span').textContent = m.title
       document.title = "Nobar's — " + m.title
     }

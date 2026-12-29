@@ -250,6 +250,23 @@ body.landing {
   margin-top: calc(var(--h2) * 1.4 + (var(--plan) + 12px) * var(--plans) + 50px);
 }
 
+/* with a date planned the page makes way for it, so it is seen without scrolling */
+:is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
+  padding-block: 18px 8px;
+  row-gap: 12px;
+}
+#lobby :is([data-plans] #home, #home:has(#plans:not([hidden]))) h1 {
+  font-size: clamp(34px, 3.6vw, 46px);
+}
+@media (max-width: 850px) and (orientation: portrait) {
+  :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
+    grid-template: 'welcome' 'enter' / minmax(0, 1fr);
+  }
+  :is([data-plans] #home, #home:has(#plans:not([hidden]))) :is(.heroArt, #intro:not(.says)) {
+    display: none;
+  }
+}
+
 /* photo strips pegged to a line, with the three friends of the hero in every photo */
 #home > .strips {
   width: 100%;

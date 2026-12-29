@@ -117,6 +117,8 @@ export function photoBooth({
     // the people of a photo that was just taken, while they are being cut out
     held = null,
     tab = 'frame',
+    // the chosen frame is still to be scrolled to
+    aim = false,
     layouts = {},
     shots = [],
     clips = [],
@@ -766,6 +768,8 @@ export function photoBooth({
     // rebuilt every time, so remember where the list was and what had the keyboard
     const list = q('.boothPane'),
       scrolled = list.scrollTop,
+      row = q('.boothThemes'),
+      along = row.scrollLeft,
       focused = root.contains(document.activeElement) && document.activeElement.closest('[class^=booth] > button'),
       spot = focused && [focused.parentElement.className, [...focused.parentElement.children].indexOf(focused)]
     for (const box of ['Counts', 'Themes', 'Presets', 'Slots', 'Retakes', 'People', 'Scenes', 'Timers'])
@@ -774,6 +778,7 @@ export function photoBooth({
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
+        aim = 'row' // these buttons stay under the finger
         remember('nobarBoothCount', n)
         settle()
       })
@@ -889,6 +894,15 @@ export function photoBooth({
     shooting()
 
     list.scrollTop = scrolled
+    row.scrollLeft = along
+    const chosen = aim && tab === 'frame' && q('.boothThemes [aria-pressed=true]')
+    if (chosen) {
+      // only the list itself: scrollIntoView would also push the card off a phone
+      const [a, b, c] = [chosen, list, row].map((el) => el.getBoundingClientRect())
+      if (aim !== 'row') list.scrollTop += a.top + a.height / 2 - b.top - b.height / 2
+      row.scrollLeft += a.left + a.width / 2 - c.left - c.width / 2
+      aim = false
+    }
     if (spot) q('.' + spot[0])?.children[spot[1]]?.focus({ preventScroll: true })
   }
 
@@ -1031,6 +1045,7 @@ export function photoBooth({
     if (!root.hidden) return
     root.hidden = false
     behind(true)
+    aim = true
     controls()
     if (!Object.keys(layouts).length)
       layouts = await fetch('booth/layout.json')

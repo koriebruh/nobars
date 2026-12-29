@@ -644,6 +644,15 @@ body:has(#games:not([hidden])).closed main {
     line-height: 1.1;
     white-space: normal;
   }
+  /* a third of the width is left for the player; in theater mode the button is the way out */
+  body.gaming:not(.cinema) :is(#volume, #clock, #theater) {
+    display: none;
+  }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  body.gaming:not(.cinema) #speed {
+    display: none;
+  }
 }
 /* beside the cameras a phone's player only has room for the buttons that matter */
 @media (max-width: 500px) {

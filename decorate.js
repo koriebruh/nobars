@@ -310,6 +310,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       <canvas class="decoInk" tabindex="0" role="application" aria-label="Kartu foto. Panah menggeser stiker yang dipilih, Delete menghapus."></canvas>
       <div class="decoFrame" hidden><button type="button" class="decoTurn" tabindex="-1" aria-hidden="true"></button></div>
     </div></div>
+    <button type="button" class="decoMore" data-deco="more" hidden>Masih ada di bawah ↓</button>
     <div class="decoTools">
       <p class="decoNote">Cuma di kartumu, temanmu menghias kartunya sendiri.</p>
       <div class="decoBar" role="group" aria-label="Yang dipilih">
@@ -357,6 +358,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     drawn = [], // the strokes on `doodle`
     due = 0,
     closed = false,
+    lower = false, // the part below was seen
     serial = 0
 
   const state = () => draft ?? decor.now,
@@ -409,7 +411,14 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     if (closed || !view.clientWidth || !view.clientHeight) return
     fit = Math.min(view.clientWidth, (view.clientHeight * w) / h)
     paper.style.width = fit * zoom + 'px'
+    below()
   }
+  // on a phone a long card starts at its top; says so until it is scrolled
+  function below() {
+    lower ||= view.scrollTop > 20
+    q('.decoMore').hidden = lower || view.scrollHeight - view.clientHeight < 40
+  }
+  view.onscroll = below
   // keeps the point under (x, y) of the screen where it is
   function zoomTo(next, x, y) {
     const before = paper.getBoundingClientRect(),
@@ -510,6 +519,10 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     out: () => zoomTo(zoom / 1.5),
     in: () => zoomTo(zoom * 1.5),
     done: () => close(),
+    more() {
+      view.scrollBy({ top: view.clientHeight * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      ink.focus({ preventScroll: true })
+    },
     smaller: () => change(swap(held(sized(item(), item().size / 1.15)))),
     bigger: () => change(swap(held(sized(item(), item().size * 1.15)))),
     left: () => change(swap({ ...item(), turn: item().turn - Math.PI / 12 })),

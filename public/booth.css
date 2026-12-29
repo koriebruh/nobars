@@ -251,6 +251,14 @@
     overflow: visible;
     padding: 0;
   }
+  /* one row to swipe through, so the card above it stays in sight */
+  .boothSide .boothThemes {
+    grid: auto / auto-flow 29%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-bottom: 4px;
+  }
   .boothFoot {
     position: sticky;
     bottom: 0;
@@ -278,7 +286,19 @@
 /* small phones: a shorter footer, so the settings above it stay usable */
 @media (max-width: 700px) and (max-height: 700px) and (orientation: portrait) {
   .boothStage canvas {
-    max-height: 32dvh;
+    max-height: min(32dvh, 100dvh - 410px);
+  }
+  .boothSide [role='group']:has(> .boothCounts) {
+    flex-direction: row;
+    align-items: center;
+  }
+  .boothSide .boothCounts {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .boothSide :is(.boothCounts, .boothTimers) button {
+    padding-inline: 4px;
+    white-space: nowrap;
   }
   .boothSide h2 {
     display: none;

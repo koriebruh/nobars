@@ -57,6 +57,21 @@
   background: var(--soft);
   scrollbar-width: thin;
 }
+.decoEditor .decoMore {
+  grid-area: view;
+  place-self: end center;
+  z-index: 1;
+  margin-bottom: 10px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  font-size: 13px;
+  box-shadow: 0 2px 10px #0006;
+}
+.decoMore[hidden] {
+  display: none;
+}
 /* auto margins, not centring: a card larger than the view must be reachable on every side */
 .decoPaper {
   position: relative;

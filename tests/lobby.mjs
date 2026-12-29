@@ -94,6 +94,13 @@ async function person({ name, now, app, ...options } = {}) {
 }
 const connected = (page) => page.waitForSelector('#status.connected', { state: 'attached' })
 const message = (page, field) => page.$eval(field, (el) => el.validationMessage)
+const roomName = (page) => page.locator('#room span').textContent()
+async function rename(page, name) {
+  await page.evaluate(() => document.querySelector('#room').click())
+  await page.fill('#content input', name)
+  await page.click('#content button')
+  await until(async () => (await roomName(page)) === name, 'the room is called ' + name)
+}
 const names = (page) => page.locator('.peer .tag span')
 const auths = (page) => page.sent.map((s) => JSON.parse(s)).filter((m) => m.type === 'auth')
 async function invitation(page) {
@@ -333,6 +340,47 @@ try {
   await guest.context().close()
   step('the host opens it from the list, the guest gets in and never asks to create it')
 
+  // ---- the title of the plan is the name of the room, until somebody chooses another
+  const titled = await person({ name: 'Rani' })
+  await titled.goto(base)
+  await plan(titled, 'Malam minggu berdua di rumah nenek 💜 sampai pagi', 3 * HOUR)
+  await titled.click('#close')
+  for (const [width, height] of [[1366, 768], [390, 844], [390, 664], [360, 640]]) {
+    await titled.setViewportSize({ width, height })
+    const at = await titled.evaluate(() => [scrollY, document.querySelector('#plans strong').getBoundingClientRect().bottom, document.querySelector('.strips').getBoundingClientRect().top])
+    assert.ok(at[0] === 0 && at[1] < height && at[1] < at[2], `the plan is out of sight at ${width}: ${at}`)
+  }
+  // but a message is still told
+  await titled.goto('about:blank')
+  await titled.goto(base + '/#abc123')
+  await titled.getByText('rusak atau terpotong').waitFor()
+  await titled.goto('about:blank')
+  await titled.goto(base)
+  step('a planned date is on the first screen')
+  await titled.locator('#plans li button').first().click()
+  await connected(titled)
+  await until(async () => (await roomName(titled)) === 'Malam minggu berdua di rumah nenek', 'the room has the title of the plan')
+  const titles = () => titled.sent.map((s) => JSON.parse(s)).filter((m) => m.type === 'title').length
+  assert.equal(titles(), 1)
+  const visitor = await person({ name: 'Bima' })
+  await visitor.goto(titled.url())
+  await connected(visitor)
+  assert.equal(await roomName(visitor), 'Malam minggu berdua di rumah nenek')
+  assert.ok(!visitor.sent.some((s) => JSON.parse(s).type === 'title'))
+  // also the name every new room has
+  for (const name of ['Film horor', 'Movie Night']) {
+    await rename(titled, name)
+    const before = titles()
+    await titled.reload()
+    await connected(titled)
+    await until(() => titled.locator('#room').isEnabled(), 'the host is back')
+    await titled.waitForTimeout(500)
+    assert.equal(await roomName(titled), name, 'a chosen name was overwritten after a reload')
+    assert.equal(titles(), before)
+  }
+  for (const page of [titled, visitor]) await page.context().close()
+  step('the title of a plan names the room once, and never over a chosen name')
+
   // ---- opened early, and the list
   const early = await person({ name: 'Ayu', now })
   await early.goto(base)
@@ -396,10 +444,13 @@ try {
   await thief.goto(base + '/#' + takenKey)
   await connected(thief)
   assert.ok(await thief.locator('#room').isEnabled(), 'the first one in is the host')
+  await rename(thief, 'Punya si tamu')
   await planner.click('#close')
   await planner.locator('#plans li button').first().click()
   await connected(planner)
   await until(() => thief.locator('#room').isDisabled(), 'the guest is still the host')
+  await planner.waitForTimeout(500)
+  assert.equal(await roomName(planner), 'Punya si tamu', 'the title of the plan replaced a chosen name')
   assert.ok(await planner.locator('#room').isEnabled())
   assert.equal(auths(planner).at(-1).proof, secret)
   await planner.reload()
