@@ -296,6 +296,10 @@
     flex: 1;
     flex-wrap: nowrap;
   }
+  .boothSide :is(.boothCounts, .boothTimers) button {
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
   .boothSide h2 {
     display: none;
   }

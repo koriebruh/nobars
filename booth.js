@@ -778,7 +778,7 @@ export function photoBooth({
     for (const n of counts) {
       const b = choice(q('.boothCounts'), n + ' foto', n === total, () => {
         total = n
-        aim = true
+        aim = 'row' // these buttons stay under the finger
         remember('nobarBoothCount', n)
         settle()
       })
@@ -899,7 +899,7 @@ export function photoBooth({
     if (chosen) {
       // only the list itself: scrollIntoView would also push the card off a phone
       const [a, b, c] = [chosen, list, row].map((el) => el.getBoundingClientRect())
-      list.scrollTop += a.top + a.height / 2 - b.top - b.height / 2
+      if (aim !== 'row') list.scrollTop += a.top + a.height / 2 - b.top - b.height / 2
       row.scrollLeft += a.left + a.width / 2 - c.left - c.width / 2
       aim = false
     }

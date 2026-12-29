@@ -132,6 +132,17 @@ try {
   await a.waitForSelector('.peer', { state: 'attached' })
   await a.click('#boothOpen')
   await frameInView(a)
+  // another number of photos: the button that was pressed stays where it is
+  const narrow = a.viewportSize()
+  await a.setViewportSize({ width: 1366, height: 768 })
+  for (const count of ['4 foto', '3 foto']) {
+    await a.evaluate(() => (document.querySelector('.boothPane').scrollTop = 0))
+    const top = () => a.getByRole('button', { name: count, exact: true }).evaluate((b) => b.getBoundingClientRect().top)
+    const before = await top()
+    await a.getByRole('button', { name: count, exact: true }).click()
+    assert.equal(await top(), before, count + ' moved away under the pointer')
+  }
+  await a.setViewportSize(narrow)
   await shootAll(a, [b])
   assert.ok(!a.files.some((f) => /decorate/.test(f)), 'the editor was loaded before anybody asked for it')
   assert.ok(await a.locator('.boothDressed').isHidden())
