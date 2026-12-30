@@ -2,11 +2,11 @@
 // connection to our own Worker, and friends reach it there (cloudflare/worker.js, `pipe`).
 import { createHash, randomBytes } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { BINARY, CLOSE, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
+import { BINARY, CLOSE, LARGEST, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
 
 const home = process.env.NOBAR_PIPE || 'wss://nobars.koriebruh.workers.dev' // changed by tests only
 delete process.env.NOBAR_PIPE
-const every = 50 // ms between messages: the free plan counts messages, not bytes
+const every = 75 // ms between messages: the free plan counts messages, not bytes
 const full = 8e6 // bytes that may wait for a slow upload
 
 const reasons = {
@@ -21,6 +21,7 @@ export function openPipe(port, web, changed) {
   const visitors = new Map()
   let line, stopped, retry
   let waiting = [],
+    size = 0,
     timer,
     sentAt = 0
 
@@ -29,6 +30,7 @@ export function openPipe(port, web, changed) {
     sentAt = Date.now()
     const records = waiting
     waiting = []
+    size = 0
     if (line.readyState !== WebSocket.OPEN) return
     if (line.bufferedAmount > full) return line.terminate()
     line.send(pack(records))
@@ -38,7 +40,14 @@ export function openPipe(port, web, changed) {
     const twin = kind === BINARY && waiting.findLast((r) => r.kind === kind && r.ids.length < 200 && !r.ids.includes(id) && data.equals(r.data))
     // not past something newer for this visitor: order matters to the video decoder
     if (twin && !waiting.slice(waiting.indexOf(twin) + 1).some((r) => r.ids.includes(id))) twin.ids.push(id)
-    else waiting.push({ kind, ids: [id], data })
+    else {
+      if (size + data.length > LARGEST / 2 || waiting.length === 1000) {
+        clearTimeout(timer)
+        flush()
+      }
+      size += data.length
+      waiting.push({ kind, ids: [id], data })
+    }
     timer ??= setTimeout(flush, Math.max(4, sentAt + every - Date.now()))
   }
   function arrive(id) {
@@ -112,12 +121,13 @@ export function openPipe(port, web, changed) {
         clearTimeout(timer)
         timer = undefined
         waiting = []
+        size = 0
         for (const { local } of visitors.values()) local.terminate()
         visitors.clear()
         if (stopped) return
         changed(false)
         why = reasons[code] || why || 'kode ' + code
-        if (!ready && ++failures === 3) return reject(Error(`Link cadangan juga tidak bisa dibuka (${why}). Cek internetmu, lalu coba lagi.`))
+        if (!ready && (code === 4012 || ++failures === 3)) return reject(Error(`Link cadangan juga tidak bisa dibuka (${why}). Cek internetmu, lalu coba lagi.`))
         if (ready && failures++ === 0) console.log(`Link internetnya putus (${why}). Menyambung lagi, link-nya tetap sama...`)
         retry = setTimeout(connect, code === 4012 ? 600000 : Math.min(30000, 1000 * 2 ** failures))
       })

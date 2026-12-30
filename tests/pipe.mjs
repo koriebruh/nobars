@@ -70,6 +70,8 @@ try {
   }
   step('two visitors get in, and are heard')
 
+  // a page that reads repeats the Worker's word, and is not cut however much comes
+  for (const guest of guests) guest.on('message', (data, binary) => !binary && String(data).startsWith('{"type":"mark"') && guest.send(String(data)))
   const got = guests.map((guest) => {
     const list = []
     guest.on('message', (data, binary) => list.push(binary ? data : String(data)))
@@ -83,9 +85,18 @@ try {
     await sleep(16)
   }
   await sleep(600)
+  for (const list of got) while (list.some((data) => String(data).startsWith('{"type":"mark"'))) list.splice(list.findIndex((data) => String(data).startsWith('{"type":"mark"')), 1)
   assert.deepEqual(got[1], frames)
   assert.deepEqual(got[0], frames.flatMap((frame, n) => [frame, 'after ' + n]))
   step('pictures and text arrive whole and in order')
+  for (let n = 0; n < 200; n++) {
+    for (const seat of seats) seat.send(Buffer.alloc(40_000, n))
+    await sleep(20)
+  }
+  await sleep(500)
+  assert.deepEqual(guests.map((guest) => guest.readyState), [1, 1])
+  assert.equal(got[1].filter((data) => typeof data !== 'string').length, 260)
+  step('eight megabytes for each of two readers go through')
 
   let closed = event(guests[1], 'close')
   seats[1].close(4005)

@@ -2,9 +2,9 @@
 // The free plan never bills; going over a daily quota only stops the server until 00:00 UTC, so
 // the limits here keep one spammer from using up everybody's day. They cannot save Worker requests:
 // whatever reaches this file, refused or not, has already cost one.
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createRooms } from '../rooms.mjs'
-import { BINARY, CLOSE, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
+import { BINARY, CLOSE, LARGEST, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
 import { speeds } from '../media.js'
 import frames from '../public/booth/layout.json'
 
@@ -34,14 +34,21 @@ const limits = {
   knocksPerMinute: 60, // counted before the Durable Object, which each knock would cost a request
 }
 // Servers on people's own computers, reached through here when they have no address of their own. All they
-// send is counted apart: at most 40,000 requests a day, about 11 hours of shared browser.
+// and their visitors send is counted apart, at most 25,000 requests a day: with the 55,000 of the demo rooms
+// at their usual settings that is where visitors stop (`quota`).
 const pipes = {
   open: 10,
   perAddress: 2,
   visitors: 12, // of one server
-  messagesPerDay: 800_000,
-  messagesPerAddress: 400_000,
-  waiting: 8e6, // bytes sent to somebody who has not said a word since
+  messagesPerDay: 500_000,
+  messagesPerAddress: 350_000, // of the server, with all its visitors
+  // An object has 128 MB. Workers do not say what is still queued, so pages confirm what they read (`mark`).
+  unread: 2e6, // bytes for one visitor; the server itself holds back at 400,000
+  unreadTogether: 8e6, // for all visitors of one server
+  mark: 300_000, // bytes until the next question
+  unheard: 500_000, // bytes of one visitor since the server's last word
+  text: 64000, // bytes of one message of a visitor
+  perTenSeconds: 800, // messages of one visitor
 }
 // Whatever the settings say, visitors stop at `stop`: the rest of the quota is for the admin page.
 const quota = { requests: 100_000, stop: 80_000 }
@@ -262,19 +269,57 @@ export class Hub {
     const usage = this.today()
     return usage.requests + Math.ceil((usage.messages + usage.piped) / 20)
   }
+  // a server says something every 20 seconds
+  dropSilent() {
+    for (const pipe of this.pipes.values()) if (Date.now() - pipe.seen > 90000) pipe.drop()
+  }
+  // What a server sends to one of its visitors. Every so often the page has to repeat a word it can only
+  // know by reading that far, so a page that does not read is cut however much it says.
+  deliver(pipe, socket, content) {
+    const size = content.length + 100
+    socket.unread += size
+    pipe.unread += size
+    if (socket.unread > pipes.unread || pipe.unread > pipes.unreadTogether) return socket.close(1001)
+    socket.send(content)
+    if (socket.mark || socket.unread < pipes.mark) return
+    socket.mark = { word: JSON.stringify({ type: 'mark', n: randomBytes(8).toString('hex') }), size: socket.unread }
+    socket.send(socket.mark.word)
+  }
+  // What a visitor says to the server. False when it is not to be passed on.
+  hears(pipe, socket, text) {
+    if (text === socket.mark?.word) {
+      socket.unread -= socket.mark.size
+      pipe.unread -= socket.mark.size
+      socket.mark = null
+      return false
+    }
+    const now = Date.now(),
+      size = Buffer.byteLength(text)
+    if (now - socket.since > 10000) Object.assign(socket, { since: now, said: 0 })
+    if (socket.heard !== pipe.words) Object.assign(socket, { heard: pipe.words, unheard: 0 })
+    socket.unheard += size + 100
+    if (size <= pipes.text && ++socket.said <= pipes.perTenSeconds && socket.unheard <= pipes.unheard) return true
+    socket.close(4008)
+    return false
+  }
+  // counts a message for a server; false when its share of the day is used up
+  piped(ip) {
+    const usage = this.today(),
+      by = (usage.by[ip] ||= { connections: 0, messages: 0 })
+    by.piped = (by.piped || 0) + 1
+    if (++usage.piped % 20000 === 0) this.save()
+    return !this.pipedOut(ip)
+  }
+  pipedOut(ip) {
+    const usage = this.today()
+    return usage.piped >= pipes.messagesPerDay || (usage.by[ip]?.piped || 0) >= pipes.messagesPerAddress || this.spent() >= quota.stop
+  }
   // A server on somebody's own computer. Its name follows from a secret, so nobody else can take it.
   pipe(ip, secret) {
-    const name = digest(secret).toString('hex').slice(0, 20),
-      now = Date.now()
-    const over = () => {
-      const usage = this.today()
-      return (
-        usage.piped >= pipes.messagesPerDay || (usage.by[ip]?.piped || 0) >= pipes.messagesPerAddress || this.spent() >= quota.stop
-      )
-    }
-    if (over()) return turnAway(4012)
-    // it says something every 20 seconds
-    for (const [other, pipe] of this.pipes) if (other === name || now - pipe.seen > 90000) pipe.drop()
+    const name = digest(secret).toString('hex').slice(0, 20)
+    if (this.pipedOut(ip)) return turnAway(4012)
+    this.pipes.get(name)?.drop()
+    this.dropSilent()
     const mine = [...this.pipes.values()].filter((pipe) => pipe.ip === ip).length
     if (this.pipes.size >= pipes.open || mine >= pipes.perAddress || !allow(this.recent, 'pipe ' + ip, 60000, 10)) return turnAway(4008)
     const [client, server] = Object.values(new WebSocketPair())
@@ -282,15 +327,14 @@ export class Hub {
     server.binaryType = 'arraybuffer'
     const pipe = {
       ip,
-      seen: now,
+      seen: Date.now(),
+      words: 0, // messages of the server so far
+      unread: 0,
       visitors: new Map(),
       next: 0,
-      waiting: 0,
       tell: (kind, id, data = '') => {
-        const message = pack([{ kind, ids: [id], data }])
-        if ((pipe.waiting += message.length) > pipes.waiting) return pipe.drop()
         try {
-          server.send(message)
+          server.send(pack([{ kind, ids: [id], data }]))
         } catch {
           pipe.drop()
         }
@@ -309,22 +353,16 @@ export class Hub {
     server.addEventListener('message', ({ data }) => {
       if (this.pipes.get(name) !== pipe) return
       pipe.seen = Date.now()
-      pipe.waiting = 0
-      const usage = this.today(),
-        by = (usage.by[ip] ||= { connections: 0, messages: 0 })
-      by.piped = (by.piped || 0) + 1
-      if (++usage.piped % 20000 === 0) this.save()
-      if (over()) return pipe.drop(4012)
+      pipe.words++
+      if (!this.piped(ip)) return pipe.drop(4012)
+      if (typeof data === 'string' || data.byteLength > LARGEST) return pipe.drop(4008)
       try {
         for (const { kind, ids, data: content } of unpack(new Uint8Array(data)))
           for (const id of ids) {
             const socket = pipe.visitors.get(id)
             if (!socket) continue
             if (kind === CLOSE) socket.close(+content >= 3000 && +content < 5000 ? +content : 1001)
-            else if (kind === TEXT || kind === BINARY) {
-              socket.send(content)
-              if (socket.bufferedAmount > pipes.waiting) socket.close(1001)
-            }
+            else if (kind === TEXT || kind === BINARY) this.deliver(pipe, socket, content)
           }
       } catch {
         pipe.drop(4008)
@@ -355,6 +393,7 @@ export class Hub {
       !allow(this.recent, 'connect ' + ip, 60000, limits.connectsPerMinute)
     )
       return turnAway(4008)
+    this.dropSilent()
     const pipe = this.pipes.get(name)
     if (name && !pipe) return turnAway(4014)
     if (pipe?.visitors.size >= pipes.visitors) return turnAway(4002)
@@ -367,6 +406,8 @@ export class Hub {
       server,
       ip,
       () => {
+        // counted for the server it visits, not against the demo rooms
+        if (pipe) return this.piped(pipe.ip)
         const usage = this.today()
         const mine = (usage.by[ip] ||= { connections: 0, messages: 0 })
         if (++usage.messages % 2000 === 0) this.save()
@@ -394,8 +435,12 @@ export class Hub {
     if (pipe) {
       const id = ++pipe.next
       pipe.visitors.set(id, socket)
-      socket.on('message', (text) => pipe.tell(TEXT, id, text))
-      socket.on('close', () => pipe.visitors.delete(id) && pipe.tell(CLOSE, id))
+      Object.assign(socket, { unread: 0, unheard: 0, said: 0, since: Date.now() })
+      socket.on('message', (text) => this.hears(pipe, socket, text) && pipe.tell(TEXT, id, text))
+      socket.on('close', () => {
+        pipe.unread -= socket.unread
+        if (pipe.visitors.delete(id)) pipe.tell(CLOSE, id)
+      })
       pipe.tell(OPEN, id)
     } else this.hub.accept(socket)
     return new Response(null, { status: 101, webSocket: client })

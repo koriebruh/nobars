@@ -415,9 +415,10 @@ test('a server on somebody\'s own computer costs one message for all its viewers
   const seen = []
   for (let n = 0; n < 12; n++) {
     await object.fetch(from('10.0.1.' + n, '/pipe/' + name))
-    last.send = (data) => seen.push(data.length)
+    last.send = (data) => typeof data === 'string' || seen.push(data.length)
   }
   assert.deepEqual(told.map((r) => r.kind), Array(12).fill(OPEN))
+  const viewer = last
   await object.fetch(from('10.0.2.1', '/pipe/' + name))
   assert.equal(last.code, 4002)
   const picture = pack([{ kind: BINARY, ids: told.map((r) => r.ids[0]), data: new Uint8Array(500) }])
@@ -426,6 +427,8 @@ test('a server on somebody\'s own computer costs one message for all its viewers
   for (let n = 0; n < 200; n++) say(picture)
   assert.equal(seen.length, 12 * 200)
   assert.equal(object.spent() - before, 10)
+  viewer.hear({ type: 'ack', bytes: 1 })
+  assert.equal(object.usage.piped, 201, 'what a visitor says counts for the server too')
   assert.equal(object.used().messagesPerDay, 0, 'it used up the demo rooms')
 
   // one address may have two, and all together no more than ten
@@ -438,15 +441,84 @@ test('a server on somebody\'s own computer costs one message for all its viewers
   assert.equal(last.code, 4008)
 
   const writes = counted.writes
-  for (let n = 200; n < 400_000 && !server.code; n++) say(new Uint8Array())
+  for (let n = 0; n < 400_000 && !server.code; n++) say(new Uint8Array())
   assert.equal(server.code, 4012)
-  assert.equal(object.usage.piped, 400_000)
+  assert.equal(object.usage.piped, 350_000)
   assert.ok(counted.writes - writes < 40)
   await open('10.0.0.1', secret)
   assert.equal(last.code, 4012)
-  object.usage.piped = 800_000
+  object.usage.piped = 500_000
   await open('10.0.5.1', 'fe'.repeat(32))
   assert.equal(last.code, 4012)
   await object.fetch(from('10.0.5.2'))
   assert.equal(last.code, undefined, 'the demo rooms stay open')
+})
+
+test('neither a server nor a visitor can flood the object the demo rooms live in', async () => {
+  const { pack, unpack, BINARY, TEXT } = await import('../pipe.mjs')
+  const { createHash } = await import('node:crypto')
+  const { object } = await hub()
+  const open = async (n) => {
+    const request = from('10.1.0.' + n, '/pipe'),
+      secret = String(n).repeat(64)
+    request.headers.set('X-Pipe-Secret', secret)
+    await object.fetch(request)
+    const server = last,
+      name = createHash('sha256').update(secret).digest('hex').slice(0, 20)
+    const visit = async (ip) => {
+      await object.fetch(from(ip, '/pipe/' + name))
+      const visitor = last
+      visitor.got = []
+      visitor.send = (data) => visitor.got.push(data)
+      visitor.hearRaw = (data) => visitor.dispatchEvent(Object.assign(new Event('message'), { data }))
+      return visitor
+    }
+    return { server, visit, say: (data) => server.dispatchEvent(Object.assign(new Event('message'), { data })), name }
+  }
+  // a text that reads as a number once asked for that much memory
+  for (const [n, bad] of [[1, '1000000000'], [2, new ArrayBuffer(3e6)], [3, new ArrayBuffer(6 * 1000)], [4, pack([{ kind: TEXT, ids: [1, 1], data: 'x' }]).buffer]]) {
+    const { server, say } = await open(n)
+    say(bad)
+    assert.equal(server.code, 4008, 'bad message ' + n)
+  }
+
+  const { server, visit, say, name } = await open(5)
+  const heard = []
+  server.send = (data) => heard.push(...unpack(data))
+  const reader = await visit('10.2.0.1'),
+    talker = await visit('10.2.0.2')
+  const picture = pack([{ kind: BINARY, ids: [1, 2], data: new Uint8Array(100_000) }]).buffer
+  for (let n = 0; n < 100; n++) {
+    say(picture)
+    const mark = reader.got.findLast((data) => typeof data === 'string')
+    if (mark && mark !== reader.answered) reader.hearRaw((reader.answered = mark))
+    talker.hearRaw('{"type":"mark","n":"guess"}') // it says a lot, but does not read
+  }
+  assert.equal(reader.code, undefined)
+  assert.equal(talker.code, 1001)
+  assert.ok(talker.got.length < 25)
+  assert.ok(!heard.some((r) => r.data === reader.answered), 'the answer is not the server\'s business')
+  assert.equal(server.code, undefined)
+
+  // a visitor who floods goes alone
+  const flooder = await visit('10.2.0.3')
+  for (let n = 0; n < 60 && !flooder.code; n++) flooder.hearRaw('€'.repeat(20_000))
+  assert.equal(flooder.code, 4008)
+  const large = await visit('10.2.0.4')
+  large.hearRaw('€'.repeat(30_000))
+  assert.equal(large.code, 4008)
+  const many = await visit('10.2.0.5')
+  for (let n = 0; n < 900; n++) {
+    many.hearRaw('x')
+    if (n % 50 === 0) say(new ArrayBuffer(0))
+  }
+  assert.equal(many.code, 4008)
+  assert.equal(server.code, undefined)
+  assert.equal(reader.code, undefined)
+  assert.ok(Math.abs([...object.pipes.get(name).visitors.values()].reduce((sum, s) => sum + s.unread, 0) - object.pipes.get(name).unread) < 1)
+
+  // a server that vanished without a word is not a place to wait in
+  object.pipes.get(name).seen -= 100_000
+  await object.fetch(from('10.2.0.6', '/pipe/' + name))
+  assert.equal(last.code, 4014)
 })

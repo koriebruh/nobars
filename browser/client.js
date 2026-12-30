@@ -189,7 +189,7 @@ function liveView(canvas, notify, onAudio, askVp8) {
   return { receive, clear, reset, volume, sound }
 }
 
-export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect, locked }) {
+export function browserUI({ sync, send, notify, access, can, fullscreen, icon, playDirect, locked, thrifty }) {
   const web = $('#web'),
     video = $('#webVideo'),
     address = $('#address'),
@@ -423,7 +423,8 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
   let ackedAt = 0
   function acknowledge() {
     const now = performance.now()
-    if (received - confirmed < 65536 && now - ackedAt < 50) return
+    // through our own Worker each message counts against the free plan
+    if (thrifty ? now - ackedAt < 400 : received - confirmed < 65536 && now - ackedAt < 50) return
     ackedAt = now
     send({ type: 'ack', bytes: (confirmed = received) })
   }

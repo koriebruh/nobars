@@ -1,6 +1,9 @@
 // How a server on somebody's own computer and the Cloudflare Worker talk: one connection carries all
 // visitors of that server. A message is a row of records: kind, number of visitors, their numbers,
 // length, data. One record can be for several visitors, so a picture goes up only once.
+// A message larger than this is refused: a single picture stays below 2 MB (browser/session.mjs).
+export const LARGEST = 2_200_000
+const most = 2000 // records in one message
 export const TEXT = 0,
   BINARY = 1,
   CLOSE = 2, // data: the code, as text
@@ -27,8 +30,9 @@ export function pack(records) {
   }
   return out
 }
-// Throws when the message is cut off or not one of ours.
+// Throws when the message is cut off, too large or not one of ours: it comes from strangers.
 export function unpack(bytes) {
+  if (bytes.length > LARGEST) throw Error('message too large')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
     records = []
   let at = 0
@@ -38,7 +42,7 @@ export function unpack(bytes) {
     at += 2 + 4 * ids.length
     const length = view.getUint32(at)
     at += 4
-    if (kind > OPEN || at + length > bytes.length) throw Error('damaged message')
+    if (kind > OPEN || !ids.length || new Set(ids).size < ids.length || records.length >= most || at + length > bytes.length) throw Error('damaged message')
     const data = bytes.subarray(at, at + length)
     at += length
     records.push({ kind, ids, data: kind === BINARY ? data : decoder.decode(data) })
