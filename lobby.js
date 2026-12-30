@@ -8,7 +8,7 @@ export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, '0')).join('')
 
 const parts = {
-  key: /^([a-f0-9]{32})$/,
+  key: /^([a-f0-9]{32})$/i,
   host: /^host=([a-f0-9]{64})$/,
   // the room lives on somebody's own computer, behind a quick tunnel of this name
   server: /^server=([a-z0-9-]{1,63})$/,
@@ -18,11 +18,13 @@ const parts = {
 // guessing could lead to the wrong server, or knock on a room that does not exist yet.
 export function parseLink(fragment, now = Date.now()) {
   const link = { key: '', host: '', server: '', at: '' }
-  for (const part of fragment.split('&')) {
+  // chat apps and people put a dot, a bracket or a word after a link; that is not part of it
+  const clean = fragment.replace(/(\s|%20|%0a)[^]*$/i, '').replace(/([^a-z0-9%]|%[a-f8-9][a-f0-9])+$/i, '')
+  for (const part of clean.split('&')) {
     const name = Object.keys(parts).find((name) => parts[name].test(part))
     // `amp;` and parts without a value are what a cut or badly copied link leaves behind
     if (name ? link[name] : /^(host|server|at)=|^amp;|^[^=]+$/.test(part)) return
-    if (name) link[name] = parts[name].exec(part)[1]
+    if (name) link[name] = parts[name].exec(part)[1].toLowerCase()
   }
   const at = link.at * 60000
   // the form goes up to a year ahead; a day more for a clock that is off
@@ -479,7 +481,11 @@ function home(ui, { broken, server, creatorKey }) {
     $('#makeRoom').hidden = $('#boothRoom2').hidden = true
     say('Masukkan link undangan dari pembuat ruang.')
   }
-  if (broken) say('Link undangannya rusak atau terpotong. Minta link baru ke temanmu, ya.')
+  if (broken) {
+    // a room made here would be another one, with nobody in it
+    $('#makeRoom').hidden = $('#boothRoom2').hidden = true
+    say('Link undangannya rusak atau terpotong. Minta link baru ke temanmu, ya.')
+  }
   // The room is made when it starts, so the server must still be there then and must still let this
   // person make one: not a quick tunnel, and not a server that wants a host key.
   const own = !NOBAR_CLOUD && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
