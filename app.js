@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink, serverHost } from './lobby'
+import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink, pipeOf } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
@@ -1149,7 +1149,9 @@ const tabId = randomId()
 // the page takes the other way there (api/room.js), on its own address, and the two take turns.
 let detour = false,
   unreached = 0
-const hasDetour = NOBAR_CLOUD && !server
+const pipe = pipeOf(server)
+const hasDetour = NOBAR_CLOUD && (!server || !!pipe)
+let missing = 0 // times in a row that a friend's server was not there
 let spare
 function seat(id) {
   try {
@@ -1162,10 +1164,10 @@ function connect() {
   if (done) return
   online(false)
   unanswered = 0
-  const backend = server
-    ? 'wss://' + serverHost(server)
+  const backend = server && !pipe
+    ? 'wss://' + server + '.trycloudflare.com'
     : (!detour && NOBAR_BACKEND) || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
-  ws = new WebSocket(backend + (detour ? '/api/room' : '/room'))
+  ws = new WebSocket(backend + (detour ? '/api/room' + (pipe && '?pipe=' + pipe) : pipe ? '/pipe/' + pipe : '/room'))
   let answered = false
   // a connection that never gets an answer is given up, not waited for
   const fresh = ws
@@ -1204,6 +1206,7 @@ function connect() {
         clearTimeout(giveUp)
         giveUp = null
         retryDelay = 1200
+        missing = 0
         if (host) {
           host.arrived()
           host = null
@@ -1365,6 +1368,8 @@ function connect() {
         }
       } else if (unreached < 2) detour = false // it may have been one bad moment: the direct way has no time limit
     }
+    // it may be restarting its connection; each try costs our own server something, so not for ever
+    if (e.code === 4014 && ++missing > 8) return exit('Server temanmu sudah mati. Minta link yang baru.')
     if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
     if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')
     if (e.code === 4011) return exit('Server demo sedang tidak menerima ruang baru')

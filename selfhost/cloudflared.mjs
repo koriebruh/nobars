@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, rename, rm } from 'node:fs/promises'
 import https from 'node:https'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { openPipe } from './pipe.mjs'
 import { windows } from './status.mjs'
 
 // Pinned: the checksums are the ones published with this release. Change them together.
@@ -56,10 +57,9 @@ function open(bin, args, { name, address, connected }) {
   // It lets go of stderr, so the end of stderr means the program itself has stopped.
   // Windows does that by itself: a child that is not detached ends with us, and without a console
   // of its own Ctrl+C does not reach it.
-  const env = { ...process.env, SSH_ASKPASS_REQUIRE: 'never' } // no password window, ever
   const guard = windows
-    ? spawn(bin, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env })
-    : spawn('/bin/sh', ['-c', '"$0" "$@" >&2 & exec 2>&-; read _; kill -9 $!', bin, ...args], { detached: true, stdio: ['pipe', 'ignore', 'pipe'], env })
+    ? spawn(bin, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    : spawn('/bin/sh', ['-c', '"$0" "$@" >&2 & exec 2>&-; read _; kill -9 $!', bin, ...args], { detached: true, stdio: ['pipe', 'ignore', 'pipe'] })
   const stop = () => (windows ? guard.kill() : guard.stdin.end())
   guard.stdin.on('error', () => {})
   return new Promise((resolve, reject) => {
@@ -133,54 +133,12 @@ const cloudflare = async (port) => {
   throw Error('Cloudflare tidak membuka alamatnya')
 }
 
-// The second service: serveo.net, over the ssh that Windows 10, Windows 11 and Linux come with.
-// Its key is pinned, so nobody in between can take its place.
-const serveoKey = 'serveo.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGX8CMtRKSA58fmA3I6oat6+7Z6VUwGbzYUE5FVrA3g1'
-const serveo = async (port) => {
-  const dir = join(homedir(), '.cache', 'nobars'),
-    known = join(dir, 'serveo-key')
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  await writeFile(known, serveoKey + '\n', { mode: 0o600 })
-  const nothing = windows ? 'NUL' : '/dev/null'
-  const options = {
-    StrictHostKeyChecking: 'yes',
-    UserKnownHostsFile: `"${known.replaceAll('\\', '/')}"`,
-    GlobalKnownHostsFile: nothing,
-    // nothing of this person's own: no keys, no agent
-    IdentitiesOnly: 'yes',
-    IdentityFile: 'none',
-    IdentityAgent: 'none',
-    // it lets everybody in, by the kind of login that may ask questions but does not
-    PubkeyAuthentication: 'no',
-    PasswordAuthentication: 'no',
-    KbdInteractiveAuthentication: 'yes',
-    NumberOfPasswordPrompts: 1,
-    ExitOnForwardFailure: 'yes',
-    ConnectTimeout: 10,
-    ServerAliveInterval: 15,
-    ServerAliveCountMax: 3,
-  }
-  const args = ['-F', 'none', '-T', ...Object.entries(options).flatMap(([name, value]) => ['-o', `${name}=${value}`]), '-R', '80:127.0.0.1:' + port, 'nobars@serveo.net']
-  const bin = windows ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe') : 'ssh'
-  const address = /https:\/\/[a-z0-9-]+\.serveousercontent\.com/
-  let tunnel
-  for (let tries = 1; !tunnel; tries++)
-    try {
-      tunnel = await open(bin, args, { name: 'ssh', address, connected: address })
-    } catch (error) {
-      if (tries === 3) throw error
-      console.log('Belum tersambung, mencoba lagi...')
-      await new Promise((done) => setTimeout(done, 3000))
-    }
-  // its own page stands in front of the address for a browser, so people come in through the site
-  return { ...tunnel, server: new URL(tunnel.origin).hostname.split('.')[0] + '.serveo', viaSite: true }
-}
-
-export async function openTunnel(port) {
+export async function openTunnel(port, web, changed) {
   try {
     return await cloudflare(port)
   } catch (error) {
-    console.log(`Link Cloudflare sedang tidak bisa dipakai (${error.message}).\nMembuka link cadangan lewat serveo.net...`)
-    return serveo(port)
+    if (!web) throw error // friends come in through the site there
+    console.log(`Link Cloudflare sedang tidak bisa dipakai (${error.message}).\nMemakai link cadangan lewat server Nobar's...`)
+    return openPipe(port, web, changed)
   }
 }

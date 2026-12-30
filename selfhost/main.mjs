@@ -111,7 +111,7 @@ if (!local) {
   // an answer to the question whether the address leads here; server.mjs takes over after it
   const early = (req, res) => res.writeHead(503).end()
   server.on('request', early)
-  tunnel = await openTunnel(port)
+  tunnel = await openTunnel(port, web, (piped) => note.update({ piped }))
   server.off('request', early)
   const key = randomBytes(32).toString('hex')
   process.env.NOBAR_PUBLIC_ORIGIN = tunnel.origin
@@ -139,7 +139,7 @@ const { rooms } = await import('../server.mjs')
 delete process.env.NOBAR_HOST_KEY // so that docker does not inherit it
 const count = () =>
   note.update({ rooms: rooms.size, people: [...rooms.values()].reduce((sum, room) => sum + room.members.size, 0) })
-note.update({ ready: true, browser, origin: tunnel?.origin })
+note.update({ ready: true, browser, origin: tunnel?.piped ? '' : tunnel?.origin })
 count()
 setInterval(count, 5000).unref()
 

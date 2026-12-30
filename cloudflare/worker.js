@@ -4,6 +4,7 @@
 // whatever reaches this file, refused or not, has already cost one.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { createRooms } from '../rooms.mjs'
+import { BINARY, CLOSE, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
 import { speeds } from '../media.js'
 import frames from '../public/booth/layout.json'
 
@@ -31,6 +32,16 @@ const limits = {
   socketsPerAddress: 8,
   connectsPerMinute: 30,
   knocksPerMinute: 60, // counted before the Durable Object, which each knock would cost a request
+}
+// Servers on people's own computers, reached through here when they have no address of their own. All they
+// send is counted apart: at most 40,000 requests a day, about 11 hours of shared browser.
+const pipes = {
+  open: 10,
+  perAddress: 2,
+  visitors: 12, // of one server
+  messagesPerDay: 800_000,
+  messagesPerAddress: 400_000,
+  waiting: 8e6, // bytes sent to somebody who has not said a word since
 }
 // Whatever the settings say, visitors stop at `stop`: the rest of the quota is for the admin page.
 const quota = { requests: 100_000, stop: 80_000 }
@@ -175,6 +186,7 @@ export class Hub {
     this.recent = new Map() // per address: timestamps of what is rate limited
     this.limits = {}
     this.off = {}
+    this.pipes = new Map() // name: the connection of a server and its visitors
     this.closed = new Map() // rooms the admin closed: the invite link must not reopen them at once
     ctx.blockConcurrencyWhile(() => this.load())
   }
@@ -183,7 +195,7 @@ export class Hub {
     // written by an older version, it may lack a count
     const { journal = [], ...usage } = (await this.ctx.storage.get('usage')) || {}
     this.journal = journal
-    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...usage }
+    this.usage = { connections: 0, messages: 0, piped: 0, requests: 0, by: {}, ...usage }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -231,7 +243,7 @@ export class Hub {
   }
   today() {
     const day = new Date().toISOString().slice(0, 10)
-    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, requests: 0, by: {} }
+    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, piped: 0, requests: 0, by: {} }
     return this.usage
   }
   save() {
@@ -240,14 +252,91 @@ export class Hub {
   async fetch(request) {
     const { pathname } = new URL(request.url)
     if (++this.today().requests % 500 === 0) this.save()
-    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request, this.env), device(request))
+    if (pathname.startsWith('/admin/')) return this.admin(request, pathname)
+    const ip = address(request, this.env)
+    if (pathname === '/pipe') return this.pipe(ip, request.headers.get('X-Pipe-Secret'))
+    return this.join(ip, device(request), pathname.split('/')[2])
   }
   // Durable Object requests used today, as Cloudflare counts them
   spent() {
     const usage = this.today()
-    return usage.requests + Math.ceil(usage.messages / 20)
+    return usage.requests + Math.ceil((usage.messages + usage.piped) / 20)
   }
-  join(ip, device) {
+  // A server on somebody's own computer. Its name follows from a secret, so nobody else can take it.
+  pipe(ip, secret) {
+    const name = digest(secret).toString('hex').slice(0, 20),
+      now = Date.now()
+    const over = () => {
+      const usage = this.today()
+      return (
+        usage.piped >= pipes.messagesPerDay || (usage.by[ip]?.piped || 0) >= pipes.messagesPerAddress || this.spent() >= quota.stop
+      )
+    }
+    if (over()) return turnAway(4012)
+    // it says something every 20 seconds
+    for (const [other, pipe] of this.pipes) if (other === name || now - pipe.seen > 90000) pipe.drop()
+    const mine = [...this.pipes.values()].filter((pipe) => pipe.ip === ip).length
+    if (this.pipes.size >= pipes.open || mine >= pipes.perAddress || !allow(this.recent, 'pipe ' + ip, 60000, 10)) return turnAway(4008)
+    const [client, server] = Object.values(new WebSocketPair())
+    server.accept()
+    server.binaryType = 'arraybuffer'
+    const pipe = {
+      ip,
+      seen: now,
+      visitors: new Map(),
+      next: 0,
+      waiting: 0,
+      tell: (kind, id, data = '') => {
+        const message = pack([{ kind, ids: [id], data }])
+        if ((pipe.waiting += message.length) > pipes.waiting) return pipe.drop()
+        try {
+          server.send(message)
+        } catch {
+          pipe.drop()
+        }
+      },
+      drop: (code = 1001) => {
+        if (this.pipes.get(name) !== pipe) return
+        this.pipes.delete(name)
+        for (const socket of [...pipe.visitors.values()]) socket.close(1001)
+        try {
+          server.close(code)
+        } catch {}
+        this.save()
+      },
+    }
+    this.pipes.set(name, pipe)
+    server.addEventListener('message', ({ data }) => {
+      if (this.pipes.get(name) !== pipe) return
+      pipe.seen = Date.now()
+      pipe.waiting = 0
+      const usage = this.today(),
+        by = (usage.by[ip] ||= { connections: 0, messages: 0 })
+      by.piped = (by.piped || 0) + 1
+      if (++usage.piped % 20000 === 0) this.save()
+      if (over()) return pipe.drop(4012)
+      try {
+        for (const { kind, ids, data: content } of unpack(new Uint8Array(data)))
+          for (const id of ids) {
+            const socket = pipe.visitors.get(id)
+            if (!socket) continue
+            if (kind === CLOSE) socket.close(+content >= 3000 && +content < 5000 ? +content : 1001)
+            else if (kind === TEXT || kind === BINARY) {
+              socket.send(content)
+              if (socket.bufferedAmount > pipes.waiting) socket.close(1001)
+            }
+          }
+      } catch {
+        pipe.drop(4008)
+      }
+    })
+    const gone = () => pipe.drop()
+    server.addEventListener('close', gone)
+    server.addEventListener('error', gone)
+    server.send(new Uint8Array()) // friends can come in
+    return new Response(null, { status: 101, webSocket: client })
+  }
+  join(ip, device, name) {
     const usage = this.today(),
       config = this.config
     // an address is remembered only once let in, so refused strangers cannot grow the stored map
@@ -262,10 +351,13 @@ export class Hub {
       return turnAway(4012)
     if (
       [...this.sockets].filter((s) => s.ip === ip).length >= limits.socketsPerAddress ||
-      this.sockets.size >= this.limits.rooms * this.limits.users + 8 ||
+      this.sockets.size >= this.limits.rooms * this.limits.users + 8 + pipes.open * pipes.visitors ||
       !allow(this.recent, 'connect ' + ip, 60000, limits.connectsPerMinute)
     )
       return turnAway(4008)
+    const pipe = this.pipes.get(name)
+    if (name && !pipe) return turnAway(4014)
+    if (pipe?.visitors.size >= pipes.visitors) return turnAway(4002)
     const [client, server] = Object.values(new WebSocketPair())
     server.accept()
     usage.by[ip] = mine
@@ -299,7 +391,13 @@ export class Hub {
     this.reaper ||= setInterval(() => {
       for (const s of this.sockets) if (Date.now() - s.seen > 90000) s.close(1000)
     }, 30000)
-    this.hub.accept(socket)
+    if (pipe) {
+      const id = ++pipe.next
+      pipe.visitors.set(id, socket)
+      socket.on('message', (text) => pipe.tell(TEXT, id, text))
+      socket.on('close', () => pipe.visitors.delete(id) && pipe.tell(CLOSE, id))
+      pipe.tell(OPEN, id)
+    } else this.hub.accept(socket)
     return new Response(null, { status: 101, webSocket: client })
   }
   // today's usage under the name of the setting that limits it; of the addresses only the busiest
@@ -408,11 +506,14 @@ async function route(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env, request.headers.get('Origin')) })
     if (!isAdmin(env, request))
       return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env, request.headers.get('Origin')) })
-  } else if (pathname !== '/room')
+  } else if (pathname === '/pipe') {
+    if (request.headers.get('Upgrade') !== 'websocket' || !/^[a-f0-9]{64}$/.test(request.headers.get('X-Pipe-Secret')))
+      return new Response('Not found', { status: 404 })
+  } else if (pathname !== '/room' && !/^\/pipe\/[a-f0-9]{20}$/.test(pathname))
     return page(env, 404, '404.svg', 'Filmnya nggak ketemu', 'Halaman yang kamu cari tidak ada di server ini.')
   else if (request.headers.get('Upgrade') !== 'websocket' || !sites(env).includes(request.headers.get('Origin')))
     return new Response('Not found', { status: 404 })
-  if (pathname === '/room') {
+  if (!pathname.startsWith('/admin/')) {
     if (Date.now() < fullUntil) return turnAway(4012)
     if (!allow(knocks, address(request, env), 60000, limits.knocksPerMinute)) return turnAway(4008)
   }

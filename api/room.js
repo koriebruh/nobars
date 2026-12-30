@@ -34,7 +34,9 @@ const visitors = new WebSocketServer({ server, maxPayload: limits.message, perMe
 visitors.on('connection', (visitor, req) => {
   visitor.on('error', () => {})
   if (visitors.clients.size > limits.sockets) return close(visitor, 1001)
-  const room = new WebSocket(upstream + '/room', {
+  // a room on a friend's own computer, behind the same room server
+  const pipe = /^\/api\/room\?pipe=([a-f0-9]{20})$/.exec(req.url)?.[1]
+  const room = new WebSocket(upstream + (pipe ? '/pipe/' + pipe : '/room'), {
     origin: 'https://nobars.vercel.app',
     perMessageDeflate: false,
     handshakeTimeout: 8000,

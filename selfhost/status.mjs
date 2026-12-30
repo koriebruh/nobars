@@ -43,6 +43,7 @@ function read(port) {
       ready: note.ready === true,
       browser: note.browser === true,
       origin: justOrigin(note.origin),
+      piped: typeof note.piped === 'boolean' ? note.piped : undefined,
       rooms: count(note.rooms),
       people: count(note.people),
     }
@@ -140,7 +141,11 @@ export async function status(port) {
     return [false, `Nobar's ${note.version} ada di port ${port}, tapi tidak menjawab.\nMatikan (${again} --stop), lalu jalankan lagi: ${again}`]
 
   const since = note.since.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })
-  const tunnel = !note.origin
+  const tunnel = note.piped !== undefined
+    ? note.piped
+      ? "bisa dibuka (lewat server Nobar's)"
+      : 'sedang putus, menyambung lagi sendiri. Link-nya tetap sama.'
+    : !note.origin
     ? 'tidak ada, hanya untuk komputer ini (--local)'
     : outside === 200
       ? `bisa dibuka (${note.origin})`

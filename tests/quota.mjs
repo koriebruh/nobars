@@ -396,3 +396,57 @@ test('a visitor whose line breaks while they are let in does not stay as a ghost
   await arrive(2, { dead: true })
   assert.equal(object.hub.rooms.get(room).members.size, 1)
 })
+
+test('a server on somebody\'s own computer costs one message for all its viewers, and stops at its own share', async () => {
+  const { pack, unpack, BINARY, OPEN } = await import('../pipe.mjs')
+  const { object, counted } = await hub()
+  const open = async (ip, secret) => {
+    const request = from(ip, '/pipe')
+    request.headers.set('X-Pipe-Secret', secret)
+    await object.fetch(request)
+    return last
+  }
+  const { createHash } = await import('node:crypto')
+  const secret = 'ab'.repeat(32),
+    name = createHash('sha256').update(secret).digest('hex').slice(0, 20)
+  const server = await open('10.0.0.1', secret)
+  const told = []
+  server.send = (data) => told.push(...unpack(data))
+  const seen = []
+  for (let n = 0; n < 12; n++) {
+    await object.fetch(from('10.0.1.' + n, '/pipe/' + name))
+    last.send = (data) => seen.push(data.length)
+  }
+  assert.deepEqual(told.map((r) => r.kind), Array(12).fill(OPEN))
+  await object.fetch(from('10.0.2.1', '/pipe/' + name))
+  assert.equal(last.code, 4002)
+  const picture = pack([{ kind: BINARY, ids: told.map((r) => r.ids[0]), data: new Uint8Array(500) }])
+  const say = (data) => server.dispatchEvent(Object.assign(new Event('message'), { data: data.buffer }))
+  const before = object.spent()
+  for (let n = 0; n < 200; n++) say(picture)
+  assert.equal(seen.length, 12 * 200)
+  assert.equal(object.spent() - before, 10)
+  assert.equal(object.used().messagesPerDay, 0, 'it used up the demo rooms')
+
+  // one address may have two, and all together no more than ten
+  await open('10.0.0.1', 'cd'.repeat(32))
+  await open('10.0.0.1', 'ce'.repeat(32))
+  assert.equal(last.code, 4008)
+  for (let n = 0; n < 8; n++) await open('10.0.3.' + n, String(n).repeat(64))
+  assert.equal(last.code, undefined)
+  await open('10.0.4.1', 'ef'.repeat(32))
+  assert.equal(last.code, 4008)
+
+  const writes = counted.writes
+  for (let n = 200; n < 400_000 && !server.code; n++) say(new Uint8Array())
+  assert.equal(server.code, 4012)
+  assert.equal(object.usage.piped, 400_000)
+  assert.ok(counted.writes - writes < 40)
+  await open('10.0.0.1', secret)
+  assert.equal(last.code, 4012)
+  object.usage.piped = 800_000
+  await open('10.0.5.1', 'fe'.repeat(32))
+  assert.equal(last.code, 4012)
+  await object.fetch(from('10.0.5.2'))
+  assert.equal(last.code, undefined, 'the demo rooms stay open')
+})

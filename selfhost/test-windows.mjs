@@ -2,8 +2,10 @@
 // With --tunnel after it, it opens the real internet link for a moment, and checks that nothing of it stays behind.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import https from 'node:https'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -87,7 +89,7 @@ try {
 }
 
 if (process.argv.includes('--tunnel')) {
-  const tunnels = () => (spawnSync('tasklist', ['/FO', 'CSV'], { encoding: 'utf8' }).stdout.match(/^"(cloudflared[^"]*|ssh\.exe)"/gim) || []).length
+  const tunnels = () => (spawnSync('tasklist', ['/FO', 'CSV'], { encoding: 'utf8' }).stdout.match(/^"cloudflared[^"]*"/gim) || []).length
   const until = async (check, what, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((done) => setTimeout(done, 500))) if (await check()) return
     assert.fail(what)
@@ -97,8 +99,8 @@ if (process.argv.includes('--tunnel')) {
     let out = ''
     for await (const text of child.stdout.setEncoding('utf8').iterator({ destroyOnReturn: false })) if ((out += text).includes('Ctrl+C')) break
     const own = out.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0],
-      other = out.match(/&server=([a-z0-9-]+)\.serveo\s/)?.[1]
-    const origin = own || (other && `https://${other}.serveousercontent.com`)
+      other = out.match(/&server=([a-f0-9]{20})\.nobar\s/)?.[1]
+    const origin = own || (other && 'https://nobars.koriebruh.workers.dev/pipe/' + other)
     assert.ok(origin, 'no address') // never print what the app says here: it holds the host key
     return { child, origin, connected: !out.includes('tunnel belum tersambung') }
   }
@@ -108,6 +110,20 @@ if (process.argv.includes('--tunnel')) {
     try {
       let seen
       const opens = async () => {
+        // through our own Worker there is only the room: it refuses with a close frame when nobody is there
+        if (origin.includes('/pipe/'))
+          return new Promise((done) => {
+            const headers = { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://nobars.vercel.app', 'Sec-WebSocket-Version': 13, 'Sec-WebSocket-Key': randomBytes(16).toString('base64') }
+            const req = https.get(origin, { headers, agent: false, timeout: 8000 })
+            const end = (answer) => (req.destroy(), done(answer))
+            req.on('upgrade', (_, socket) => {
+              socket.on('data', (frame) => end(((seen = 'closed'), frame[0] !== 0x88)))
+              setTimeout(end, 2000, true)
+            })
+            req.on('response', (res) => end(((seen = 'HTTP ' + res.statusCode), false)))
+            req.on('error', (error) => done(((seen = error.code), false)))
+            req.on('timeout', () => end(false))
+          })
         try {
           const res = await fetch(origin, { signal: AbortSignal.timeout(8000) }),
             page = await res.text()
@@ -122,12 +138,13 @@ if (process.argv.includes('--tunnel')) {
       })
       console.log('ok the internet link opens, through', new URL(origin).hostname.split('.').slice(1).join('.'))
       has(run('--status'), 0, /BERJALAN/)
-      assert.ok(tunnels() > 0)
+      assert.ok(tunnels() > 0 || origin.includes('/pipe/'))
       const dead = once(child, 'exit')
       if (how === 'crash') child.kill()
       else has(run('--stop'), 0, /sudah dimatikan/)
       await dead
       await until(() => tunnels() === 0, how + ': cloudflared stays behind', 10)
+      if (origin.includes('/pipe/')) await until(async () => !(await opens()), how + ': the link still leads here', 20)
       console.log('ok the tunnel is gone after', how)
     } finally {
       child.kill()
