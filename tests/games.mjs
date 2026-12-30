@@ -465,8 +465,10 @@ try {
   await tidy(a, 'gambar-shown')
   await a.click(key('next'))
 
-  await b.click(key('pick-0'))
+  await b.locator(key('pick-0')).press('Enter')
   await a.waitForSelector('.guessing .gameBoard')
+  await b.waitForSelector('.drawing .gameBoard')
+  assert.ok(await b.evaluate(() => !!document.activeElement.closest('#games')), 'the keyboard is lost when the word is picked')
   const touch = await b.context().newCDPSession(b)
   const area = await b.locator('.gameBoard').boundingBox()
   const finger = (type, x, y) =>

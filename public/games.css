@@ -1286,8 +1286,16 @@ body.gaming.cinema #gameTabs {
   }
   .gameMin span,
   .gameHead .gameMode,
-  .gameHead.busy :is(h2, img, .gameChip:not(.gameClock)) {
+  .gameHead.busy :is(img, .gameChip:not(.gameClock)) {
     display: none;
+  }
+  /* out of sight, not gone: it is where the keyboard goes when the button under it disappears */
+  .gameHead.busy h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .gameMin {
     padding: 0;
