@@ -98,13 +98,31 @@ if (process.argv.includes('--tunnel')) {
     for await (const text of child.stdout.setEncoding('utf8').iterator({ destroyOnReturn: false })) if ((out += text).includes('Ctrl+C')) break
     const origin = out.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0]
     assert.ok(origin, 'no address') // never print what the app says here: it holds the host key
-    return { child, origin }
+    return { child, origin, connected: !out.includes('tunnel belum tersambung') }
   }
   assert.equal(tunnels(), 0)
   for (const how of ['--stop', 'crash']) {
-    const { child, origin } = await share()
+    const { child, origin, connected } = await share()
     try {
-      await until(() => fetch(origin).then(async (r) => r.ok && (await r.text()).includes('id="createRoom"'), () => false), 'the internet link does not open', 90)
+      let seen
+      const opens = async () => {
+        try {
+          const res = await fetch(origin, { signal: AbortSignal.timeout(8000) }),
+            page = await res.text()
+          seen = `HTTP ${res.status}, ${page.length} characters`
+          return res.ok && page.includes('id="createRoom"')
+        } catch (error) {
+          seen = String(error.cause?.code || error.name)
+        }
+      }
+      await until(opens, 'the internet link does not open', 60).catch(async (error) => {
+        const { Resolver } = await import('node:dns/promises')
+        const other = new Resolver()
+        other.setServers(['1.1.1.1'])
+        const name = new URL(origin).hostname
+        console.error('last answer:', seen, '| connected:', connected, '| 1.1.1.1 says:', await other.resolve4(name).catch((e) => e.code), '| cloudflared:', tunnels())
+        throw error
+      })
       has(run('--status'), 0, /BERJALAN/)
       assert.ok(tunnels() > 0)
       const dead = once(child, 'exit')
