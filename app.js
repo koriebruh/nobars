@@ -1373,7 +1373,7 @@ function connect() {
       } else if (unreached < 2) detour = false // it may have been one bad moment: the direct way has no time limit
     }
     // it may be restarting its connection; each try costs our own server something, so not for ever
-    if (e.code === 4014 && ++missing > 8) return exit('Server temanmu sudah mati. Minta link yang baru.')
+    if (e.code === 4014 && ++missing > 14) return exit('Server temanmu sudah mati. Minta link yang baru.')
     if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
     if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')
     if (e.code === 4011) return exit('Server demo sedang tidak menerima ruang baru')

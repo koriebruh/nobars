@@ -92,14 +92,15 @@ export function openPipe(port, web, changed) {
         maxPayload: 1e6,
       }))
       let heard = Date.now(),
-        why = ''
+        why = '',
+        beats = 0
       // an idle connection is kept, and one that died without a word is noticed
       const beat = setInterval(() => {
-        if (Date.now() - heard > 50000) return mine.terminate()
+        if (Date.now() - heard > 12000) return mine.terminate()
         if (mine.readyState !== WebSocket.OPEN) return
         mine.ping()
-        mine.send(new Uint8Array())
-      }, 20000)
+        if (++beats % 5 === 0) mine.send(new Uint8Array()) // a ping is free, a message is not
+      }, 4000)
       mine.on('pong', () => (heard = Date.now()))
       mine.on('error', (error) => (why = error.code || error.message))
       mine.on('message', (data) => {
@@ -119,6 +120,7 @@ export function openPipe(port, web, changed) {
       })
       mine.on('close', (code) => {
         clearInterval(beat)
+        if (process.env.NOBAR_DEBUG) console.log(new Date().toISOString(), 'pipe closed', code, why, 'heard', Date.now() - heard, 'ms ago, waiting', mine.bufferedAmount, 'visitors', visitors.size)
         clearTimeout(timer)
         timer = undefined
         waiting = []

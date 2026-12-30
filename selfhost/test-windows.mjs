@@ -115,8 +115,10 @@ if (process.argv.includes('--tunnel')) {
           return new Promise((done) => {
             const headers = { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://nobars.vercel.app', 'Sec-WebSocket-Version': 13, 'Sec-WebSocket-Key': randomBytes(16).toString('base64') }
             const req = https.get(origin, { headers, agent: false, timeout: 8000 })
-            const end = (answer) => (req.destroy(), done(answer))
+            let line
+            const end = (answer) => (req.destroy(), line?.destroy(), done(answer))
             req.on('upgrade', (_, socket) => {
+              line = socket.on('error', () => {})
               socket.on('data', (frame) => end(((seen = 'closed'), frame[0] !== 0x88)))
               setTimeout(end, 2000, true)
             })
