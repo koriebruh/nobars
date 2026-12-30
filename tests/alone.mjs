@@ -38,6 +38,8 @@ try {
   // the friend is told why nobody is there, the one who made the room is not
   await friend.waitForSelector('#alone', { state: 'visible' })
   assert.equal(await maker.locator('#alone').isVisible(), false)
+  const code = 'Kode ruang ' + new URL(maker.url()).hash.slice(1, 5).toUpperCase()
+  assert.equal(await friend.locator('#roomCode').textContent(), code)
   if (process.env.SHOTS) await friend.screenshot({ path: process.env.SHOTS + '/alone.png' })
   const start = Date.now()
   await back()
@@ -60,6 +62,28 @@ try {
   mute = false
   assert.ok(await together(maker, 20000), 'stuck on a connection without an answer')
   console.log('a connection without an answer is tried again')
+
+  // networks that cannot reach each other: the card says so, and the friend and the chat are still there
+  const [a, b] = await Promise.all([0, 1].map(async () => {
+    const page = await named(await (await browser.newContext()).newPage())
+    await page.addInitScript(() => (RTCPeerConnection.prototype.addIceCandidate = async () => {}))
+    await page.addInitScript(() => {
+      const { set } = Object.getOwnPropertyDescriptor(RTCPeerConnection.prototype, 'onicecandidate')
+      Object.defineProperty(RTCPeerConnection.prototype, 'onicecandidate', { set() { set.call(this, null) } })
+    })
+    return page
+  }))
+  await a.goto(base)
+  await a.click('#createRoom')
+  await a.waitForSelector('#status.connected', { state: 'attached' })
+  await b.goto(a.url())
+  await a.waitForSelector('.tile.peer:not(.cut)')
+  await Promise.all([a, b].map((page) => page.waitForSelector('.tile.peer.cut', { timeout: 40000 })))
+  await b.fill('#message', 'halo')
+  await b.press('#message', 'Enter')
+  await a.locator('.msg', { hasText: 'halo' }).waitFor()
+  if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '/cut.png' })
+  console.log('a call that cannot connect says so on the card of the friend')
 } finally {
   await browser.close()
 }

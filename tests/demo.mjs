@@ -628,7 +628,12 @@ try {
     await press(admin, 'Simpan')
     await says(admin, 'Tersimpan dan langsung berlaku.')
   }
-  const { config: original } = await server('state')
+  const { config: original, journal } = await server('state')
+  assert.ok(journal.some((l) => l.what === 'in' && l.code === key.slice(0, 4).toUpperCase() && l.here === 2), 'joins are not in the journal')
+  assert.ok(!JSON.stringify(journal).includes(key), 'the journal gives a room link away')
+  await admin.click('#journal summary')
+  await says(admin, key.slice(0, 4).toUpperCase() + ' · ')
+  step('the admin sees who came and went, without names or links')
   for (const bad of [
     { maxUsers: 5 },
     { maxRooms: 0 },

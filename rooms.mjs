@@ -20,6 +20,7 @@ export function createRooms({
   admit = () => 0, // a close code refuses a new room
   onRoom = () => {}, // a room was made or its bans changed: what restore() needs to bring it back
   onDrop = () => {},
+  log = () => {}, // who came and went, without names or addresses; the code is the one on the empty place in the room
   staff = () => false, // the server's admin: visible to everyone as such, and needs no free seat
 }) {
 // the shield is taken out of everybody else's name, so a lookalike spelling does not pass for this
@@ -292,6 +293,8 @@ function join(s, key, token, proven) {
     iceServers,
   })
   room.members.add(s)
+  const note = (what) => log({ what, code: key.slice(0, 4).toUpperCase(), seat: s.seat, here: room.members.size, device: s.device })
+  note(s.rejoin ? 'back' : 'in')
   broadcast({ type: 'join', peer: s.info })
   if (room.lent?.token === token) {
     if (Date.now() - room.lent.at < 120000) room.controller = token
@@ -503,6 +506,7 @@ function join(s, key, token, proven) {
       if (type === 'diag' && diagnostics.has(m.what) && Date.now() - (s.lastDiag || 0) > 10000) {
         s.lastDiag = Date.now()
         console.warn(new Date().toISOString(), 'seat', s.seat, m.what)
+        note(m.what)
       }
       if (type === 'kick' && isHost() && typeof m.to === 'string') {
         const target = [...room.members].find((c) => c.id === m.to && c.token !== room.host)
@@ -563,6 +567,7 @@ function join(s, key, token, proven) {
   s.leave = () => {
     clearInterval(reset)
     if (!room.members.delete(s)) return
+    note('out')
     room.browser?.write({ action: 'release' })
     // stop encoding a format nobody has come back for; a phone that only dropped costs no restart
     setTimeout(() => {

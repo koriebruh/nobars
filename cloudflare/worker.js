@@ -56,6 +56,8 @@ function turnAway(code, headers) {
   server.close(code)
   return new Response(null, { status: 101, webSocket: client, headers })
 }
+// the kind of device only, for the log
+const device = (request) => /Android|iPhone|iPad|Windows|Macintosh|Linux/.exec(request.headers.get('User-Agent') || '')?.[0] || 'other'
 // an IPv6 subscriber holds a whole /64, so that is what counts as one address
 function addressKey(ip) {
   if (!ip.includes(':')) return ip
@@ -174,7 +176,9 @@ export class Hub {
   async load() {
     this.config = { ...defaults, ...(await this.ctx.storage.get('config')) }
     // written by an older version, it may lack a count
-    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...(await this.ctx.storage.get('usage')) }
+    const { journal = [], ...usage } = (await this.ctx.storage.get('usage')) || {}
+    this.journal = journal
+    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...usage }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -196,6 +200,10 @@ export class Hub {
       // rooms survive a restart of this object, so an invite link keeps working
       onRoom: (key, room) => this.ctx.storage.put('room:' + key, room),
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
+      // for the admin page: why did two people not meet? Kept in memory, written along with the usage.
+      log: (entry) => {
+        this.journal = [...this.journal, { at: Date.now(), ...entry }].slice(-60)
+      },
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
     const kept = []
@@ -222,19 +230,19 @@ export class Hub {
     return this.usage
   }
   save() {
-    return this.ctx.storage.put('usage', this.usage)
+    return this.ctx.storage.put('usage', { ...this.usage, journal: this.journal })
   }
   async fetch(request) {
     const { pathname } = new URL(request.url)
     if (++this.today().requests % 500 === 0) this.save()
-    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request))
+    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request), device(request))
   }
   // Durable Object requests used today, as Cloudflare counts them
   spent() {
     const usage = this.today()
     return usage.requests + Math.ceil(usage.messages / 20)
   }
-  join(ip) {
+  join(ip, device) {
     const usage = this.today(),
       config = this.config
     // an address is remembered only once let in, so refused strangers cannot grow the stored map
@@ -280,6 +288,7 @@ export class Hub {
         }
       },
     )
+    socket.device = device
     this.sockets.add(socket)
     // there is no protocol ping here: a page sends one every 12 seconds, or once a minute when hidden
     this.reaper ||= setInterval(() => {
@@ -313,6 +322,7 @@ export class Hub {
         bounds: numbers,
         usage: this.used(),
         quota,
+        journal: this.journal,
         rooms: [...this.hub.rooms].map(([key, room]) => ({
           id: id(key),
           title: room.title,
