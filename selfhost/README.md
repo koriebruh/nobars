@@ -60,6 +60,8 @@ journalctl --user -u nobars -o cat -n 20      # the host links: keep this output
 ./nobars --stop
 ```
 
+For another port add `--setenv=PORT=3300` after `--user`, and use `PORT=3300 ./nobars --stop`.
+
 `nohup` is not enough: the app stops when its terminal closes, on purpose. On most computers it also stops when you log out.
 
 ## Stopping

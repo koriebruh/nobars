@@ -160,7 +160,8 @@ try {
   assert.equal(code, 1)
   assert.match(says, /Port 32441 dipakai program lain/)
   silent.close()
-  for (const PORT of ['99999', '-1', '3.5']) assert.equal(spawnSync(bin, ['--status'], { env: { ...env, PORT } }).status, 2, PORT)
+  for (const HOME of ['', 'sini']) assert.equal(spawnSync(bin, ['--stop'], { env: { ...env, HOME } }).status, 2, 'HOME=' + HOME)
+  for (const PORT of ['99999', '-1', '3.5', '33oo', '0']) assert.equal(spawnSync(bin, ['--status'], { env: { ...env, PORT } }).status, 2, PORT)
   assert.match(execFileSync(bin, ['--help'], { env, encoding: 'utf8' }), /--status/)
 
   // ---- another one on its own port, killed the hard way: its note stays behind and fools nobody

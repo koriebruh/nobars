@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { fchmodSync, fstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
 import { getRawAsset } from 'node:sea'
 import { getCloudflared, openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
@@ -42,8 +42,10 @@ if (args.includes('--version')) {
   process.exit()
 }
 
-const port = Number(process.env.PORT) || 3200
+const port = Number(process.env.PORT || 3200)
 if (!Number.isInteger(port) || port < 1 || port > 65535) quit('PORT harus angka 1 sampai 65535.', 2)
+// a relative home would put our private files, and what --stop trusts, in whatever folder this runs from
+if (!isAbsolute(homedir())) quit('HOME harus berisi alamat folder lengkap, misalnya /home/nama.', 2)
 if (args.includes('--status')) {
   const [running, text] = await status(port)
   console.log(text)
