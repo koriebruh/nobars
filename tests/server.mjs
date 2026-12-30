@@ -34,6 +34,23 @@ try {
     return page
   }
 
+  // the way here is next to the button that makes a room, seen without scrolling
+  for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1366, 768], [1920, 1080]])
+    for (const colorScheme of ['light', 'dark']) {
+      const page = await open({ viewport: { width, height }, colorScheme, reducedMotion: 'reduce' })
+      await page.goto(base)
+      const link = page.getByRole('link', { name: 'Jalankan server sendiri' })
+      const box = await link.boundingBox()
+      assert.ok(box.y > 0 && box.y + box.height <= height, `${width}x${height}: the link to /server needs scrolling`)
+      if (shots) await page.screenshot({ path: `${shots}/atas-${width}-${colorScheme}.png` })
+      if (width === 360) {
+        await link.click()
+        await page.waitForURL('**/server')
+      }
+      await page.context().close()
+    }
+  step('the home page leads here from its first screen')
+
   // contrast of the text against the nearest background colour, by the formula of WCAG
   const faint = () => {
     const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
