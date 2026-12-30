@@ -33,7 +33,7 @@ const strips = {
 }
 const photos = ['friends', 'cat', 'peace', 'bear']
 
-const WIDTH = 220
+const WIDTH = 210
 const magick = (...args) => execFileSync('magick', args)
 // the picture fills the box, cut at the sides or below
 function shot(name, w, h) {
@@ -43,7 +43,7 @@ function shot(name, w, h) {
     '-background', background, '-flatten', '-resize', `${w}x${h}^`, '-gravity', 'north', '-extent', `${w}x${h}`, '-gravity', 'northwest', ')',
   ]
 }
-const save = ['-strip', '-define', 'webp:method=6', '-quality', '74']
+const save = ['-strip', '-define', 'webp:method=6', '-quality', '60']
 for (const [frame, names] of Object.entries(strips)) {
   const { width, height, slots } = layout[frame]
   if (slots.length !== names.length) throw Error(frame + ' needs ' + slots.length + ' pictures')
