@@ -21,6 +21,10 @@ const key = 'a1'.repeat(16)
     at = now + HOUR,
     m = at / MINUTE
   const parse = (s) => parseLink(s, now)
+  for (const tail of ['.', '),', '%20', '%20yuk', ' yuk sini', '%E2%80%A6', '\u200b', '&'])
+    assert.equal(parse('ab'.repeat(16) + tail)?.key, 'ab'.repeat(16), 'a link with ' + JSON.stringify(tail) + ' after it')
+  assert.equal(parse('AB'.repeat(16)).key, 'ab'.repeat(16))
+  for (const bad of ['ab'.repeat(15), 'ab'.repeat(16) + 'c', 'ab'.repeat(16) + '&at=', 'ab'.repeat(16) + '&server=.']) assert.equal(parse(bad), undefined, bad)
   const good = { key, host: '', server: '', at: 0 }
   assert.deepEqual(parse(key), good)
   assert.deepEqual(parse(`${key}&server=red-fox`), { ...good, server: 'red-fox' })
@@ -181,6 +185,15 @@ try {
   await bima.goto(base)
   await bima.goto(link + '&at=12') // the page reloads itself
   await bima.getByText('rusak atau terpotong').waitFor()
+  // a room made from here would be another one, with nobody in it
+  assert.equal(await bima.locator('#createRoom').isVisible(), false)
+  // what chat apps make of a link still leads to the same room
+  for (const sent of [link + '.', link + '%20yuk%20sini', link.replace('#', '%23'), link.replace(/#.*/, (key) => key.toUpperCase()) + ')']) {
+    await bima.goto('about:blank')
+    await bima.goto(sent)
+    await connected(bima)
+    await bima.waitForSelector('.tile.peer')
+  }
   await bima.context().close()
   await ayu.context().close()
   step('the admin is not asked; joining by link and a damaged link')
