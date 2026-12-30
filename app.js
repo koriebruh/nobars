@@ -1116,7 +1116,8 @@ let asked = !!waited,
 const tabId = randomId()
 // The room server's address does not open on every internet connection. After a try without any answer
 // the page takes the other way there (api/room.js), on its own address, and the two take turns.
-let detour = false
+let detour = false,
+  unreached = 0
 const hasDetour = NOBAR_CLOUD && !server
 let spare
 function seat(id) {
@@ -1339,9 +1340,16 @@ function connect() {
     web.disconnected()
     web.status({ active: false })
     if (done) return
-    if (hasDetour && !answered && e.code < 4000) {
-      detour = !detour
-      if (detour) return connect()
+    if (hasDetour && e.code < 4000) {
+      if (!answered) {
+        if (!detour) unreached++
+        detour = !detour
+        if (detour) {
+          clearTimeout(retry)
+          retry = setTimeout(connect) // a timer, so that reconnect() can take its place
+          return
+        }
+      } else if (unreached < 2) detour = false // it may have been one bad moment: the direct way has no time limit
     }
     if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
     if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')

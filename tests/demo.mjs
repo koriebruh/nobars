@@ -273,12 +273,17 @@ try {
     const phone = await context({ ...devices['Pixel 7'], blocked }),
       start = Date.now()
     const page = await open(phone, invitation)
+    // back from another app while the first try hangs: one new connection, not two
+    if (blocked === 'silent') await sleep(1000).then(() => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange'))))
     await page.waitForSelector('.tile.peer', { timeout: 15000 })
     console.log(`   ${blocked}: in the room after ${Date.now() - start} ms`)
     await page.fill('#message', 'lewat jalan lain ' + blocked)
     await page.press('#message', 'Enter')
     await says(host, 'lewat jalan lain ' + blocked)
     assert.equal(await page.locator('#offline').isVisible(), false)
+    if (blocked === 'silent') await sleep(9000) // the server drops a connection that says nothing after 8 s
+    assert.equal(await peers(page), 2)
+    assert.equal(detours, blocked === 'silent' ? 2 : 1)
     await phone.close()
     await until(async () => (await peers(host)) === 1, 'the phone is gone again')
   }
