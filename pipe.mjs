@@ -7,7 +7,9 @@ const most = 2000 // records in one message
 export const TEXT = 0,
   BINARY = 1,
   CLOSE = 2, // data: the code, as text
-  OPEN = 3
+  OPEN = 3,
+  MARK = 4 // data: a word the server sends back once it has read that far; for nobody in particular
+export const VISITORS = 12 // of one server
 
 const encoder = new TextEncoder(),
   decoder = new TextDecoder()
@@ -42,7 +44,7 @@ export function unpack(bytes) {
     at += 2 + 4 * ids.length
     const length = view.getUint32(at)
     at += 4
-    if (kind > OPEN || !ids.length || new Set(ids).size < ids.length || records.length >= most || at + length > bytes.length) throw Error('damaged message')
+    if (kind > MARK || !ids.length || ids.length > VISITORS || new Set(ids).size < ids.length || records.length >= most || at + length > bytes.length) throw Error('damaged message')
     const data = bytes.subarray(at, at + length)
     at += length
     records.push({ kind, ids, data: kind === BINARY ? data : decoder.decode(data) })

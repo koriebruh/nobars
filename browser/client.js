@@ -424,7 +424,7 @@ export function browserUI({ sync, send, notify, access, can, fullscreen, icon, p
   function acknowledge() {
     const now = performance.now()
     // through our own Worker each message counts against the free plan
-    if (thrifty ? now - ackedAt < 400 : received - confirmed < 65536 && now - ackedAt < 50) return
+    if (thrifty ? received - confirmed < 100000 && now - ackedAt < 400 : received - confirmed < 65536 && now - ackedAt < 50) return
     ackedAt = now
     send({ type: 'ack', bytes: (confirmed = received) })
   }

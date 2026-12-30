@@ -2,7 +2,7 @@
 // connection to our own Worker, and friends reach it there (cloudflare/worker.js, `pipe`).
 import { createHash, randomBytes } from 'node:crypto'
 import { WebSocket } from 'ws'
-import { BINARY, CLOSE, LARGEST, OPEN, TEXT, pack, unpack } from '../pipe.mjs'
+import { BINARY, CLOSE, LARGEST, MARK, OPEN, TEXT, VISITORS, pack, unpack } from '../pipe.mjs'
 
 const home = process.env.NOBAR_PIPE || 'wss://nobars.koriebruh.workers.dev' // changed by tests only
 delete process.env.NOBAR_PIPE
@@ -37,7 +37,7 @@ export function openPipe(port, web, changed) {
   }
   function push(kind, id, data) {
     // everybody in the room gets the same picture within the same moment
-    const twin = kind === BINARY && waiting.findLast((r) => r.kind === kind && r.ids.length < 200 && !r.ids.includes(id) && data.equals(r.data))
+    const twin = kind === BINARY && waiting.findLast((r) => r.kind === kind && r.ids.length < VISITORS && !r.ids.includes(id) && data.equals(r.data))
     // not past something newer for this visitor: order matters to the video decoder
     if (twin && !waiting.slice(waiting.indexOf(twin) + 1).some((r) => r.ids.includes(id))) twin.ids.push(id)
     else {
@@ -64,6 +64,7 @@ export function openPipe(port, web, changed) {
   }
   function receive({ kind, ids: [id], data }) {
     if (kind === OPEN) return arrive(id)
+    if (kind === MARK) return push(MARK, 0, data) // the Worker asks whether we still read
     const visitor = visitors.get(id)
     if (!visitor) return
     if (kind === CLOSE) {
