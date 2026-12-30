@@ -156,14 +156,22 @@ const serveo = async (port) => {
     KbdInteractiveAuthentication: 'yes',
     NumberOfPasswordPrompts: 1,
     ExitOnForwardFailure: 'yes',
-    ConnectTimeout: 15,
+    ConnectTimeout: 10,
     ServerAliveInterval: 15,
     ServerAliveCountMax: 3,
   }
   const args = ['-F', 'none', '-T', ...Object.entries(options).flatMap(([name, value]) => ['-o', `${name}=${value}`]), '-R', '80:127.0.0.1:' + port, 'nobars@serveo.net']
   const bin = windows ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe') : 'ssh'
   const address = /https:\/\/[a-z0-9-]+\.serveousercontent\.com/
-  const tunnel = await open(bin, args, { name: 'ssh', address, connected: address })
+  let tunnel
+  for (let tries = 1; !tunnel; tries++)
+    try {
+      tunnel = await open(bin, args, { name: 'ssh', address, connected: address })
+    } catch (error) {
+      if (tries === 3) throw error
+      console.log('Belum tersambung, mencoba lagi...')
+      await new Promise((done) => setTimeout(done, 3000))
+    }
   // its own page stands in front of the address for a browser, so people come in through the site
   return { ...tunnel, server: new URL(tunnel.origin).hostname.split('.')[0] + '.serveo', viaSite: true }
 }
