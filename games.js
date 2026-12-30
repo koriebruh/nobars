@@ -316,7 +316,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
   function invite() {
     return [
       art(about[g.game].art),
-      el('p', {}, el('strong', {}, invitation()), el('span', {}, ' · mode ' + modeNames[g.mode])),
+      el('p', {}, el('strong', {}, invitation()), el('span', { className: 'gameHow' }, ' mode ' + modeNames[g.mode])),
       button('join', 'primary', () => ((open = true), ask('join'), render()), 'Ikut main'),
       !open && button('later', 'secondary', () => ((declined = g.id), render()), 'Nanti dulu'),
     ]

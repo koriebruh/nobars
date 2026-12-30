@@ -58,6 +58,30 @@ try {
   for (const p of [a, people[1], people[3]]) await p.getByText('halo semua').waitFor()
   await a.screenshot({ path: shots + '/group-desktop.png' })
   await people[2].screenshot({ path: shots + '/group-phone.png' })
+  // the four of them play: every answer comes out with its face and name, on a card everybody can read
+  await a.click('#gameOpen')
+  await a.waitForTimeout(300)
+  await a.click('#games [data-key="start-kenal"]')
+  for (const p of people.slice(1)) await p.click('#games [data-key="join"]')
+  for (const p of people) await p.waitForSelector('#games [data-key="pick-0"]')
+  assert.equal(await a.locator('.gameSeats li').count(), 4)
+  await a.screenshot({ path: shots + '/group-game.png' })
+  await people[2].screenshot({ path: shots + '/group-game-phone.png' })
+  for (const [i, p] of people.entries()) await p.click(`#games [data-key="pick-${i % 2}"]`)
+  for (const p of people) await p.waitForFunction(() => document.querySelectorAll('.gameOption .gameWho').length === 4)
+  await a.waitForTimeout(500)
+  await a.screenshot({ path: shots + '/group-game-revealed.png' })
+  await people[2].screenshot({ path: shots + '/group-game-phone-revealed.png' })
+  const squeezed = await people[2].evaluate(() => {
+    const panel = document.querySelector('#games').getBoundingClientRect(),
+      next = document.querySelector('#games [data-key="next"]').getBoundingClientRect()
+    const small = [...document.querySelectorAll('.tile')].filter((t) => t.checkVisibility() && Math.min(t.getBoundingClientRect().width, t.getBoundingClientRect().height) < 60).length
+    return [small, next.bottom <= panel.bottom + 1, document.documentElement.scrollWidth <= innerWidth + 1]
+  })
+  assert.deepEqual(squeezed, [0, true, true], 'four people on a phone')
+  for (const p of people) await p.click('#games [data-key="minimise"]')
+  await people[2].waitForSelector('#message', { state: 'visible' })
+  console.log('four people play together')
   await a.locator('.peer .pin').nth(1).click({ force: true })
   await a.waitForTimeout(500)
   await a.screenshot({ path: shots + '/group-pinned.png' })

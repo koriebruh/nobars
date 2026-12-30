@@ -761,6 +761,7 @@ body:has(#chat.unread) #gameTabs .chat::after {
   justify-content: center;
   align-content: start;
   gap: 8px 14px;
+  width: 100%;
   height: 100cqh;
   padding: 2px;
   grid-template:
@@ -971,6 +972,9 @@ body.gaming.cinema #gameTabs {
     grid-column: span 1;
     aspect-ratio: 4 / 3;
   }
+  body.gaming:not(.lounge, .webmin) main .tile:not(.stage) :is(.avatar, .peerIcon) {
+    margin-bottom: 26px;
+  }
   body.gaming:is([data-count]) main aside {
     grid-column: 2 / -1;
     grid-row: calc(var(--rows) + 1) / -1;
@@ -1094,7 +1098,8 @@ body.gaming.cinema #gameTabs {
   /* on a low screen, and for a drawing, film and faces share one band */
   body.gaming:not(.lounge, .webmin, .cinema):is([data-count]):has(.gameSketch) main {
     grid-template-columns: minmax(0, 1.5fr) repeat(var(--n), minmax(0, 1fr));
-    grid-template-rows: clamp(68px, 12dvh, 190px) auto minmax(0, 1fr);
+    /* the sheet is as wide as the phone: what a tall one has left goes to the film */
+    grid-template-rows: clamp(68px, 12dvh + max(0px, 100dvh - 760px) * 0.8, 190px) auto minmax(0, 1fr);
   }
   body.gaming:not(.lounge, .webmin, .cinema):is([data-count]):has(.gameSketch) main .stage {
     grid-column: 1;
@@ -1142,11 +1147,17 @@ body.gaming.cinema #gameTabs {
     top: 2px;
     right: 2px;
     bottom: auto;
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     justify-content: center;
-    background: none;
-    filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
+    border-radius: 50%;
+  }
+  /* a finger may miss it by a little */
+  body.gaming main .tile:not(.stage) .expand::after {
+    content: '';
+    position: absolute;
+    inset: -4px -4px -12px -12px;
   }
   body.gaming main .tile:not(.stage) .sayangButton {
     left: 4px;
@@ -1158,9 +1169,11 @@ body.gaming.cinema #gameTabs {
   }
   @container (max-width: 110px) {
     body.gaming main .tile:not(.stage) .expand {
-      right: 0;
-      width: 24px;
-      padding: 0;
+      width: 22px;
+      height: 22px;
+    }
+    body.gaming main .tile:not(.stage) .expand::after {
+      inset: -4px -4px -6px -2px;
     }
     body.gaming main .tile:not(.stage) :is(.avatar, .peerIcon) {
       height: min(52%, 56cqw);
@@ -1367,7 +1380,7 @@ body.gaming.cinema #gameTabs {
     text-align: center;
   }
   .result > canvas {
-    width: min(210px, 60vw);
+    width: clamp(150px, 42cqh, 230px);
     height: auto;
   }
   .result > img {
@@ -1378,7 +1391,29 @@ body.gaming.cinema #gameTabs {
     justify-content: center;
   }
   #games .gameScore {
-    font-size: 26px;
+    font-size: 23px;
+  }
+  .gameHow {
+    display: block;
+  }
+  .gameSeats:has(li:nth-child(4)) {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 5px;
+  }
+  .gameSeats:has(li:nth-child(4)) li {
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1px 5px;
+    padding: 4px;
+    border-radius: 14px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .gameSeats:has(li:nth-child(4)) .gameName {
+    order: 1;
+    flex: 0 0 100%;
   }
   .gameOptions.three {
     grid-template-columns: minmax(0, 1fr);
@@ -1465,6 +1500,37 @@ body.gaming.cinema #gameTabs {
     grid-row: 1;
   }
 }
+@media (min-width: 851px) and (min-height: 501px) and (max-height: 720px) {
+  .gameOptions.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(100%, 860px);
+  }
+}
+@media (min-width: 851px) and (min-height: 501px) and (max-height: 640px) {
+  /* two rows of faces leave the game its height */
+  body.gaming:is([data-count='3'], [data-count='4'], [data-count='5']):not(.lounge, .webmin) main :is(.tile, #player):not(.stage) {
+    aspect-ratio: 2;
+  }
+  .gameAbout {
+    width: min(100%, 860px);
+    max-width: none;
+    min-height: 0;
+    padding: 4px 16px;
+  }
+  .gameAbout .gameFace {
+    width: 36px;
+    height: 36px;
+  }
+  .four .gameSlot {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  .four .gameWho {
+    min-width: 0;
+    max-width: 76px;
+    font-size: 12px;
+  }
+}
 /* on its side: the room on the left, the game or the chat on the right */
 @media (max-height: 500px) and (orientation: landscape) and (min-width: 640px) {
   body.gaming:is([data-count]) main,
@@ -1517,7 +1583,7 @@ body.gaming.cinema #gameTabs {
     grid-template: 'board feed' minmax(0, 1fr) 'board status' auto / auto minmax(0, 1fr);
   }
   .gameSketch.drawing {
-    --high: min(100cqh - 6px, (100cqw - 140px) * 0.75);
+    --high: min(100cqh - 6px, (100cqw - 160px) * 0.75);
     grid-template:
       'board tools' auto
       'board status' minmax(0, 1fr) / auto minmax(0, 1fr);
