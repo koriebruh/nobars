@@ -6,11 +6,27 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
+import { BINARY, CLOSE, TEXT, pack, unpack } from '../pipe.mjs'
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const event = (target, name) =>
   Promise.race([new Promise((done) => target.once(name, (...all) => done(all))), sleep(15000).then(() => assert.fail('no ' + name))])
 const step = (text) => console.log('ok', text)
+
+// ---- the message format
+const rows = [{ kind: TEXT, ids: [1], data: 'héllo' }, { kind: BINARY, ids: [2, 70000], data: Buffer.from([1, 2, 3]) }, { kind: CLOSE, ids: [3], data: '' }]
+assert.deepEqual(unpack(pack(rows)).map((r) => ({ ...r, data: Buffer.from(r.data) })), rows.map((r) => ({ ...r, data: Buffer.from(r.data) })))
+assert.deepEqual(unpack(new Uint8Array()), [])
+for (let cut = 1; cut < pack(rows).length; cut++) {
+  const part = pack(rows).subarray(0, cut)
+  try {
+    assert.ok(unpack(part).length < 3)
+  } catch (error) {
+    assert.ok(!(error instanceof assert.AssertionError), 'read past a cut')
+  }
+}
+assert.throws(() => unpack(new Uint8Array([9, 0, 0, 0, 0, 0])))
+step('messages are packed and unpacked, damaged ones refused')
 
 const port = process.env.PIPE_PORT || '8788',
   site = 'https://nobars.vercel.app',
@@ -54,6 +70,8 @@ try {
   }
   step('two visitors get in, and are heard')
 
+  // a page that reads repeats the Worker's word, and is not cut however much comes
+  for (const guest of guests) guest.on('message', (data, binary) => !binary && String(data).startsWith('{"type":"mark"') && guest.send(String(data)))
   const got = guests.map((guest) => {
     const list = []
     guest.on('message', (data, binary) => list.push(binary ? data : String(data)))
@@ -67,6 +85,7 @@ try {
     await sleep(16)
   }
   await sleep(600)
+  for (const list of got) while (list.some((data) => String(data).startsWith('{"type":"mark"'))) list.splice(list.findIndex((data) => String(data).startsWith('{"type":"mark"')), 1)
   assert.deepEqual(got[1], frames)
   assert.deepEqual(got[0], frames.flatMap((frame, n) => [frame, 'after ' + n]))
   step('pictures and text arrive whole and in order')
@@ -91,35 +110,33 @@ try {
   assert.equal((await event(visit(site, base + '/pipe/' + '0'.repeat(20)), 'close'))[0], 4014)
   assert.equal((await event(visit(site, base + '/pipe/nobody'), 'close'))[0], 1006)
   assert.equal((await event(new WebSocket(base + '/pipe').on('error', () => {}), 'close'))[0], 1006)
-  // knowing the public name lets nobody take its place, or fetch its visitors
-  const strange = (more) => new WebSocket(base + '/pipe', { headers: { 'X-Pipe-Secret': '7'.repeat(64), ...more } }).on('error', () => {})
-  const thief = strange()
+  // knowing the public name does not let anybody take its place
+  const thief = new WebSocket(base + '/pipe', { headers: { 'X-Pipe-Secret': pipe.server.slice(0, 20).padEnd(64, '0') } })
   await event(thief, 'message')
-  const told = []
-  thief.on('message', (data) => told.push(String(data)))
   let arrived = event(room, 'connection')
   let guest = visit()
   await arrived
-  assert.equal((await event(strange({ 'X-Pipe-Visitor': 'a'.repeat(16) }), 'close'))[0], 1006)
-  assert.deepEqual(told, [])
-  thief.send('hello')
+  // nor can another server send to our visitors
+  guest.on('message', () => assert.fail('a stranger got through'))
+  thief.send(pack([{ kind: TEXT, ids: [1, 2, 3, 4], data: 'x' }]))
+  await sleep(300)
+  thief.send(Buffer.from([1, 200]))
   assert.equal((await event(thief, 'close'))[0], 4008)
-  step('strangers, dead links and thieves are refused')
+  step('strangers, dead links, thieves and damaged messages are refused')
 
-  // the line breaks: who is in stays in, and the same link leads here again
-  let over = false
-  guest.on('close', () => assert.ok(over, 'a friend was thrown out'))
+  // the connection breaks: the same link leads here again
+  closed = event(guest, 'close')
   pipe.drop()
+  await closed
   for (let n = 0; said.at(-1) !== true || !said.includes(false); n++) {
     assert.ok(n < 100, 'it does not come back')
     await sleep(100)
   }
   arrived = event(room, 'connection')
-  visit()
+  guest = visit()
   await arrived
-  step('after a break the same link works again, and nobody was thrown out')
+  step('after a break the same link works again')
 
-  over = true
   closed = event(guest, 'close')
   pipe.stop()
   await closed

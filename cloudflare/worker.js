@@ -4,6 +4,7 @@
 // whatever reaches this file, refused or not, has already cost one.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createRooms } from '../rooms.mjs'
+import { BINARY, CLOSE, LARGEST, MARK, OPEN, TEXT, VISITORS, pack, unpack } from '../pipe.mjs'
 import { speeds } from '../media.js'
 import frames from '../public/booth/layout.json'
 
@@ -32,15 +33,26 @@ const limits = {
   connectsPerMinute: 30,
   knocksPerMinute: 60, // counted before the Durable Object, which each knock would cost a request
 }
-// Servers on people's own computers, reached through here when they have no address of their own. The server
-// keeps one quiet line to us, on which it hears of each visitor, and then fetches that visitor's socket.
-// Cloudflare joins the two sockets itself: what they say never passes through this code, whose memory a
-// shared browser would fill within minutes.
+// Servers on people's own computers, reached through here when they have no address of their own. All they
+// and their visitors send is counted apart, at most 25,000 requests a day: with the 55,000 of the demo rooms
+// at their usual settings that is where visitors stop (`quota`).
 const pipes = {
   open: 10,
   perAddress: 2,
-  waiting: 12, // visitors of one server that it has not fetched yet
-  patience: 10000, // ms it has to do so
+  messagesPerDay: 500_000,
+  messagesPerAddress: 350_000, // of the server, with all its visitors
+  messagesPerVisitor: 200_000, // of one address, so a visitor cannot use up the day of the server
+  // An object has 128 MB. Workers do not say what is still queued, so both sides confirm what they read (`mark`).
+  unread: 2e6, // bytes for one visitor; the server itself holds back at 400,000
+  unreadTogether: 8e6, // for one address with servers and all their visitors, those who left too
+  unreadEverywhere: 40e6, // for everybody
+  answer: 20000, // ms a server has to confirm
+  forget: 30000, // ms until the bytes of somebody who left are surely gone
+  mark: 600_000, // bytes until the next question
+  text: 64000, // bytes of one message of a visitor
+  // in ten seconds: messages and bytes
+  visitor: [600, 1e6],
+  server: [1500, 25e6],
 }
 // Whatever the settings say, visitors stop at `stop`: the rest of the quota is for the admin page.
 const quota = { requests: 100_000, stop: 80_000 }
@@ -185,7 +197,9 @@ export class Hub {
     this.recent = new Map() // per address: timestamps of what is rate limited
     this.limits = {}
     this.off = {}
-    this.pipes = new Map() // name: the line of a server, and its waiting visitors
+    this.pipes = new Map() // name: the connection of a server and its visitors
+    this.unread = 0 // bytes sent through pipes and not confirmed
+    this.owing = new Map() // the same per address of the server
     this.closed = new Map() // rooms the admin closed: the invite link must not reopen them at once
     ctx.blockConcurrencyWhile(() => this.load())
   }
@@ -194,7 +208,7 @@ export class Hub {
     // written by an older version, it may lack a count
     const { journal = [], ...usage } = (await this.ctx.storage.get('usage')) || {}
     this.journal = journal
-    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...usage }
+    this.usage = { connections: 0, messages: 0, piped: 0, requests: 0, by: {}, ...usage }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -242,7 +256,7 @@ export class Hub {
   }
   today() {
     const day = new Date().toISOString().slice(0, 10)
-    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, requests: 0, by: {} }
+    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, piped: 0, requests: 0, by: {} }
     return this.usage
   }
   save() {
@@ -253,67 +267,156 @@ export class Hub {
     if (++this.today().requests % 500 === 0) this.save()
     if (pathname.startsWith('/admin/')) return this.admin(request, pathname)
     const ip = address(request, this.env)
-    if (pathname === '/pipe') return this.pipe(ip, request.headers.get('X-Pipe-Secret'), request.headers.get('X-Pipe-Visitor'))
+    if (pathname === '/pipe') return this.pipe(ip, request.headers.get('X-Pipe-Secret'))
     return this.join(ip, device(request), pathname.split('/')[2])
   }
   // Durable Object requests used today, as Cloudflare counts them
   spent() {
     const usage = this.today()
-    return usage.requests + Math.ceil(usage.messages / 20)
+    return usage.requests + Math.ceil((usage.messages + usage.piped) / 20)
+  }
+  // a server says something every 20 seconds
+  dropSilent() {
+    for (const pipe of this.pipes.values()) if (Date.now() - pipe.seen > 90000) pipe.drop()
+  }
+  // What a server sends to one of its visitors. Every so often the page has to repeat a word it can only
+  // know by reading that far, so a page that does not read is cut however much it says.
+  deliver(pipe, socket, content) {
+    if (!this.owe(socket, content, pipe.ip)) return socket.close(1001)
+    socket.send(content)
+    if (socket.mark || socket.unread < pipes.mark) return
+    socket.mark = { word: JSON.stringify({ type: 'mark', n: randomBytes(8).toString('hex') }), size: socket.unread }
+    socket.send(socket.mark.word)
+  }
+  // Counts what is about to be sent as not confirmed. False, and not counted, when that is too much.
+  owe(reader, content, ip) {
+    const size = Buffer.byteLength(content) + 100,
+      owing = (this.owing.get(ip) || 0) + size
+    if (reader.unread + size > pipes.unread || owing > pipes.unreadTogether || this.unread + size > pipes.unreadEverywhere) return false
+    reader.unread += size
+    this.unread += size
+    this.owing.set(ip, owing)
+    return true
+  }
+  paid(reader, size, ip) {
+    reader.unread -= size
+    this.unread -= size
+    const owing = this.owing.get(ip) - size
+    if (owing) this.owing.set(ip, owing)
+    else this.owing.delete(ip)
+  }
+  // What was sent to somebody who left can still be waiting here.
+  forget(reader, ip) {
+    if (reader.unread) setTimeout(() => this.paid(reader, reader.unread, ip), pipes.forget)
+  }
+  // false when somebody says more than an honest page or server would
+  calm(speaker, size, [messages, bytes]) {
+    const now = Date.now()
+    if (now - (speaker.since || 0) > 10000) Object.assign(speaker, { since: now, said: 0, bytes: 0 })
+    speaker.bytes += size
+    return ++speaker.said <= messages && speaker.bytes <= bytes
+  }
+  // What a visitor says to the server. False when it is not to be passed on.
+  hears(pipe, socket, text) {
+    if (text === socket.mark?.word) {
+      this.paid(socket, socket.mark.size, pipe.ip)
+      socket.mark = null
+      return false
+    }
+    const size = Buffer.byteLength(text)
+    if (size <= pipes.text && this.calm(socket, size, pipes.visitor)) return true
+    socket.close(4008)
+    return false
+  }
+  // counts a message for a server; false when its share of the day is used up
+  piped(ip) {
+    const usage = this.today(),
+      by = (usage.by[ip] ||= { connections: 0, messages: 0 })
+    by.piped = (by.piped || 0) + 1
+    if (++usage.piped % 20000 === 0) this.save()
+    return !this.pipedOut(ip)
+  }
+  pipedOut(ip) {
+    const usage = this.today()
+    return usage.piped >= pipes.messagesPerDay || (usage.by[ip]?.piped || 0) >= pipes.messagesPerAddress || this.spent() >= quota.stop
   }
   // A server on somebody's own computer. Its name follows from a secret, so nobody else can take it.
-  pipe(ip, secret, visitor) {
+  pipe(ip, secret) {
     const name = digest(secret).toString('hex').slice(0, 20)
-    if (visitor) {
-      const waiting = this.pipes.get(name)?.waiting,
-        socket = waiting?.get(visitor)
-      if (!socket) return new Response('Not found', { status: 404 })
-      waiting.delete(visitor)
-      return new Response(null, { status: 101, webSocket: socket })
-    }
-    if (this.spent() >= quota.stop) return turnAway(4012)
+    if (this.pipedOut(ip)) return turnAway(4012)
     this.pipes.get(name)?.drop()
     this.dropSilent()
     const mine = [...this.pipes.values()].filter((pipe) => pipe.ip === ip).length
     if (this.pipes.size >= pipes.open || mine >= pipes.perAddress || !allow(this.recent, 'pipe ' + ip, 60000, 10)) return turnAway(4008)
     const [client, server] = Object.values(new WebSocketPair())
     server.accept()
+    server.binaryType = 'arraybuffer'
     const pipe = {
       ip,
       seen: Date.now(),
-      waiting: new Map(),
-      tell: (id) => server.send(id),
+      unread: 0, // bytes it has not confirmed
+      visitors: new Map(),
+      next: 0,
+      tell: (kind, id, data = '') => {
+        if (this.pipes.get(name) !== pipe) return // closed, and accounted for
+        const message = pack([{ kind, ids: [id], data }])
+        // that somebody came or left is always told: it is small, and the server would keep a ghost
+        if (!this.owe(pipe, message, ip) && kind === TEXT) {
+          // the server stopped reading, or visitors say more than it can take: then who speaks now goes
+          if (Date.now() - pipe.mark?.at > pipes.answer) pipe.drop()
+          else pipe.visitors.get(id)?.close(4008)
+          return
+        }
+        try {
+          server.send(message)
+          if (pipe.mark || pipe.unread < pipes.mark) return
+          pipe.mark = { word: randomBytes(8).toString('hex'), size: pipe.unread, at: Date.now() }
+          server.send(pack([{ kind: MARK, ids: [0], data: pipe.mark.word }]))
+        } catch {
+          pipe.drop()
+        }
+      },
       drop: (code = 1001) => {
         if (this.pipes.get(name) !== pipe) return
         this.pipes.delete(name)
-        for (const id of [...pipe.waiting.keys()]) pipe.refuse(id)
+        this.forget(pipe, ip)
+        for (const socket of [...pipe.visitors.values()]) socket.close(1001)
         try {
           server.close(code)
         } catch {}
-      },
-      refuse: (id) => {
-        const socket = pipe.waiting.get(id)
-        if (!socket) return
-        pipe.waiting.delete(id)
-        socket.accept()
-        socket.close(4014)
+        this.save()
       },
     }
     this.pipes.set(name, pipe)
-    // it says an empty word every 20 seconds, and nothing else
     server.addEventListener('message', ({ data }) => {
-      this.today().messages++
-      if (data !== '' || Date.now() - pipe.seen < 5000) return pipe.drop(4008)
+      if (this.pipes.get(name) !== pipe) return
       pipe.seen = Date.now()
+      if (!this.piped(ip)) return pipe.drop(4012)
+      if (typeof data === 'string' || data.byteLength > LARGEST || !this.calm(pipe, data.byteLength, pipes.server)) return pipe.drop(4008)
+      try {
+        for (const { kind, ids, data: content } of unpack(new Uint8Array(data))) {
+          if (kind === MARK) {
+            if (content !== pipe.mark?.word) continue
+            this.paid(pipe, pipe.mark.size, ip)
+            pipe.mark = null
+            continue
+          }
+          for (const id of ids) {
+            const socket = pipe.visitors.get(id)
+            if (!socket) continue
+            if (kind === CLOSE) socket.close(+content >= 3000 && +content < 5000 ? +content : 1001)
+            else if (kind === TEXT || kind === BINARY) this.deliver(pipe, socket, content)
+          }
+        }
+      } catch {
+        pipe.drop(4008)
+      }
     })
     const gone = () => pipe.drop()
     server.addEventListener('close', gone)
     server.addEventListener('error', gone)
-    server.send('') // friends can come in
+    server.send(new Uint8Array()) // friends can come in
     return new Response(null, { status: 101, webSocket: client })
-  }
-  dropSilent() {
-    for (const pipe of this.pipes.values()) if (Date.now() - pipe.seen > 60000) pipe.drop()
   }
   join(ip, device, name) {
     const usage = this.today(),
@@ -330,30 +433,29 @@ export class Hub {
       return turnAway(4012)
     if (
       [...this.sockets].filter((s) => s.ip === ip).length >= limits.socketsPerAddress ||
-      this.sockets.size >= this.limits.rooms * this.limits.users + 8 ||
+      this.sockets.size >= this.limits.rooms * this.limits.users + 8 + pipes.open * VISITORS ||
       !allow(this.recent, 'connect ' + ip, 60000, limits.connectsPerMinute)
     )
       return turnAway(4008)
     this.dropSilent()
     const pipe = this.pipes.get(name)
     if (name && !pipe) return turnAway(4014)
-    if (pipe?.waiting.size >= pipes.waiting) return turnAway(4008)
+    if (pipe?.visitors.size >= VISITORS) return turnAway(4002)
     const [client, server] = Object.values(new WebSocketPair())
+    server.accept()
     usage.by[ip] = mine
     mine.connections++
     if (++usage.connections % 20 === 0) this.save()
-    if (pipe) {
-      const id = randomBytes(8).toString('hex')
-      pipe.waiting.set(id, server)
-      setTimeout(() => pipe.refuse(id), pipes.patience)
-      pipe.tell(id)
-      return new Response(null, { status: 101, webSocket: client })
-    }
-    server.accept()
     const socket = new Socket(
       server,
       ip,
       () => {
+        // counted for the server it visits, not against the demo rooms
+        if (pipe) {
+          const by = (this.today().by[ip] ||= { connections: 0, messages: 0 })
+          by.visited = (by.visited || 0) + 1
+          return by.visited <= pipes.messagesPerVisitor && this.piped(pipe.ip)
+        }
         const usage = this.today()
         const mine = (usage.by[ip] ||= { connections: 0, messages: 0 })
         if (++usage.messages % 2000 === 0) this.save()
@@ -378,7 +480,17 @@ export class Hub {
     this.reaper ||= setInterval(() => {
       for (const s of this.sockets) if (Date.now() - s.seen > 90000) s.close(1000)
     }, 30000)
-    this.hub.accept(socket)
+    if (pipe) {
+      const id = ++pipe.next
+      pipe.visitors.set(id, socket)
+      Object.assign(socket, { unread: 0, mark: null })
+      socket.on('message', (text) => this.hears(pipe, socket, text) && pipe.tell(TEXT, id, text))
+      socket.on('close', () => {
+        this.forget(socket, pipe.ip)
+        if (pipe.visitors.delete(id)) pipe.tell(CLOSE, id)
+      })
+      pipe.tell(OPEN, id)
+    } else this.hub.accept(socket)
     return new Response(null, { status: 101, webSocket: client })
   }
   // today's usage under the name of the setting that limits it; of the addresses only the busiest
@@ -488,12 +600,7 @@ async function route(request, env) {
     if (!isAdmin(env, request))
       return new Response('{"error":"Kunci admin salah"}', { status: 401, headers: cors(env, request.headers.get('Origin')) })
   } else if (pathname === '/pipe') {
-    const { headers } = request
-    if (
-      headers.get('Upgrade') !== 'websocket' ||
-      !/^[a-f0-9]{64}$/.test(headers.get('X-Pipe-Secret')) ||
-      !/^([a-f0-9]{16})?$/.test(headers.get('X-Pipe-Visitor') || '')
-    )
+    if (request.headers.get('Upgrade') !== 'websocket' || !/^[a-f0-9]{64}$/.test(request.headers.get('X-Pipe-Secret')))
       return new Response('Not found', { status: 404 })
   } else if (pathname !== '/room' && !/^\/pipe\/[a-f0-9]{20}$/.test(pathname))
     return page(env, 404, '404.svg', 'Filmnya nggak ketemu', 'Halaman yang kamu cari tidak ada di server ini.')
