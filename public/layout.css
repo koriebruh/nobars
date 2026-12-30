@@ -637,21 +637,27 @@ body.lounge .peerIcon {
     display: none;
   }
 }
-/* what an empty chat says goes away piece by piece: never cut off half way through a line */
+/* What an empty chat says goes away piece by piece, never cut off half way through a line.
+   The button goes last: with nothing playing it is the first thing to press. */
 #messages {
   container: chat / size;
 }
-@container chat (max-height: 250px) {
-  #welcome :is(svg, button) {
+@container chat (max-height: 215px) {
+  #welcome svg {
     display: none;
   }
 }
-@container chat (max-height: 100px) {
+@container chat (max-height: 90px) {
   #welcome p {
     display: none;
   }
 }
-@container chat (max-height: 56px) {
+@container chat (max-height: 62px) {
+  #welcome strong {
+    display: none;
+  }
+}
+@container chat (max-height: 36px) {
   #welcome {
     display: none;
   }
