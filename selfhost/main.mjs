@@ -6,7 +6,7 @@ import { fchmodSync, fstatSync, mkdtempSync, readSync, rmSync, writeFileSync } f
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { getRawAsset } from 'node:sea'
-import { getCloudflared, openTunnel } from './cloudflared.mjs'
+import { openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
 import { browserImage, command, status, stop, windows, writeStatus } from './status.mjs'
 
@@ -108,9 +108,11 @@ delete process.env.NOBAR_HOST_KEY
 
 let link = `http://localhost:${port}`
 if (!local) {
-  const bin = await getCloudflared()
-  console.log('Membuka tunnel Cloudflare...')
-  tunnel = await openTunnel(bin, port)
+  // an answer to the question whether the address leads here; server.mjs takes over after it
+  const early = (req, res) => res.writeHead(503).end()
+  server.on('request', early)
+  tunnel = await openTunnel(port)
+  server.off('request', early)
   const key = randomBytes(32).toString('hex')
   process.env.NOBAR_PUBLIC_ORIGIN = tunnel.origin
   process.env.NOBAR_WEB_ORIGIN = web
@@ -125,7 +127,7 @@ if (!local) {
     })
   tunnel.ended.then(() => {
     if (stopping) return
-    const why = "Tunnel Cloudflare terputus. Jalankan lagi Nobar's untuk mendapat link baru."
+    const why = "Link internetnya terputus. Jalankan lagi Nobar's untuk mendapat link baru."
     if (windows) quit(why)
     console.error(why)
     process.kill(process.pid, 'SIGTERM') // server.mjs closes the shared browser first
@@ -157,11 +159,9 @@ else {
   // `./nobars > log` makes a file everybody on this computer may read
   const out = fstatSync(1)
   if (!windows && out.isFile() && out.mode & 0o077) fchmodSync(1, 0o600)
-  console.log(`\nLink host, RAHASIA, buka sendiri:\n\n  ${link}\n`)
-  if (web) {
-    const server = new URL(tunnel.origin).hostname.split('.')[0]
-    console.log(`Atau lewat ${web} (pilih salah satu, sama rahasianya):\n\n  ${link.replace(tunnel.origin, web)}&server=${server}\n`)
-  }
+  const viaSite = web && `${link.replace(tunnel.origin, web)}&server=${tunnel.server}`
+  console.log(`\nLink host, RAHASIA, buka sendiri:\n\n  ${tunnel.viaSite && web ? viaSite : link}\n`)
+  if (web && !tunnel.viaSite) console.log(`Atau lewat ${web} (pilih salah satu, sama rahasianya):\n\n  ${viaSite}\n`)
   console.log('Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.')
 }
 console.log(windows ? 'Matikan dengan Ctrl+C, atau tutup jendela ini.' : 'Matikan dengan Ctrl+C.')

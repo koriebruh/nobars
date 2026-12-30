@@ -1,5 +1,5 @@
 import { directSource } from './media'
-import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink } from './lobby'
+import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink, serverHost } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
 import { createSayang, reactions } from './sayang'
@@ -1163,7 +1163,7 @@ function connect() {
   online(false)
   unanswered = 0
   const backend = server
-    ? 'wss://' + server + '.trycloudflare.com'
+    ? 'wss://' + serverHost(server)
     : (!detour && NOBAR_BACKEND) || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
   ws = new WebSocket(backend + (detour ? '/api/room' : '/room'))
   let answered = false

@@ -10,8 +10,8 @@ export const randomId = () =>
 const parts = {
   key: /^([a-f0-9]{32})$/i,
   host: /^host=([a-f0-9]{64})$/,
-  // the room lives on somebody's own computer, behind a quick tunnel of this name
-  server: /^server=([a-z0-9-]{1,63})$/,
+  // the room lives on somebody's own computer, behind a tunnel of this name (serverHost)
+  server: /^server=([a-z0-9-]{1,63}(?:\.serveo)?)$/,
   at: /^at=([0-9]{8})$/, // when a scheduled room starts, in minutes since 1970
 }
 // What follows the # of a link, in any order. Undefined when a part we know is damaged or there twice:
@@ -31,6 +31,9 @@ export function parseLink(fragment, now = Date.now()) {
   if (at > now + 366 * DAY) return
   return { ...link, at }
 }
+// only these two services: a link must not send anybody to a server of its own choice
+export const serverHost = (server) =>
+  server.endsWith('.serveo') ? server.slice(0, -7) + '.serveousercontent.com' : server + '.trycloudflare.com'
 export const roomLink = ({ key, server, at }, origin = location.origin) =>
   origin + '/#' + key + (at ? '&at=' + at / 60000 : '') + (server ? '&server=' + server : '')
 
