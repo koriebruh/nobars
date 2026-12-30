@@ -1113,6 +1113,15 @@ body.landing {
   }
 }
 @media (max-width: 560px) {
+  /* a small sofa: a thinner rim, and the note in two lines above the bear */
+  :where(#home) .sofa {
+    filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+  }
+  :where(#home) .scrap {
+    right: -24%;
+    top: -38px;
+    max-width: 136px;
+  }
   #lobby {
     --plan: 116px;
   }
@@ -1152,5 +1161,15 @@ body.landing {
   #home *::after {
     animation: none;
     transition: none;
+  }
+}
+@media (max-width: 350px) {
+  #home .enter .secondary {
+    gap: 4px;
+    font-size: 14px;
+  }
+  #home .enter button svg.lucide {
+    width: 17px;
+    height: 17px;
   }
 }
