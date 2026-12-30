@@ -120,7 +120,6 @@ export function openPipe(port, web, changed) {
       })
       mine.on('close', (code) => {
         clearInterval(beat)
-        if (process.env.NOBAR_DEBUG) console.log(new Date().toISOString(), 'pipe closed', code, why, 'heard', Date.now() - heard, 'ms ago, waiting', mine.bufferedAmount, 'visitors', visitors.size)
         clearTimeout(timer)
         timer = undefined
         waiting = []
