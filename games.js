@@ -4,11 +4,11 @@ import { createPad, paint } from './sketchpad'
 import { sheet, colors, widths } from './sketch'
 
 const about = {
-  pilih: { title: 'This or That', art: 'heart', text: 'Pilih diam-diam, buka bareng. Seberapa sehati kalian?' },
-  kenal: { title: 'Seberapa kenal kamu', art: 'star', text: 'Satu jawab tentang dirinya, yang lain menebak.' },
-  berani: { title: 'Truth or Dare', art: 'ticket', text: 'Jujur atau tantangan? Boleh ganti kartu kapan saja.' },
-  cerita: { title: 'Deep talk', art: 'icon-chat', text: 'Dari yang ringan sampai yang dalam, satu kartu tiap kali.' },
-  gambar: { title: 'Tebak gambar', art: 'sparkles', text: 'Satu menggambar, yang lain menebak. Waktunya 75 detik.' },
+  pilih: { title: 'This or That', art: 'heart', text: 'Jangan bilang dulu. Pilihan kita sama nggak, ya?' },
+  kenal: { title: 'Seberapa kenal kamu', art: 'star', text: 'Aku jawab, kamu tebak. Terus gantian.' },
+  berani: { title: 'Truth or Dare', art: 'ticket', text: 'Jujur atau tantangan? Mau ganti kartu juga boleh.' },
+  cerita: { title: 'Deep talk', art: 'icon-chat', text: 'Satu kartu, gantian cerita. Mau mulai dari yang receh?' },
+  gambar: { title: 'Tebak gambar', art: 'sparkles', text: 'Aku gambar, kamu tebak. Cuma punya 75 detik!' },
 }
 const modeNames = { pasangan: 'Pasangan', teman: 'Teman' }
 // where the panel takes the place of the chat; the same words as in games.css
@@ -103,7 +103,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     const others = g.players.filter((p) => !p.away)
     const row = []
     if (gone.length && !g.revealed) {
-      row.push(el('p', {}, names(gone) + ' terputus. Ditunggu sebentar, ya.'))
+      row.push(el('p', {}, names(gone) + ' terputus. Kita tunggu bentar, ya.'))
       const stuck = gone.some((p) => p.uid === g.turn?.uid && !p.done)
       if (others.length > 1 && (stuck || others.every((p) => p.done))) row.push(button('next', 'secondary', () => ask('next'), 'Lanjut dulu'))
     }
@@ -113,7 +113,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
   // --- Tebak gambar. While somebody draws or types, only the lines that change are replaced (refresh).
   const pad = createPad({
     send: (step, ops) => send({ type: 'game', do: 'draw', id: g?.id, step, ops }),
-    full: () => notify('Kertasnya penuh. Hapus sedikit dulu, ya.'),
+    full: () => notify('Kertasnya penuh. Hapus dikit dulu, ya.'),
   })
   const feed = el('ol', { className: 'gameFeed', role: 'log', ariaLabel: 'Tebakan' }),
     status = el('div', { className: 'gameActions' }),
@@ -128,7 +128,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     e.preventDefault()
     const text = guess.value.trim()
     if (!text) return
-    if (lacks('chat')) return notify('Chat lagi dimatikan admin, jadi belum bisa menebak.')
+    if (lacks('chat')) return notify('Admin matiin chat, jadi belum bisa nebak.')
     if (!ask('guess', { text })) return
     guess.value = ''
     tried = text
@@ -181,7 +181,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
       heard = said.n
       const own = said.uid === g.me,
         who = own ? 'Kamu' : people().find((p) => p.uid === said.uid)?.name || said.name
-      const verdict = { right: 'benar! 🎉', close: 'hampir!' }[said.verdict]
+      const verdict = { right: 'bener! 🎉', close: 'hampir!' }[said.verdict]
       feed.append(el('li', { className: said.verdict }, el('b', {}, who), ' ', said.text, said.text && verdict && ' · ', verdict))
     }
     while (feed.children.length > 30) feed.firstChild.remove()
@@ -196,8 +196,8 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     status.replaceChildren(
       ...[
         g.revealed
-          ? el('p', { className: 'verdict' }, winners.length ? `${names(winners)} berhasil menebak! 💜` : 'Belum ketebak, tapi gambarnya juara!')
-          : got && el('p', { className: 'verdict' }, 'Kamu benar! 🎉'),
+          ? el('p', { className: 'verdict' }, winners.length ? `${names(winners)} nebaknya bener! 💜` : 'Nggak ada yang nebak bener!')
+          : got && el('p', { className: 'verdict' }, 'Kamu bener! 🎉'),
         waiting(),
         g.revealed && nextButton(g.round === g.total ? 'Lihat galeri' : 'Lanjut'),
         !g.revealed && myTurn() && button('next', 'secondary', () => ask('next'), 'Buka jawabannya'),
@@ -210,10 +210,10 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     if (!g.sheet)
       return [
         !myTurn() && face(g.turn, 'big'),
-        asking(myTurn() ? 'Kamu mau gambar apa?' : `${drawer()} lagi milih yang mau digambar…`),
+        asking(myTurn() ? 'Mau gambar yang mana?' : `${drawer()} lagi milih kata…`),
         myTurn() &&
           el('div', { className: 'gameOptions three', role: 'group', ariaLabel: 'Pilihan kata' }, g.words.map((word, choice) => button('pick-' + choice, 'gameOption', () => ask('pick', { choice }), word))),
-        el('div', { className: 'gameActions' }, !myTurn() && el('p', {}, 'Siap-siap menebak!'), waiting()),
+        el('div', { className: 'gameActions' }, !myTurn() && el('p', {}, 'Siap nebak?'), waiting()),
       ]
     heard = 0
     feed.replaceChildren()
@@ -302,17 +302,17 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
           .filter(([key]) => key !== 'gambar' || !lacks('drawing'))
           .map(([key, { title, art: picture, text }]) => {
             const shut = key === 'gambar' && lacks('chat')
-            const start = () => (shut ? notify('Tebak gambar butuh chat, yang lagi dimatikan admin.') : ask('start', { game: key, mode }))
-            const b = button('start-' + key, 'gameCard', start, art(picture), el('strong', {}, title), el('span', {}, shut ? 'Butuh chat, yang lagi dimatikan admin.' : text))
+            const start = () => (shut ? notify('Tebak gambar perlu chat. Admin lagi matiin chat.') : ask('start', { game: key, mode }))
+            const b = button('start-' + key, 'gameCard', start, art(picture), el('strong', {}, title), el('span', {}, shut ? 'Perlu chat. Admin lagi matiin chat.' : text))
             if (shut) b.setAttribute('aria-disabled', 'true')
             return b
           }),
       ),
-      !people().length && el('p', {}, 'Belum ada teman di sini. Undang dulu, mainnya minimal berdua.'),
+      !people().length && el('p', {}, 'Masih sendirian. Ajak teman dulu, mainnya minimal berdua.'),
     ]
   }
   const invitation = () =>
-    `${names(g.players.filter((p) => !p.away))} ${g.phase === 'lobby' ? 'ngajak' : 'lagi'} main ${about[g.game].title}`
+    `${names(g.players.filter((p) => !p.away))} ${g.phase === 'lobby' ? 'ngajak kamu' : 'lagi'} main ${about[g.game].title}`
   function invite() {
     return [
       art(about[g.game].art),
@@ -325,7 +325,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     const ready = g.players.filter((p) => !p.away).length > 1
     return [
       art(about[g.game].art),
-      asking(ready ? 'Udah bisa mulai!' : people().length ? 'Undangan terkirim. Nunggu temanmu ikut…' : 'Ruangnya masih sepi. Undang teman, nanti dia langsung diajak.'),
+      asking(ready ? 'Mulai sekarang, yuk?' : people().length ? 'Udah diajak. Nunggu yang mau ikut…' : 'Ajak teman ke sini. Begitu masuk, dia langsung diajak main.'),
       seats(),
       el('div', { className: 'gameActions' }, ready && button('begin', 'primary', () => ask('begin'), 'Mulai sekarang')),
     ]
@@ -356,22 +356,22 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     )
   }
   const verdicts = {
-    pilih: () => (g.matched ? 'Sehati! 💜' : g.players.length > 2 ? 'Beda-beda, jadi seru!' : 'Beda selera, saling melengkapi!'),
+    pilih: () => (g.matched ? 'Sama! 💜' : g.players.length > 2 ? 'Nggak semuanya sama!' : 'Oh, kamu pilih yang itu?'),
     kenal() {
       const right = g.players.filter((p) => p.uid !== g.turn.uid && p.pick !== undefined && p.pick === g.answer)
-      return right.length ? `${names(right)} tepat! Kenal banget 💜` : 'Belum tepat. Jadi tahu hal baru!'
+      return right.length ? `${names(right)} bener! Kok tahu? 💜` : 'Nggak ada yang kena!'
     },
   }
   // the server's text with the person it is about filled in
   const aboutTurn = () => g.card.text.replace('{}', () => turnName()) // a function: a name may hold $&
   const myTurn = () => g.turn?.uid === g.me
-  const question = () => (g.game === 'pilih' ? 'Kamu tim mana?' : aboutTurn())
+  const question = () => (g.game === 'pilih' ? 'Kamu pilih mana?' : aboutTurn())
   const hint = () =>
-    g.game === 'pilih' ? 'Pilih diam-diam, nanti dibuka bareng.' : myTurn() ? 'Ini tentang kamu. Jawab jujur, yang lain lagi menebak.' : `Tebak jawaban ${nameOf(g.turn)}.`
+    g.game === 'pilih' ? 'Jangan bocorin dulu. Kita buka bareng.' : myTurn() ? 'Jawab jujur, ya. Yang lain lagi nebak jawabanmu.' : `Kalau ${nameOf(g.turn)} pilih yang mana, ya?`
   function secretRound() {
     const done = g.mine !== undefined
     const left = g.players.filter((p) => !p.done && !p.away && p.uid !== g.me)
-    const status = g.revealed ? verdicts[g.game]() : done ? (left.length ? `Nunggu ${names(left)}…` : 'Sebentar…') : hint()
+    const status = g.revealed ? verdicts[g.game]() : done ? (left.length ? `Tinggal ${names(left)}…` : 'Bentar…') : hint()
     return [
       g.game === 'kenal' ? el('div', { className: 'gamePaper gameAbout' }, face(g.turn, 'big'), asking(question())) : asking(question()),
       options(),
@@ -393,7 +393,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
               ['Jujur', 'Tantangan'].map((text, choice) => button('pick-' + choice, 'gameOption gameDeck ' + text.toLowerCase(), () => ask('pick', { choice }), sign(text.toLowerCase()), el('span', {}, text))),
             )
           : el('div', { className: 'gameFan', ariaHidden: 'true' }, el('i', { className: 'jujur' }, sign('jujur')), el('i', { className: 'tantangan' }, sign('tantangan'))),
-        el('div', { className: 'gameActions' }, el('p', {}, myTurn() ? 'Pilih yang kamu mau.' : 'Lagi milih: jujur atau tantangan?'), waiting()),
+        el('div', { className: 'gameActions' }, el('p', {}, myTurn() ? 'Berani pilih yang mana?' : 'Bakal pilih yang mana, ya?'), waiting()),
       ]
     const jujur = g.card.deck === 'jujur'
     return [
@@ -426,19 +426,19 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
       el(
         'div',
         { className: 'gameActions' },
-        el('p', {}, `Mulai dari ${turnName()}, lalu gantian. Boleh lewat, kok.`),
+        el('p', {}, `Giliran ${turnName()} dulu, terus gantian. Boleh lewat.`),
         nextButton('Kartu berikutnya'),
       ),
     ]
   }
 
   const share = () => (g.score.of ? g.score.hit / g.score.of : 0)
-  const headline = () => `${g.score.hit}/${g.score.of} ` + { pilih: 'sehati', kenal: 'tebakan tepat', gambar: 'gambar ketebak' }[g.game]
+  const headline = () => `${g.score.hit}/${g.score.of} ` + { pilih: 'jawaban sama', kenal: 'tebakan bener', gambar: 'gambar ketebak' }[g.game]
   const scores = () => el('ul', { className: 'gameSeats' }, g.players.filter((p) => p.of).map((p) => el('li', {}, person(p, el('strong', {}, ` ${p.right}/${p.of}`)))))
   const comment = () =>
     g.game === 'kenal'
-      ? share() >= 0.8 ? 'Hafal luar dalam!' : share() >= 0.5 ? 'Lumayan kenal, sisanya bikin penasaran.' : 'Masih banyak cerita yang bisa dibagi.'
-    : share() >= 0.8 ? 'Jangan-jangan kalian satu otak.' : share() >= 0.5 ? 'Kompaknya pas, bedanya bikin seru.' : 'Beda terus, tapi tetap nongkrong bareng.'
+      ? share() >= 0.8 ? 'Hafal banget, ya?' : share() >= 0.5 ? 'Yang meleset tadi gara-gara apa?' : 'Kayaknya perlu kenalan lagi.'
+    : share() >= 0.8 ? 'Siapa yang nyontek, nih?' : share() >= 0.5 ? 'Tadi bedanya di mana aja, sih?' : 'Untung nggak lagi milih tempat makan.'
   // the picture is drawn on this device from the text of the result, and goes nowhere by itself
   function line(ctx, text, y, font, color, max = 860, x = 540) {
     ctx.font = font
@@ -468,11 +468,11 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     const [ctx] = await Promise.all([background(canvas), hero.decode().catch(() => {})])
     line(ctx, about[g.game].title, 180, '54px CherryBomb', '#7152fc')
     if (hero.naturalWidth) ctx.drawImage(hero, 170, 225, 740, (740 * hero.naturalHeight) / hero.naturalWidth)
-    line(ctx, 'Kalian', 830, '64px CherryBomb', '#31194e')
+    line(ctx, 'Skor kita', 830, '64px CherryBomb', '#31194e')
     line(ctx, headline(), 950, '118px CherryBomb', '#e8457c')
     line(ctx, comment(), 1015, '600 36px Grandstander', '#5b4778')
     line(ctx, g.players.map((p) => (p.uid === g.me ? myName() : nameOf(p))).join(' & '), 1090, '700 44px Grandstander', '#31194e')
-    if (g.same?.length) line(ctx, 'Kompak: ' + g.same.join('  ·  '), 1165, '600 32px Grandstander', '#5b4778')
+    if (g.same?.length) line(ctx, 'Sama-sama pilih: ' + g.same.join('  ·  '), 1165, '600 32px Grandstander', '#5b4778')
     line(ctx, "Nobar's", 1245, '44px CherryBomb', '#7152fc')
   }
   function goodbye() {
@@ -481,8 +481,8 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
       el(
         'div',
         { className: 'gameResult' },
-        el('p', { className: 'gameScore' }, g.game === 'berani' ? 'Kalian berani semua!' : 'Makasih udah cerita'),
-        el('p', {}, `${g.cards} kartu kalian buka bareng.`),
+        el('p', { className: 'gameScore' }, g.game === 'berani' ? 'Tadi siapa yang deg-degan?' : 'Udah segini aja dulu, ya?'),
+        el('p', {}, `Kita udah buka ${g.cards} kartu.`),
         el('div', { className: 'gameActions' }, again(true), other()),
       ),
     ]
@@ -503,7 +503,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
   function result() {
     if (g.game === 'gambar') return exhibition()
     if (!g.score.of) return goodbye()
-    const canvas = el('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `Kartu hasil: kalian ${headline()}` })
+    const canvas = el('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `Skor kita: ${headline()}` })
     drawCard(canvas)
     const best = g.best && g.players.filter((p) => g.best.who.includes(p.uid))
     const { game } = g
@@ -512,10 +512,10 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
       el(
         'div',
         { className: 'gameResult' },
-        el('p', { className: 'gameScore' }, 'Kalian ' + headline()),
+        el('p', { className: 'gameScore' }, 'Skor kita: ' + headline()),
         el('p', {}, comment()),
         g.game === 'kenal' && scores(),
-        best?.length === 2 && el('p', {}, `Paling sehati: ${names(best)} (${g.best.hit} kali)`),
+        best?.length === 2 && el('p', {}, `Paling sering sama: ${names(best)} (${g.best.hit} kali)`),
         el(
           'div',
           { className: 'gameActions' },
@@ -529,18 +529,18 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
 
   // what a screen reader is told when something changed
   function headlineNews() {
-    if (!live()) return g?.phase === 'end' && playing() && closed !== g.id ? 'Permainan selesai.' + (g.score.of ? ' Kalian ' + headline() : '') : ''
-    if (!playing()) return declined === g.id ? '' : invitation() + '. Buka tombol Main bareng untuk ikut.'
-    if (g.phase === 'lobby') return 'Menunggu teman ikut.'
-    if (g.game === 'berani') return `Giliran ${turnName()}. ` + (g.card?.text || (myTurn() ? 'Pilih jujur atau tantangan.' : ''))
+    if (!live()) return g?.phase === 'end' && playing() && closed !== g.id ? 'Udah selesai!' + (g.score.of ? ' Skor kita: ' + headline() : '') : ''
+    if (!playing()) return declined === g.id ? '' : invitation() + '. Mau ikut? Buka Main bareng.'
+    if (g.phase === 'lobby') return 'Nunggu teman ikut…'
+    if (g.game === 'berani') return `Giliran ${turnName()}. ` + (g.card?.text || (myTurn() ? 'Mau jujur atau tantangan?' : ''))
     if (g.game === 'gambar') {
       if (g.revealed) return `Jawabannya ${g.word}.`
-      if (!g.sheet) return myTurn() ? `Giliran kamu menggambar. Pilih ${g.words.join(' atau ')}.` : `Giliran ${turnName()} menggambar.`
-      return g.mine ? 'Kamu benar!' : myTurn() ? `Gambar ${g.word}.` : `${drawer()} mulai menggambar. Ketik tebakanmu.`
+      if (!g.sheet) return myTurn() ? `Giliran kamu gambar. Pilih ${g.words.join(' atau ')}.` : `Giliran ${turnName()} gambar.`
+      return g.mine ? 'Kamu bener!' : myTurn() ? `Gambar ${g.word}.` : `${drawer()} udah mulai gambar. Coba tebak!`
     }
     if (g.game === 'cerita') return `Tingkat ${levels[g.level]}. ${g.card.text}`
     if (g.revealed) return verdicts[g.game]() + ' ' + g.players.filter((p) => p.pick !== undefined).map((p) => `${nameOf(p)}: ${g.card.options[p.pick]}`).join('. ')
-    if (g.mine !== undefined) return 'Jawabanmu tersimpan.'
+    if (g.mine !== undefined) return 'Jawabanmu udah masuk.'
     return `Ronde ${g.round}. ${question()} ${g.card.options.join(' atau ')}`
   }
 
@@ -708,7 +708,7 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
       clearTimeout(timer)
       if (m.wait) {
         guess.value ||= tried
-        return notify('Pelan-pelan, coba lagi sebentar lagi.')
+        return notify('Tunggu bentar, terus coba lagi.')
       }
       tried = ''
       const before = g,

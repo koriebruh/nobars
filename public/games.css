@@ -1448,6 +1448,12 @@ body.gaming.cinema #gameTabs {
   }
 }
 
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 701px) {
+  body.gaming #speed {
+    display: block;
+  }
+}
+
 /* before a game: the dock has one button more */
 @media (max-width: 500px) {
   body:not(.gaming) :is(footer button, footer #share, #leave) {
