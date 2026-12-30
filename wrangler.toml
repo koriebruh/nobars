@@ -19,3 +19,7 @@ new_sqlite_classes = ["Hub"]
 # who came into a room and left it, kept a few days by Cloudflare: no names, addresses or room links
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false # those hold the address and headers of every request
