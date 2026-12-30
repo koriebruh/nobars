@@ -20,7 +20,7 @@ export function createRooms({
   admit = () => 0, // a close code refuses a new room
   onRoom = () => {}, // a room was made or its bans changed: what restore() needs to bring it back
   onDrop = () => {},
-  log = () => {}, // who came and went, without names, addresses or anything that opens the room
+  log = () => {}, // who came and went, without names or addresses; the code is the one on the empty place in the room
   staff = () => false, // the server's admin: visible to everyone as such, and needs no free seat
 }) {
 // the shield is taken out of everybody else's name, so a lookalike spelling does not pass for this
@@ -293,7 +293,7 @@ function join(s, key, token, proven) {
     iceServers,
   })
   room.members.add(s)
-  const note = (what) => log({ what, room: createHash('sha256').update(key).digest('hex').slice(0, 8), seat: s.seat, here: room.members.size, device: s.device })
+  const note = (what) => log({ what, code: key.slice(0, 4).toUpperCase(), seat: s.seat, here: room.members.size, device: s.device })
   note(s.rejoin ? 'back' : 'in')
   broadcast({ type: 'join', peer: s.info })
   if (room.lent?.token === token) {

@@ -176,7 +176,9 @@ export class Hub {
   async load() {
     this.config = { ...defaults, ...(await this.ctx.storage.get('config')) }
     // written by an older version, it may lack a count
-    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...(await this.ctx.storage.get('usage')) }
+    const { journal = [], ...usage } = (await this.ctx.storage.get('usage')) || {}
+    this.journal = journal
+    this.usage = { connections: 0, messages: 0, requests: 0, by: {}, ...usage }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -198,8 +200,10 @@ export class Hub {
       // rooms survive a restart of this object, so an invite link keeps working
       onRoom: (key, room) => this.ctx.storage.put('room:' + key, room),
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
-      // readable with `npx wrangler tail` and in the dashboard: why did two people not meet?
-      log: (entry) => console.log(JSON.stringify(entry)),
+      // for the admin page: why did two people not meet? Kept in memory, written along with the usage.
+      log: (entry) => {
+        this.journal = [...this.journal, { at: Date.now(), ...entry }].slice(-60)
+      },
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
     const kept = []
@@ -226,7 +230,7 @@ export class Hub {
     return this.usage
   }
   save() {
-    return this.ctx.storage.put('usage', this.usage)
+    return this.ctx.storage.put('usage', { ...this.usage, journal: this.journal })
   }
   async fetch(request) {
     const { pathname } = new URL(request.url)
@@ -318,6 +322,7 @@ export class Hub {
         bounds: numbers,
         usage: this.used(),
         quota,
+        journal: this.journal,
         rooms: [...this.hub.rooms].map(([key, room]) => ({
           id: id(key),
           title: room.title,

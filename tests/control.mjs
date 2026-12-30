@@ -206,6 +206,6 @@ test('the log says who came and went, without the room key or a token', () => {
   first.leave()
   rooms.drop(key) // its timer would keep this process alive
   assert.deepEqual(lines.map((l) => [l.what, l.here, l.device]), [['in', 1, 'Android'], ['in', 2, 'Android'], ['out', 1, 'Android'], ['out', 0, 'Android']])
-  assert.equal(new Set(lines.map((l) => l.room)).size, 1)
-  assert.doesNotMatch(JSON.stringify(lines), /a{8}|b{8}|c{8}/)
+  assert.ok(lines.every((l) => l.code === 'AAAA'))
+  assert.doesNotMatch(JSON.stringify(lines), /[a-c]{5}/i)
 })

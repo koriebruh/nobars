@@ -15,7 +15,3 @@ class_name = "Hub"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Hub"]
-
-# who came into a room and left it, kept a few days by Cloudflare: no names, addresses or room links
-[observability]
-enabled = true
