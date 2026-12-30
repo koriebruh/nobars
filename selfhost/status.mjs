@@ -1,4 +1,4 @@
-// `./nobars --status`: a running app leaves a small private note for each port in ~/.cache/nobars,
+// `./nobars --status` and `--stop`: a running app leaves a small private note for each port in ~/.cache/nobars,
 // and this reads it. Neither the host key nor a host link may ever get in here.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,11 +8,12 @@ import { dirname, join } from 'node:path'
 
 const fileOf = (port) => join(homedir(), '.cache', 'nobars', `status-${port}.json`)
 
-// When a process started, in clock ticks since boot: a reused pid has another value.
+// When a process started: which boot, and clock ticks since then. A reused pid has another value.
 function born(pid) {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
-    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
+    const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+    return boot + ':' + stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
   } catch {}
 }
 
@@ -79,6 +80,10 @@ export function browserImage() {
   return status === 0 ? 'ready' : error?.code === 'ENOENT' ? 'none' : 'missing'
 }
 
+const command = (port) => (port === 3200 ? './nobars' : `PORT=${port} ./nobars`)
+const alive = (note) => note && born(note.pid) === note.born
+const foreign = (port) => `Port ${port} dipakai program lain, atau Nobar's versi lama yang belum punya --status.`
+
 const taken = (port) =>
   new Promise((done) => {
     const socket = connect({ port, host: '127.0.0.1', timeout: 2000 })
@@ -104,21 +109,21 @@ async function ask(address, ms) {
 
 // What to print, and whether the app can be used right now.
 export async function status(port) {
-  const again = port === 3200 ? './nobars' : `PORT=${port} ./nobars`
+  const again = command(port)
   const note = read(port)
-  if (!note || born(note.pid) !== note.born)
+  if (!alive(note))
     return (await taken(port))
-      ? [false, `Port ${port} dipakai program lain, atau Nobar's versi lama yang belum punya --status.\nPakai port lain: PORT=${port === 65535 ? 3200 : port + 1} ./nobars`]
+      ? [false, `${foreign(port)}\nPakai port lain: PORT=${port === 65535 ? 3200 : port + 1} ./nobars`]
       : [false, `Nobar's TIDAK berjalan di port ${port}.\nJalankan: ${again}\nKalau kamu memakai port lain, cek dengan: PORT=${port === 3300 ? 3200 : 3300} ./nobars --status`]
   if (!note.ready)
-    return [false, `Nobar's ${note.version} sedang disiapkan di port ${port}. Tunggu sebentar, lalu cek lagi.\nKalau lebih dari 10 menit, matikan lalu jalankan lagi: ${again}`]
+    return [false, `Nobar's ${note.version} sedang disiapkan di port ${port}. Tunggu sebentar, lalu cek lagi.\nKalau lebih dari 10 menit, matikan (${again} --stop), lalu jalankan lagi.`]
 
   const [here, outside] = await Promise.all([
     ask(`http://127.0.0.1:${port}/theme.js`, 3000),
     note.origin && ask(note.origin + '/theme.js', 8000),
   ])
   if (here !== 200)
-    return [false, `Nobar's ${note.version} ada di port ${port}, tapi tidak menjawab.\nMatikan (kill ${note.pid}), lalu jalankan lagi: ${again}`]
+    return [false, `Nobar's ${note.version} ada di port ${port}, tapi tidak menjawab.\nMatikan (${again} --stop), lalu jalankan lagi: ${again}`]
 
   const since = note.since.toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })
   const tunnel = !note.origin
@@ -126,7 +131,7 @@ export async function status(port) {
     : outside === 200
       ? `bisa dibuka (${note.origin})`
       : outside
-        ? `TIDAK bisa dibuka, tunnel-nya putus. Matikan, lalu jalankan lagi ${again} untuk link baru.`
+        ? `TIDAK bisa dibuka, tunnel-nya putus. Matikan (${again} --stop), lalu jalankan lagi untuk link baru.`
         : 'TIDAK terjangkau dari sini. Cek internetmu. Kalau internet lancar, jalankan ulang untuk link baru.'
   const image = browserImage()
   const browser = note.browser
@@ -145,4 +150,25 @@ Alamat internet: ${tunnel}
 Browser bersama: ${browser}
 Ruang: ${note.rooms}, orang di dalamnya: ${note.people}`,
   ]
+}
+
+// Stops the app on this port, wherever it was started. Signals nothing but the process that wrote the
+// note: same pid, same start. What to print, and whether nothing runs there any more.
+export async function stop(port) {
+  const note = read(port)
+  if (!alive(note))
+    return (await taken(port))
+      ? [false, `${foreign(port)}\nTidak ada yang dimatikan.`]
+      : [true, `Nobar's memang tidak berjalan di port ${port}.`]
+  try {
+    process.kill(note.pid, 'SIGTERM')
+  } catch (error) {
+    if (error.code !== 'ESRCH') return [false, `Nobar's di port ${port} tidak bisa dimatikan (${error.code}).`]
+  }
+  // it closes the shared browser first, which takes up to 3 seconds
+  for (let i = 0; i < 80; i++) {
+    if (!alive(note)) return [true, `Nobar's di port ${port} sudah dimatikan.`]
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  return [false, `Nobar's di port ${port} belum mau berhenti. Paksa dengan: kill -9 ${note.pid}`]
 }

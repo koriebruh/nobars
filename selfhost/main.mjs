@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { getRawAsset } from 'node:sea'
 import { getCloudflared, openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
-import { browserImage, status, writeStatus } from './status.mjs'
+import { browserImage, status, stop, writeStatus } from './status.mjs'
 
 const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu sendiri.
 
@@ -16,10 +16,11 @@ const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu send
   ./nobars --local     hanya untuk komputer ini, tanpa internet
   ./nobars --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)
   ./nobars --status    cek sudah jalan atau belum
+  ./nobars --stop      matikan, juga yang jalan di latar belakang
   ./nobars --version   tampilkan versi
   ./nobars --help      tampilkan bantuan ini
 
-Matikan dengan Ctrl+C. Port bawaan 3200, ganti dengan: PORT=3300 ./nobars
+Matikan dengan Ctrl+C atau ./nobars --stop. Port bawaan 3200, ganti dengan: PORT=3300 ./nobars
 Halaman web lain untuk link teman: NOBAR_WEB_ORIGIN=https://... (kosongkan untuk mematikan)`
 
 function quit(message, code = 1) {
@@ -30,7 +31,7 @@ function quit(message, code = 1) {
 process.on('uncaughtException', (error) => quit("Nobar's berhenti: " + (error?.message || error)))
 
 const args = process.argv.slice(2)
-const unknown = args.find((arg) => !['--local', '--setup-browser', '--status', '--version', '--help', '-h'].includes(arg))
+const unknown = args.find((arg) => !['--local', '--setup-browser', '--status', '--stop', '--version', '--help', '-h'].includes(arg))
 if (unknown) quit(`Pilihan tidak dikenal: ${unknown}\n\n${help}`, 2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log(help)
@@ -47,6 +48,11 @@ if (args.includes('--status')) {
   const [running, text] = await status(port)
   console.log(text)
   process.exit(running ? 0 : 1)
+}
+if (args.includes('--stop')) {
+  const [stopped, text] = await stop(port)
+  console.log(text)
+  process.exit(stopped ? 0 : 1)
 }
 
 // The image is built here from the files inside this app, so no source code is needed.

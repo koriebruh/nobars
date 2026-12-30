@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS
 const step = (text) => console.log('ok', text)
-const download = 'https://github.com/koriebruh/nobars-app/releases/latest/download/nobars-linux-x64.tar.gz'
+const download = 'https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz'
 
 {
   const old = await fetch(base + '/server.html', { redirect: 'manual' })
@@ -14,7 +14,9 @@ const download = 'https://github.com/koriebruh/nobars-app/releases/latest/downlo
   const html = await (await fetch(base + '/server')).text()
   assert.doesNotMatch(html, /[a-f0-9]{64}/, 'no real key in the examples')
   // the address of the download: the button and the command, always the same
+  // straight to the file, never to the repository or a release page; README.md hands out the same
   assert.deepEqual(html.match(/https:\/\/github\.com\/[^"<\s]+/g), [download, download])
+  assert.ok(readFileSync('README.md', 'utf8').includes(`curl -fL ${download} | tar xz\n`))
   assert.equal(html.match(/Versi ([\d.]+), unduhan \d+ MB/)[1], JSON.parse(readFileSync('package.json', 'utf8')).version)
   step('the address, the version and the examples')
 }
@@ -91,6 +93,16 @@ try {
 
   {
     const page = await open({ permissions: ['clipboard-read', 'clipboard-write'], colorScheme: 'light' })
+    // four blocks with one command each, and the rest closed
+    assert.deepEqual(await page.locator('.steps h2').allTextContents(), ['Unduh', 'Jalankan', 'Cek lagi aktif atau nggak', 'Matikan'])
+    assert.deepEqual(await page.locator('.steps li').evaluateAll((all) => all.map((li) => [...li.querySelectorAll('pre')].map((p) => p.textContent))), [
+      [`curl -fL ${download} | tar xz`],
+      ['./nobars'],
+      ['./nobars --status'],
+      ['./nobars --stop'],
+    ])
+    assert.equal(await page.locator('details[open]').count(), 0)
+    assert.equal(await page.locator('main .cmd:visible, main .term:visible').count(), 4)
     const buttons = await page.locator('.copy').count()
     assert.ok(buttons >= 8)
     for (const d of await page.locator('details').all()) await d.evaluate((el) => (el.open = true))
@@ -101,13 +113,12 @@ try {
       await page.waitForFunction((el) => el.textContent === 'Tersalin', await button.elementHandle())
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text)
     }
-    assert.equal(await page.locator('.copy').first().evaluate((el) => el.parentElement.querySelector('code').textContent), 'curl -fLO ' + download)
     await page.waitForFunction(() => document.querySelector('.copy').textContent === 'Salin')
     // refused: the text is selected instead
     await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(Error('no'))))
     await page.locator('.copy').nth(1).click()
-    await page.waitForFunction(() => String(getSelection()) === 'tar xzf nobars-linux-x64.tar.gz')
-    step('copy buttons')
+    await page.waitForFunction(() => String(getSelection()) === './nobars')
+    step('four blocks, the rest closed, copy buttons')
 
     await page.locator('.themeToggle').click()
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')

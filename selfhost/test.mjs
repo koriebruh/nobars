@@ -20,8 +20,8 @@ const base = 'http://localhost:3200'
 const home = mkdtempSync(join(tmpdir(), 'nobars-test-'))
 const env = { PATH: '/nonexistent', HOME: home }
 const noteFile = (port) => join(home, '.cache/nobars', `status-${port}.json`)
-const check = async (port) => {
-  const child = spawn(bin, ['--status'], { env: { ...env, ...(port && { PORT: String(port) }) } })
+const check = async (port, what = '--status') => {
+  const child = spawn(bin, [what], { env: { ...env, ...(port && { PORT: String(port) }) } })
   const [out, err, [code]] = await Promise.all([
     child.stdout.setEncoding('utf8').toArray(),
     child.stderr.setEncoding('utf8').toArray(),
@@ -173,6 +173,59 @@ try {
   ;[code, says] = await check(32441)
   assert.equal(code, 1)
   assert.match(says, /TIDAK berjalan/)
+
+  // ---- --stop: only ever the process that wrote the note
+  {
+    const running = async (HOME = home) => {
+      const child = spawn(bin, ['--local'], { env: { ...env, HOME, PORT: '32441' }, stdio: ['ignore', 'pipe', 'inherit'] })
+      await started(child)
+      return child
+    }
+    let target = await running()
+    let gone = once(target, 'exit')
+    assert.deepEqual(await check(32441, '--stop'), [0, "Nobar's di port 32441 sudah dimatikan.\n"])
+    assert.deepEqual(await gone, [0, null])
+    assert.equal((await check(32441))[0], 1)
+    assert.deepEqual(await check(32441, '--stop'), [0, "Nobar's memang tidak berjalan di port 32441.\n"])
+    // a stale note whose pid now belongs to somebody else's process
+    const bystander = spawn('/bin/sleep', ['60'])
+    let died = false
+    bystander.on('exit', () => (died = true))
+    for (const born of [JSON.parse(good).born, '1', '', JSON.parse(good).born.split(':')[0] + ':1']) {
+      writeFileSync(noteFile(32441), changed({ pid: bystander.pid, born }))
+      assert.match((await check(32441, '--stop'))[1], /memang tidak berjalan/)
+    }
+    for (const pid of [0, -1, 1, '1', null, 1.5]) {
+      writeFileSync(noteFile(32441), changed({ pid }))
+      assert.match((await check(32441, '--stop'))[1], /memang tidak berjalan/)
+    }
+    // the start of our own process, but from an earlier boot
+    target = await running()
+    const real = readFileSync(noteFile(32441), 'utf8')
+    const earlier = JSON.parse(real).born.replace(/^[^:]+/, '00000000-0000-0000-0000-000000000000')
+    writeFileSync(noteFile(32441), JSON.stringify({ ...JSON.parse(real), born: earlier }))
+    let [code, says] = await check(32441, '--stop')
+    assert.equal(code, 1)
+    assert.match(says, /dipakai program lain.*\nTidak ada yang dimatikan/)
+    // the port belongs to a program without a note
+    rmSync(noteFile(32441))
+    assert.equal((await check(32441, '--stop'))[0], 1)
+    assert.ok(target.exitCode === null && target.signalCode === null, 'left alone')
+    // twice at the same moment, and one that hangs
+    writeFileSync(noteFile(32441), real)
+    target.kill('SIGSTOP')
+    ;[code, says] = await check(32441, '--stop')
+    assert.equal(code, 1)
+    assert.ok(says.includes('kill -9 ' + target.pid))
+    gone = once(target, 'exit')
+    target.kill('SIGCONT')
+    await gone
+    target = await running()
+    for (const [code] of await Promise.all([check(32441, '--stop'), check(32441, '--stop')])) assert.equal(code, 0)
+    assert.ok(!died, 'the bystander was never touched')
+    bystander.kill()
+    writeFileSync(noteFile(32441), changed({ born: '1' }))
+  }
 
   // ---- the writer itself, given a whole host link: only the origin is kept
   process.env.HOME = home
