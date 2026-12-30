@@ -52,7 +52,7 @@ body.landing {
   --mint-paper: #1d4442;
   --night-paper: #0f0c1e;
 }
-[data-theme='dark'] .scrap {
+[data-theme='dark'] :where(#home) .scrap {
   background: #514a80;
 }
 #lobby > .themeToggle {
@@ -95,8 +95,8 @@ body.landing {
   padding-block: 56px 88px;
   background: var(--sheet-of, var(--paper));
 }
-.torn::before,
-.torn::after {
+:where(#home) .torn::before,
+:where(#home) .torn::after {
   content: '';
   position: absolute;
   inset: -31px 0 auto;
@@ -105,29 +105,29 @@ body.landing {
   mask: url(home/torn.svg) 0 0 / 1200px 100% repeat-x;
   pointer-events: none;
 }
-.torn::after {
+:where(#home) .torn::after {
   top: -24px;
   height: 25px;
   background: var(--sheet-of, var(--paper));
   mask-position: 14px 0;
 }
-.torn:nth-of-type(even)::before,
-.torn:nth-of-type(even)::after {
+:where(#home) .torn:nth-of-type(even)::before,
+:where(#home) .torn:nth-of-type(even)::after {
   mask-position-x: 520px;
 }
 
 /* cut out with scissors: a thick white rim around the shape; the stickers have theirs in the picture */
-.cut,
-.sticker {
+:where(#home) .cut,
+:where(#home) .sticker {
   position: absolute;
   height: auto;
   pointer-events: none;
 }
-.cut {
+:where(#home) .cut {
   filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 4px 3px #2b165038);
 }
 /* sits on the torn edge, at the end of the grid */
-.sticker {
+:where(#home) .sticker {
   z-index: 1;
   width: 172px;
   right: max(4px, (100% - 1120px) / 2 - 16px);
@@ -135,28 +135,28 @@ body.landing {
   rotate: 6deg;
   filter: drop-shadow(0 4px 3px #2b165038);
 }
-.inside .sticker {
+:where(#home) .inside .sticker {
   rotate: -5deg;
 }
-.blob,
-.doodle {
+:where(#home) .blob,
+:where(#home) .doodle {
   position: absolute;
   pointer-events: none;
 }
-.blob {
+:where(#home) .blob {
   aspect-ratio: 1;
   height: auto;
 }
-.sun {
+:where(#home) .sun {
   fill: var(--sun);
 }
-.pink {
+:where(#home) .pink {
   fill: var(--pink);
 }
-.mint {
+:where(#home) .mint {
   fill: var(--mint);
 }
-[data-theme='dark'] .blob.sun {
+[data-theme='dark'] :where(#home) .blob.sun {
   fill: #b9803a;
 }
 
@@ -169,7 +169,7 @@ body.landing {
   align-items: start;
   background: radial-gradient(var(--dots) 2.5px, transparent 3px) 0 0 / 30px 30px;
 }
-.welcome {
+:where(#home) .welcome {
   grid-area: welcome;
   position: relative;
   z-index: 1; /* words over the blobs */
@@ -185,7 +185,7 @@ body.landing {
 #home .brandMark {
   margin-bottom: 18px;
 }
-.squiggle {
+:where(#home) .squiggle {
   display: block;
   width: min(290px, 70%);
   height: 20px;
@@ -198,48 +198,48 @@ body.landing {
   max-width: 44ch;
   text-wrap: balance;
 }
-.heroArt {
+:where(#home) .heroArt {
   grid-area: art;
   align-self: center;
   position: relative;
   margin: 40px -28px 0 0;
 }
-.sofa {
+:where(#home) .sofa {
   position: relative;
   display: block;
   width: 100%;
   height: auto;
   filter: drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff);
 }
-.heroArt .sun {
+:where(#home) .heroArt .sun {
   width: 88%;
   left: 8%;
   top: -26%;
 }
-.heroArt .pink {
+:where(#home) .heroArt .pink {
   width: 52%;
   left: -13%;
   top: 38%;
   rotate: 20deg;
 }
-.heroArt .mint {
+:where(#home) .heroArt .mint {
   width: 46%;
   right: -12%;
   top: 34%;
 }
-.heroArt .clap {
+:where(#home) .heroArt .clap {
   width: 19%;
   left: 1%;
   top: -19%;
   rotate: -12deg;
 }
-.heroArt .ticket {
+:where(#home) .heroArt .ticket {
   width: 20%;
   right: 1%;
   bottom: -9%;
   rotate: -14deg;
 }
-.scrap {
+:where(#home) .scrap {
   position: absolute;
   right: 2%;
   top: -18%;
@@ -254,20 +254,20 @@ body.landing {
   rotate: 5deg;
   clip-path: polygon(0 6%, 9% 0, 23% 5%, 41% 0, 60% 4%, 78% 0, 100% 5%, 98% 34%, 100% 62%, 97% 96%, 80% 100%, 58% 95%, 37% 100%, 17% 96%, 2% 100%, 3% 66%, 0 40%);
 }
-.arrow {
+:where(#home) .arrow {
   width: 78px;
   height: 52px;
   right: 25%;
   top: -1%;
   rotate: 78deg;
 }
-.heroArt .rays {
+:where(#home) .heroArt .rays {
   width: 48px;
   height: 48px;
   left: 24%;
   top: -10%;
 }
-.heroArt .spark {
+:where(#home) .heroArt .spark {
   width: 40px;
   height: 40px;
   left: -5%;
@@ -276,7 +276,7 @@ body.landing {
 }
 
 /* ---- the form, a panel: only its buttons look as if they give way */
-.enter,
+:where(#home) .enter,
 .gateCard {
   position: relative;
   background: var(--sheet);
@@ -284,11 +284,11 @@ body.landing {
   border-radius: 20px;
   padding: 24px;
 }
-.enter {
+:where(#home) .enter {
   grid-area: enter;
 }
 /* held by a piece of tape */
-.enter::before,
+:where(#home) .enter::before,
 .gateCard::after {
   content: '';
   position: absolute;
@@ -439,16 +439,16 @@ body.landing {
 }
 
 /* ---- Buat kalian: three things to pick up. The button lies over its whole card */
-.couple {
+:where(#home) .couple {
   --sheet-of: var(--pink-paper);
 }
-.couple ul {
+:where(#home) .couple ul {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 22px;
   margin-top: 40px;
 }
-.couple li {
+:where(#home) .couple li {
   --wash: #ffe9ef;
   position: relative;
   display: flex;
@@ -464,22 +464,22 @@ body.landing {
     transform 0.18s,
     box-shadow 0.18s;
 }
-.couple li:nth-child(2) {
+:where(#home) .couple li:nth-child(2) {
   --wash: #e8e0ff;
 }
-.couple li:nth-child(3) {
+:where(#home) .couple li:nth-child(3) {
   --wash: #fff0bf;
 }
-[data-theme='dark'] .couple li {
+[data-theme='dark'] :where(#home) .couple li {
   --wash: #6b3154;
 }
-[data-theme='dark'] .couple li:nth-child(2) {
+[data-theme='dark'] :where(#home) .couple li:nth-child(2) {
   --wash: #46397f;
 }
-[data-theme='dark'] .couple li:nth-child(3) {
+[data-theme='dark'] :where(#home) .couple li:nth-child(3) {
   --wash: #57452a;
 }
-.couple li > img {
+:where(#home) .couple li > img {
   flex: none;
   width: 92px;
   height: 92px;
@@ -487,44 +487,45 @@ body.landing {
   rotate: -5deg;
   transition: rotate 0.2s;
 }
-.couple li:nth-child(2) > img {
+:where(#home) .couple li:nth-child(2) > img {
   rotate: 4deg;
 }
-.couple p {
+:where(#home) .couple p {
+  min-height: 2.9em; /* two lines, so filling in the day moves nothing */
   margin-top: 3px;
 }
-.couple button {
+:where(#home) .couple button {
   position: absolute;
   inset: -2px;
   justify-content: end;
   padding-right: 18px;
   border-radius: 20px;
 }
-.couple button:hover {
+:where(#home) .couple button:hover {
   background: none;
   filter: none;
 }
 #home .couple button:active {
   transform: none;
 }
-.couple li:has(button:hover) > img {
+:where(#home) .couple li:has(button:hover) > img {
   rotate: 5deg;
 }
-.couple li:has(button:active) {
+:where(#home) .couple li:has(button:active) {
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--rule);
 }
 /* a month or a year together today */
-.couple .party {
+:where(#home) .couple .party {
   background: var(--sun);
   color: var(--on-sun);
 }
-.couple .party p {
+:where(#home) .couple .party p {
   color: inherit;
   font-weight: 800;
 }
-.couple .party::before,
-.couple .party::after {
+:where(#home) .couple .party::before,
+:where(#home) .couple .party::after {
   content: '';
   position: absolute;
   top: -24px;
@@ -532,14 +533,14 @@ body.landing {
   width: 44px;
   height: 44px;
   background: url(home/deco-star.webp) center / contain;
-  animation: party 0.5s ease-in-out 6 alternate;
+  animation: homeParty 0.5s ease-in-out 6 alternate;
 }
-.couple .party::after {
+:where(#home) .couple .party::after {
   right: 14px;
   background-image: url(home/deco-heart.webp);
   animation-delay: -0.25s;
 }
-@keyframes party {
+@keyframes homeParty {
   to {
     transform: translateY(-8px) rotate(12deg);
   }
@@ -553,20 +554,20 @@ body.landing {
   color: #fff;
   padding-bottom: 0;
 }
-.strips > div:first-child {
+:where(#home) .strips > div:first-child {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
   column-gap: 24px;
 }
-.strips > div:first-child p {
+:where(#home) .strips > div:first-child p {
   grid-row: 2;
 }
-.strips > div:first-child button {
+:where(#home) .strips > div:first-child button {
   grid-area: 1 / 2 / 3;
   color: var(--ink);
 }
-.line {
+:where(#home) .line {
   --w: 8.9%;
   position: relative;
   z-index: 2;
@@ -575,44 +576,44 @@ body.landing {
   translate: -50%;
   aspect-ratio: 1440 / 560;
 }
-.rope {
+:where(#home) .rope {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-.hand {
+:where(#home) .hand {
   display: none;
 }
-.cord {
+:where(#home) .cord {
   fill: none;
   stroke: #2b1650;
 }
-.twist {
+:where(#home) .twist {
   fill: none;
   stroke: #ffe3ac;
   stroke-linecap: round;
 }
-.thread {
+:where(#home) .thread {
   stroke: #ffe3ac;
   stroke-width: 2.5;
 }
-.rope circle:not(.glow) {
+:where(#home) .rope circle:not(.glow) {
   fill: #ffca63;
 }
-.rope circle:not(.glow),
-.rope path[transform],
-.rope g > path[fill] {
+:where(#home) .rope circle:not(.glow),
+:where(#home) .rope path[transform],
+:where(#home) .rope g > path[fill] {
   stroke: #2b1650;
   stroke-width: 2.4;
   stroke-linejoin: round;
 }
-.glow {
+:where(#home) .glow {
   fill: #ffe08a;
   opacity: 0.22;
 }
-.strips li {
+:where(#home) .strips li {
   position: absolute;
   left: var(--x);
   top: var(--y);
@@ -621,7 +622,7 @@ body.landing {
   transform-origin: 50% 0;
   rotate: var(--r);
 }
-.strips li img {
+:where(#home) .strips li img {
   display: block;
   width: 100%;
   height: auto;
@@ -629,20 +630,20 @@ body.landing {
   filter: drop-shadow(0 4px 5px #1a0c3866);
   transition: transform 0.2s;
 }
-.strips .photo {
+:where(#home) .strips .photo {
   --w: 8.6%;
 }
-.photo img {
+:where(#home) .photo img {
   padding: 6% 6% 22%;
   background: #fffcf6;
 }
-.strips li:hover {
+:where(#home) .strips li:hover {
   z-index: 5 !important;
 }
-.strips li:hover img {
+:where(#home) .strips li:hover img {
   transform: translateY(-8px) scale(1.04);
 }
-.peg {
+:where(#home) .peg {
   position: absolute;
   left: calc(50% - 17px);
   top: -17px;
@@ -650,14 +651,14 @@ body.landing {
   height: 34px;
 }
 /* once, when they come into sight (lobby.js) */
-.swing li {
-  animation: swing 1.6s ease-out;
+:where(#home) .swing li {
+  animation: homeSwing 1.6s ease-out;
 }
-.swing li:nth-child(even) {
+:where(#home) .swing li:nth-child(even) {
   animation-duration: 1.9s;
   animation-direction: normal;
 }
-@keyframes swing {
+@keyframes homeSwing {
   15% {
     transform: rotate(4deg);
   }
@@ -681,15 +682,15 @@ body.landing {
   align-items: center;
   padding-block: 96px 96px;
 }
-.play > div:first-child {
+:where(#home) .play > div:first-child {
   position: relative;
   z-index: 1;
 }
-.play > div > p {
+:where(#home) .play > div > p {
   margin-top: 4px;
   max-width: 46ch;
 }
-.play ul {
+:where(#home) .play ul {
   display: grid;
   position: relative;
   z-index: 1;
@@ -697,13 +698,13 @@ body.landing {
   gap: 14px;
   margin-top: 22px;
 }
-.play li {
+:where(#home) .play li {
   grid-column: span 2;
 }
-.play li:nth-child(n + 4) {
+:where(#home) .play li:nth-child(n + 4) {
   grid-column: span 3;
 }
-.play li button {
+:where(#home) .play li button {
   width: 100%;
   height: 100%;
   flex-direction: column;
@@ -720,38 +721,38 @@ body.landing {
     transform 0.15s,
     box-shadow 0.15s;
 }
-.play li img {
+:where(#home) .play li img {
   flex: none;
   width: 76px;
   height: 76px;
 }
-.play li button:active,
-.play li [aria-pressed='true'] {
+:where(#home) .play li button:active,
+:where(#home) .play li [aria-pressed='true'] {
   transform: translateY(3px);
   box-shadow: 0 0 0 var(--rule);
 }
-.play li [aria-pressed='true'] {
+:where(#home) .play li [aria-pressed='true'] {
   background: var(--sun);
   color: var(--on-sun);
 }
-.sample {
+:where(#home) .sample {
   position: relative;
   perspective: 1100px;
 }
-.sample .blob {
+:where(#home) .sample .blob {
   width: 118%;
   left: -9%;
   top: 50%;
   translate: 0 -50%;
 }
-.sample .rays {
+:where(#home) .sample .rays {
   width: 54px;
   height: 54px;
   right: -14px;
   top: -44px;
   rotate: 24deg;
 }
-.sample > button {
+:where(#home) .sample > button {
   position: relative;
   display: grid;
   width: min(360px, 88%);
@@ -763,11 +764,11 @@ body.landing {
   transform: rotateY(calc(var(--turns, 0) * 180deg));
   transition: transform 0.25s;
 }
-.sample > button:hover {
+:where(#home) .sample > button:hover {
   background: none;
   filter: none;
 }
-.face {
+:where(#home) .face {
   grid-area: 1 / 1;
   width: 100%;
   height: 100%;
@@ -784,33 +785,33 @@ body.landing {
   box-shadow: 0 3px 0 var(--rule);
   backface-visibility: hidden;
 }
-.face + .face {
+:where(#home) .face + .face {
   transform: rotateY(180deg);
 }
-.face.answer {
+:where(#home) .face.answer {
   background: #ffdbe6;
   color: #2b1650;
   --muted: #514f70;
 }
-.face small {
+:where(#home) .face small {
   font-size: 14px;
   font-weight: 700;
   color: var(--muted);
 }
-.face small:first-child {
+:where(#home) .face small:first-child {
   padding: 3px 12px;
   border: 1.5px dashed;
   border-radius: 99px;
 }
-.face strong {
+:where(#home) .face strong {
   font: 400 26px/1.3 CherryBomb, Grandstander, sans-serif;
   text-wrap: balance;
 }
-.face img {
+:where(#home) .face img {
   width: 104px;
   height: 104px;
 }
-.face svg {
+:where(#home) .face svg {
   width: 150px;
   height: 104px;
 }
@@ -819,23 +820,23 @@ body.landing {
 #home > .inside {
   padding-block: 48px 84px;
 }
-.features {
+:where(#home) .features {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 22px 40px;
   margin-top: 18px;
 }
-.features li {
+:where(#home) .features li {
   display: flex;
   align-items: center;
   gap: 16px;
 }
-.features img {
+:where(#home) .features img {
   flex: none;
   width: 60px;
   height: 60px;
 }
-.features p {
+:where(#home) .features p {
   margin-top: 2px;
   color: var(--muted);
 }
@@ -849,7 +850,7 @@ body.landing {
   gap: 8px 28px;
   color: var(--muted);
 }
-.foot p {
+:where(#home) .foot p {
   font-size: 14px;
 }
 #lobby .foot .brandMark {
@@ -859,7 +860,7 @@ body.landing {
 /* last on the page: it is only shown once the script knows the server */
 #demoNote {
   flex-basis: 100%;
-  max-width: 760px;
+  max-width: min(760px, 100% - 190px); /* beside the cat */
 }
 
 #gate {
@@ -939,7 +940,7 @@ body.landing {
 }
 
 @media (max-width: 1280px) {
-  .heroArt {
+  :where(#home) .heroArt {
     margin-right: 0;
   }
 }
@@ -955,71 +956,74 @@ body.landing {
   #lobby .brandMark {
     font-size: 24px;
   }
-  .heroArt {
+  :where(#home) .heroArt {
     width: min(400px, 74%);
     margin: 38px auto 6px;
   }
-  .scrap {
+  :where(#home) .scrap {
     right: -19%;
     top: -24%;
     padding: 9px 12px 7px;
     max-width: 122px;
     font-size: 14px;
   }
-  .heroArt :is(.arrow, .rays) {
+  :where(#home) .heroArt :is(.arrow, .rays) {
     display: none;
   }
-  .heroArt .spark {
+  :where(#home) .heroArt .spark {
     width: 28px;
     height: 28px;
   }
-  .couple ul {
+  :where(#home) .couple ul {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     margin-top: 24px;
   }
-  .couple li {
+  :where(#home) .couple li {
     min-height: 100px;
   }
-  .couple li > img {
+  :where(#home) .couple li > img {
     width: 76px;
     height: 76px;
     margin: -6px 0 0;
   }
-  .sticker {
+  :where(#home) .sticker {
     width: 118px;
     top: -62px;
   }
-  .strips > div:first-child {
+  #demoNote {
+    max-width: none;
+  }
+  :where(#home) .strips > div:first-child {
     grid-template-columns: 1fr;
     justify-items: start;
   }
-  .strips > div:first-child button {
+  :where(#home) .strips > div:first-child button {
     grid-area: 3 / 1;
     margin-top: 14px;
   }
-  .strips .wide,
-  .desk {
+  :where(#home) .strips .wide,
+  :where(#home) .desk {
     display: none;
   }
-  .hand {
+  :where(#home) .hand {
     display: block;
   }
-  .line {
+  :where(#home) .line {
     --w: 24%;
     width: min(100vw, 480px);
     aspect-ratio: 390 / 400;
     margin-top: 18px;
   }
-  .strips li {
+  :where(#home) .strips li {
     left: var(--mx);
     top: var(--my);
     rotate: var(--mr);
   }
-  .strips .photo {
+  :where(#home) .strips .photo {
     --w: 21%;
   }
-  .peg {
+  :where(#home) .peg {
     left: calc(50% - 14px);
     top: -14px;
     width: 28px;
@@ -1031,36 +1035,36 @@ body.landing {
     padding-block: 84px 76px;
   }
   /* five pictures in a row; the name of the chosen one is on the card */
-  .play ul {
+  :where(#home) .play ul {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     max-width: 460px;
   }
-  .play li:nth-child(n) {
+  :where(#home) .play li:nth-child(n) {
     grid-column: auto;
   }
-  .play li button {
+  :where(#home) .play li button {
     min-height: 60px;
     padding: 4px;
     justify-content: center;
   }
-  .play li img {
+  :where(#home) .play li img {
     width: min(50px, 100%);
     height: auto;
   }
-  .play li span {
+  :where(#home) .play li span {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
   }
-  .sample .blob {
+  :where(#home) .sample .blob {
     width: min(112%, 480px);
     left: 50%;
     translate: -50% -50%;
   }
-  .sample .rays {
+  :where(#home) .sample .rays {
     right: max(-6px, 50% - 236px);
   }
 }
@@ -1070,7 +1074,7 @@ body.landing {
     grid-template: 'welcome enter' auto 'art enter' 1fr / minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px 28px;
   }
-  .enter {
+  :where(#home) .enter {
     margin-top: 44px; /* under the theme button */
     padding: 16px;
   }
@@ -1085,10 +1089,10 @@ body.landing {
   #intro {
     font-size: 16px;
   }
-  .heroArt {
+  :where(#home) .heroArt {
     width: 68%;
   }
-  .enter {
+  :where(#home) .enter {
     padding: 18px 16px;
   }
   #lobby #makeRoom .secondary {
@@ -1097,7 +1101,7 @@ body.landing {
     font-size: 15px;
     white-space: nowrap;
   }
-  .features {
+  :where(#home) .features {
     grid-template-columns: 1fr;
     gap: 18px;
   }
