@@ -20,7 +20,7 @@ body.landing {
   --line: #d8d2e8;
   --rule: #352052; /* outline and lower edge of what can be pressed */
   --muted: #514f70;
-  --fibre: #ffffff; /* the torn edge of a sheet, and the rim of a sticker */
+  --fibre: #ffffff; /* the torn edge of a sheet */
   --sun: #ffca63;
   --on-sun: #2b1650;
   --pink: #ff8fb1;
@@ -116,13 +116,27 @@ body.landing {
   mask-position-x: 520px;
 }
 
-/* cut out with scissors: a thick rim around the shape */
-.cut {
+/* cut out with scissors: a thick white rim around the shape; the stickers have theirs in the picture */
+.cut,
+.sticker {
   position: absolute;
   height: auto;
   pointer-events: none;
-  filter: drop-shadow(3px 0 0 var(--fibre)) drop-shadow(-3px 0 0 var(--fibre)) drop-shadow(0 3px 0 var(--fibre)) drop-shadow(0 -3px 0 var(--fibre))
-    drop-shadow(0 4px 3px #2b165038);
+}
+.cut {
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 4px 3px #2b165038);
+}
+/* sits on the torn edge, at the end of the grid */
+.sticker {
+  z-index: 1;
+  width: 172px;
+  right: max(4px, (100% - 1120px) / 2 - 16px);
+  top: -92px;
+  rotate: 6deg;
+  filter: drop-shadow(0 4px 3px #2b165038);
+}
+.inside .sticker {
+  rotate: -5deg;
 }
 .blob,
 .doodle {
@@ -195,7 +209,7 @@ body.landing {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(4px 0 0 var(--fibre)) drop-shadow(-4px 0 0 var(--fibre)) drop-shadow(0 4px 0 var(--fibre)) drop-shadow(0 -4px 0 var(--fibre));
+  filter: drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff);
 }
 .heroArt .sun {
   width: 88%;
@@ -411,6 +425,10 @@ body.landing {
 #lobby :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero .brandMark {
   margin-bottom: 8px;
 }
+/* the bunny keeps off the buttons of the last plan */
+:is([data-plans] #home, #home:has(#plans:not([hidden]))) .couple .sticker {
+  top: -58px;
+}
 @media (max-width: 850px) and (orientation: portrait) {
   :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
     grid-template: 'welcome' 'enter' / minmax(0, 1fr);
@@ -423,13 +441,6 @@ body.landing {
 /* ---- Buat kalian: three things to pick up. The button lies over its whole card */
 .couple {
   --sheet-of: var(--pink-paper);
-}
-.couple > .cut {
-  width: 118px;
-  right: max(16px, (100% - 1120px) / 2);
-  top: -46px;
-  rotate: 9deg;
-  z-index: 1;
 }
 .couple ul {
   display: grid;
@@ -848,6 +859,7 @@ body.landing {
 /* last on the page: it is only shown once the script knows the server */
 #demoNote {
   flex-basis: 100%;
+  max-width: 760px;
 }
 
 #gate {
@@ -974,9 +986,9 @@ body.landing {
     height: 76px;
     margin: -6px 0 0;
   }
-  .couple > .cut {
-    width: 88px;
-    top: -40px;
+  .sticker {
+    width: 118px;
+    top: -62px;
   }
   .strips > div:first-child {
     grid-template-columns: 1fr;

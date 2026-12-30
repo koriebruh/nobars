@@ -308,7 +308,11 @@ try {
   await guest.fill('#gateName input', 'Bima')
   await guest.click('#gateName button')
   await guest.locator('#gateClock').waitFor()
-  assert.match(await guest.locator('#gateClock').innerText(), /^00:5\d:\d\d$/)
+  // what is left until the time in the link, also when the minute turned while planning
+  const { shown, rest } = await guest.evaluate((at) => ({ shown: document.querySelector('#gateClock').textContent, rest: at * 60000 - Date.now() }), +planned.match(/at=(\d+)/)[1])
+  assert.match(shown, /^0[01]:\d\d:\d\d$/)
+  const [h, m, s] = shown.split(':').map(Number)
+  assert.ok(Math.abs((h * 60 + m) * 60 + s - rest / 1000) < 2, `the clock says ${shown}, ${rest} ms are left`)
   assert.ok(!(await guest.locator('#gate').innerText()).includes('img'), 'the title is not in the link')
   assert.ok(await guest.locator('#gateButton').isHidden(), 'a guest cannot start early')
   if (shots) await guest.screenshot({ path: shots + '/early.png' })

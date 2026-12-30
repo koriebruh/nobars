@@ -7,41 +7,47 @@ import { readFileSync } from 'node:fs'
 const at = (path) => new URL('../public/' + path, import.meta.url).pathname
 const layout = JSON.parse(readFileSync(at('booth/layout.json')))
 
-// name: [picture, background, crop as WxH+X+Y, mirrored]. Without a crop the whole picture is used.
-const hero = 'home/hero.webp'
+// name: [background, picture, crop as WxH+X+Y]. A pose is cut straight at the bottom (09 at the left as
+// well), so it stands on the edge of the hole; a crop fills the hole.
+const pose = (n) => `home/pose-${n}.webp`
+const pink = '#ffc9dc',
+  mint = '#bdeedd',
+  yellow = '#ffe293',
+  violet = '#d3c5ff',
+  sky = '#bfe3ff'
 const shots = {
-  cat: [hero, '#ffd7e6', '430x340+140+155'],
-  bunny: [hero, '#cfeee2', '540x400+385+5'],
-  bear: [hero, '#ffe7a8', '430x350+765+105'],
-  friends: [hero, '#d9ccff', '1010x620+130+20'],
-  catBunny: [hero, '#ffe7a8', '640x480+160+40'],
-  bunnyBear: [hero, '#ffd7e6', '720x520+440+20'],
-  glasses: [hero, '#cfeee2', '300x230+235+250'],
-  peace: [hero, '#ffe7a8', '330x290+530+190', true],
-  popcorn: [hero, '#d9ccff', '300x290+505+370'],
-  wink: [hero, '#cfeee2', '310x250+790+230', true],
-  paws: [hero, '#ffe7a8', '330x190+485+520'],
-  camera: [hero, '#cfeee2', '330x330+1040+350'],
+  look: [yellow, pose('01')],
+  wave: [mint, pose('02')],
+  laugh: [sky, pose('03')],
+  popcorn: [mint, pose('04')],
+  oops: [yellow, pose('05')],
+  squeeze: [sky, pose('06')],
+  heart: [pink, pose('07')],
+  cat: [pink, pose('08')],
+  shock: [pink, pose('09')],
+  friends: [yellow, pose('10')],
+  bucket: [violet, 'home/hero.webp', '300x290+505+370'],
+  glasses: [mint, 'home/hero.webp', '300x230+235+250'],
+  paws: [yellow, 'home/hero.webp', '330x190+485+520'],
 }
 const strips = {
-  'cinta-4': ['catBunny', 'glasses', 'popcorn', 'bunny'],
-  'laut-4': ['bear', 'bunnyBear', 'wink', 'friends'],
-  'singa-4': ['peace', 'cat', 'bear', 'paws'],
-  'roti-3': ['popcorn', 'bunnyBear', 'bunny'],
-  'taman-3': ['wink', 'friends', 'glasses'],
-  'pesta-4': ['bunny', 'cat', 'catBunny', 'camera'],
+  'cinta-4': ['look', 'wave', 'laugh', 'heart'],
+  'laut-4': ['popcorn', 'squeeze', 'oops', 'cat'],
+  'singa-4': ['cat', 'glasses', 'heart', 'paws'],
+  'roti-3': ['bucket', 'popcorn', 'oops'],
+  'taman-3': ['friends', 'shock', 'squeeze'],
+  'pesta-4': ['laugh', 'cat', 'friends', 'wave'],
 }
-const photos = ['friends', 'cat', 'peace', 'bear']
+const photos = ['cat', 'heart', 'friends']
 
 const WIDTH = 210
 const magick = (...args) => execFileSync('magick', args)
-// the picture fills the box, cut at the sides or below
 function shot(name, w, h) {
-  const [file, background, crop, mirrored] = shots[name]
-  return [
-    '(', at(file), ...(crop ? ['-crop', crop, '+repage'] : []), ...(mirrored ? ['-flop'] : []),
-    '-background', background, '-flatten', '-resize', `${w}x${h}^`, '-gravity', 'north', '-extent', `${w}x${h}`, '-gravity', 'northwest', ')',
-  ]
+  const [background, file, crop] = shots[name]
+  const fit = crop
+    ? ['-crop', crop, '+repage', '-resize', `${w}x${h}^`, '-gravity', 'north']
+    : ['-trim', '+repage', '-resize', `${w}x${Math.round(h * 0.93)}`, '-gravity', name === 'shock' ? 'southwest' : 'south']
+  return ['(', at(file), ...fit, '-background', background, '-extent', `${w}x${h}`, '-flatten', '-gravity', 'northwest', ')']
 }
 const save = ['-strip', '-define', 'webp:method=6', '-quality', '60']
 for (const [frame, names] of Object.entries(strips)) {
