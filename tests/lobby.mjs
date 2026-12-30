@@ -226,6 +226,40 @@ try {
   await full.context().close()
   step('a full storage is explained, and somebody with a name still gets in')
 
+  // ---- the sample cards: one for every game, both sides, and nothing sent
+  const curious = await person({ viewport: { width: 390, height: 844 } })
+  await curious.goto(base)
+  const face = curious.locator('.sample .face[aria-hidden=false]')
+  const seen = new Set()
+  for (const game of await curious.locator('[data-game]').all()) {
+    await game.click()
+    assert.equal(await game.getAttribute('aria-pressed'), 'true')
+    assert.equal(await curious.locator('[data-game][aria-pressed=true]').count(), 1)
+    assert.ok((await face.innerText()).includes('Contoh · ' + (await game.textContent()).trim()))
+    for (const side of ['question', 'answer']) {
+      seen.add(await face.locator('strong').innerText())
+      if (side === 'question') await curious.click('.sample button')
+    }
+  }
+  assert.equal(seen.size, 10)
+  // pressed again and again it still shows one side only
+  for (let i = 0; i < 5; i++) await curious.click('.sample button', { delay: 0 })
+  assert.equal(await face.count(), 1)
+  // the whole card is the button, corners included
+  for (const card of await curious.locator('.couple li').all()) {
+    await card.scrollIntoViewIfNeeded()
+    const { width, height } = await card.boundingBox()
+    await card.click({ position: { x: 12, y: height - 10 } })
+    await curious.locator('dialog[open]').waitFor()
+    await curious.click('#close')
+    await card.click({ position: { x: width - 12, y: 10 } })
+    await curious.locator('dialog[open]').waitFor()
+    await curious.click('#close')
+  }
+  assert.equal(curious.sockets, 0)
+  await curious.context().close()
+  step('a sample card of every game turns, and the cards of Buat kalian are pressed anywhere')
+
   // ---- photo booth
   const cici = await person({ name: 'Cici' })
   await cici.goto(base)
@@ -274,7 +308,11 @@ try {
   await guest.fill('#gateName input', 'Bima')
   await guest.click('#gateName button')
   await guest.locator('#gateClock').waitFor()
-  assert.match(await guest.locator('#gateClock').innerText(), /^00:5\d:\d\d$/)
+  // what is left until the time in the link, also when the minute turned while planning
+  const { shown, rest } = await guest.evaluate((at) => ({ shown: document.querySelector('#gateClock').textContent, rest: at * 60000 - Date.now() }), +planned.match(/at=(\d+)/)[1])
+  assert.match(shown, /^0[01]:\d\d:\d\d$/)
+  const [h, m, s] = shown.split(':').map(Number)
+  assert.ok(Math.abs((h * 60 + m) * 60 + s - rest / 1000) < 2, `the clock says ${shown}, ${rest} ms are left`)
   assert.ok(!(await guest.locator('#gate').innerText()).includes('img'), 'the title is not in the link')
   assert.ok(await guest.locator('#gateButton').isHidden(), 'a guest cannot start early')
   if (shots) await guest.screenshot({ path: shots + '/early.png' })
@@ -583,7 +621,7 @@ try {
     }
   // the page clips what sticks out, so scrollWidth says nothing here
   const fits = (page) =>
-    page.evaluate(() => [...document.querySelectorAll('.enter, #plans, .features, .brandMark, .gateCard, .gateCard > *')].every((el) => el.getBoundingClientRect().right <= innerWidth))
+    page.evaluate(() => [...document.querySelectorAll('.enter, #plans, .couple li, .strips > div:first-child, .play li, .features, .foot, .brandMark, .gateCard, .gateCard > *')].every((el) => el.getBoundingClientRect().right <= innerWidth))
     for (const colorScheme of ['dark', 'light']) {
       const page = await person({ colorScheme, viewport: { width: 360, height: 740 }, reducedMotion: 'reduce' })
       const shot = async (name) => {

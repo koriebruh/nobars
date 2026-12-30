@@ -60,6 +60,31 @@ async function tidy(page, name) {
     }
     const chat = document.querySelector('aside'),
       box = document.querySelector('#message').getBoundingClientRect()
+    // an empty chat says its lines whole or not at all
+    for (const line of document.querySelectorAll('#welcome :is(strong, p)')) {
+      const r = line.getBoundingClientRect(),
+        m = document.querySelector('#messages').getBoundingClientRect()
+      if (r.height && chat.checkVisibility() && (r.top < m.top - 1 || r.bottom > m.bottom + 1)) out.push('cut off: ' + line.textContent)
+    }
+    // nobody's avatar is behind a button
+    if (document.body.classList.contains('gaming'))
+      for (const face of document.querySelectorAll('.tile :is(.avatar, .peerIcon)')) {
+        const r = face.getBoundingClientRect()
+        if (!face.checkVisibility() || !r.width) continue
+        if (r.width < 24) out.push('a face of ' + Math.round(r.width))
+        const card = face.closest('.tile').getBoundingClientRect()
+        if (r.top < card.top || r.bottom > card.bottom) out.push('a face cut off by its card')
+        for (const [x, y] of [[0.5, 0.35], [0.25, 0.5], [0.75, 0.5]]) {
+          const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)
+          if (top?.closest('.tile button, .tag') && face.closest('.tile').contains(top)) out.push('a face behind ' + (top.closest('button, .tag').className || top.id))
+        }
+      }
+    // the button to go on is in sight without scrolling
+    const panel = document.querySelector('#games').getBoundingClientRect()
+    for (const b of document.querySelectorAll('#games .gameBody:not(.result) > .gameActions button')) {
+      const r = b.getBoundingClientRect()
+      if (r.height && r.bottom > panel.bottom + 1) out.push('below the fold: ' + b.textContent)
+    }
     if (chat.checkVisibility() && (box.height < 10 || box.bottom > chat.getBoundingClientRect().bottom + 1)) out.push('no room to type in the chat')
     return out
   })
@@ -87,7 +112,7 @@ try {
   await tidy(a, 'menu')
   await start(a, 'pilih')
   await b.waitForSelector('#games.slim')
-  await text(b, 'Rani ngajak main This or That')
+  await text(b, 'Rani ngajak kamu main This or That')
   assert.equal(await b.locator('body.gaming').count(), 0, 'an invitation opened the panel by itself')
   await tidy(b, 'phone-invitation')
   await b.fill('#message', 'bentar')
@@ -101,19 +126,43 @@ try {
   await a.waitForSelector(key('pick-0'))
   await tidy(a, 'pilih')
   await tidy(b, 'phone-pilih')
+  // on the phone the game has the place of the chat, and a message leaves a mark
+  const marked = (selector) => b.evaluate((s) => getComputedStyle(document.querySelector(s), '::after').content !== 'none', selector)
+  assert.ok(await b.locator('aside').isHidden(), 'the chat takes room from the game')
+  await a.fill('#message', 'ayo')
+  await a.press('#message', 'Enter')
+  await b.waitForSelector('#chat.unread', { state: 'attached' })
+  assert.ok(await marked('#gameTabs .chat'), 'an unread message without a mark')
+  await b.click('#gameTabs .chat')
+  await b.locator('.msg', { hasText: 'ayo' }).waitFor()
+  assert.ok((await b.locator('#games').isHidden()) && (await b.locator('#message').isVisible()))
+  assert.ok(!(await marked('#gameTabs .chat')), 'read, but still marked')
+  await tidy(b, 'phone-chat')
+  // it is this person's move: marked on the other half
+  assert.ok(await marked('#gameTabs button:first-child'))
+  await b.click('#dockMore')
+  assert.ok(await b.locator('#settings').isVisible())
+  await tidy(b, 'phone-more')
+  await b.click('#dockMore')
+  await b.click('#gameTabs button:first-child')
+  await b.waitForSelector(key('pick-0'))
+  step('a phone switches between game and chat')
+
   // by keyboard, and a double click
+  assert.equal(await a.locator('.gameMini').count(), 2)
   await a.focus(key('pick-0'))
   await a.keyboard.press('Enter')
   await a.keyboard.press('Enter')
-  await text(a, 'Nunggu Bima')
+  await text(a, 'Tinggal Bima')
   assert.equal(await a.evaluate(() => document.activeElement.dataset.key), 'pick-0', 'the keyboard lost its place')
   await a.keyboard.press('Space')
   await b.waitForFunction(() => JSON.parse(window.frames_.filter((f) => f.includes('"type":"game"')).at(-1)).play.players[0].done)
   assert.ok(!(await b.evaluate(() => window.frames_.some((f) => /"pick":|"mine":/.test(f)))), 'the choice was sent before the reveal')
   assert.ok(await b.evaluate(() => document.querySelector('#player').classList.contains('playing')), 'the film stopped')
   await b.dblclick(key('pick-0'))
-  await text(b, 'Sehati!')
-  assert.match(await a.textContent('#gameNews'), /Sehati/)
+  await text(b, 'Sama!')
+  assert.match(await a.textContent('#gameNews'), /Sama/)
+  for (const p of [a, b]) assert.deepEqual((await p.locator('.gameOption.hit .gameWho').allTextContents()).sort(), p === a ? ['Bima', 'Kamu'] : ['Kamu', 'Rani'])
   await tidy(b, 'phone-pilih-revealed')
   step('choices stay secret until both have answered')
 
@@ -138,7 +187,7 @@ try {
       await a.waitForFunction(() => JSON.parse(window.frames_.filter((f) => f.includes('"type":"game"')).at(-1)).play.players[1].done)
       await a.waitForTimeout(100)
       await a.mouse.up()
-      await text(a, 'Sehati!')
+      await text(a, 'Sama!')
     } else {
       await a.click(key('pick-0'))
       await b.click(key('pick-0'))
@@ -146,7 +195,7 @@ try {
     if (n % 2) await a.click(key('next'))
     else await b.click(key('next'))
   }
-  for (const p of [a, b]) await text(p, 'Kalian 9/10 sehati')
+  for (const p of [a, b]) await text(p, 'Skor kita: 9/10 jawaban sama')
   await a.waitForTimeout(500)
   await tidy(a, 'pilih-result')
   await tidy(b, 'phone-pilih-result')
@@ -175,11 +224,11 @@ try {
   await tidy(a, 'three')
   await a.click(key('pick-0'))
   await b.click(key('pick-1'))
-  await text(b, 'Nunggu Sari')
+  await text(b, 'Tinggal Sari')
   await c.close()
   await text(a, 'Sari terputus')
   await a.click(key('next'))
-  await text(b, 'Beda-beda')
+  await text(b, 'Nggak semuanya sama')
   step('a third person can join late and drop out')
 
   // who stopped and came back is told again when somebody else stops
@@ -198,13 +247,13 @@ try {
   await a.click(key('quit')) // Sari's place is still kept, so Bima is asked too
   await a.waitForSelector(key('join'))
   await b.click(key('quit'))
-  await b.locator('.gameScore', { hasText: '0/1 sehati' }).waitFor()
+  await b.locator('.gameScore', { hasText: '0/1 jawaban sama' }).waitFor()
   await b.click(key('other'))
   await start(a, 'kenal', 'teman')
   await b.waitForSelector(key('join'))
   await b.click(key('join'))
-  await text(a, 'Ini tentang kamu')
-  await text(b, 'Tebak jawaban Rani')
+  await text(a, 'Jawab jujur, ya')
+  await text(b, 'Kalau Rani pilih yang mana')
   assert.match(await b.textContent('.gameAsk'), /Rani/)
   assert.match(await a.textContent('.gameAsk'), /kamu/)
   await tidy(a, 'kenal')
@@ -214,13 +263,13 @@ try {
   await a.click(key('skip'))
   for (const [i, p] of [a, b].entries()) await p.waitForFunction((t) => document.querySelector('.gameAsk').textContent !== t, asked[i])
   await a.click(key('pick-1'))
-  await text(b, 'Tebak jawaban Rani')
+  await text(b, 'Kalau Rani pilih yang mana')
   await b.click(key('pick-1'))
-  await text(b, 'Kamu tepat!')
-  await text(a, 'Bima tepat!')
+  await text(b, 'Kamu bener!')
+  await text(a, 'Bima bener!')
   await tidy(b, 'phone-kenal-revealed')
   await a.click(key('next'))
-  await text(a, 'Tebak jawaban Bima')
+  await text(a, 'Kalau Bima pilih yang mana')
   // a name is text, also where it goes into a question
   await a.click('#me')
   await a.fill('#content input', "$& Kamuflase $`")
@@ -229,7 +278,7 @@ try {
   await a.click(key('pick-0'))
   await b.click(key('pick-0'))
   await b.click(key('next'))
-  await text(b, 'Tebak jawaban $& Kamuflase $`')
+  await text(b, 'Kalau $& Kamuflase $` pilih yang mana')
   assert.ok((await b.textContent('.gameAsk')).includes('$& Kamuflase $`'), await b.textContent('.gameAsk'))
   await a.click('#me')
   await a.fill('#content input', 'Rani')
@@ -256,7 +305,7 @@ try {
   await b.click(key('next'))
   await text(a, 'Giliran kamu')
   await a.click(key('quit'))
-  for (const p of [a, b]) await text(p, '1 kartu kalian buka bareng')
+  for (const p of [a, b]) await text(p, 'Kita udah buka 1 kartu')
   await tidy(b, 'phone-berani-end')
   step('truth or dare takes turns, and cards can be swapped')
   for (const p of [a, b]) await p.click(key('other'))
@@ -269,7 +318,7 @@ try {
   await tidy(b, 'phone-cerita')
   await a.click(key('next'))
   await a.click(key('quit'))
-  await text(b, 'Makasih udah cerita')
+  await text(b, 'Udah segini aja dulu, ya?')
   step('deep talk goes from light to deep')
   for (const p of [a, b]) await p.click(key('other'))
   await start(a, 'kenal')
@@ -285,11 +334,12 @@ try {
   await b.keyboard.press('Escape')
   await b.waitForSelector('#games', { state: 'hidden' })
   assert.equal(await b.evaluate(() => document.activeElement.id), 'gameOpen')
+  assert.ok(await b.locator('#message').isVisible(), 'the chat did not come back')
   await a.click(key('pick-0'))
   await b.waitForSelector('#gameOpen.unread')
   await b.click('#gameOpen')
   await b.click(key('quit'))
-  for (const p of [a, b]) await p.locator('.gameScore', { hasText: '1/1 tebakan tepat' }).waitFor()
+  for (const p of [a, b]) await p.locator('.gameScore', { hasText: '1/1 tebakan bener' }).waitFor()
   await a.getByText('Bima udahan mainnya.').waitFor()
   // ended before anything was answered: the one who stopped is not told that the friend did
   for (const p of [a, b]) await p.click(key('other'))
@@ -410,13 +460,15 @@ try {
   await b.fill('.gameGuess input', secret.toUpperCase())
   await b.press('.gameGuess input', 'Enter')
   for (const p of [a, b]) await text(p, 'Jawabannya: ' + secret)
-  await text(b, 'Kamu berhasil menebak')
+  await text(b, 'Kamu nebaknya bener')
   await tidy(b, 'phone-gambar-shown')
   await tidy(a, 'gambar-shown')
   await a.click(key('next'))
 
-  await b.click(key('pick-0'))
+  await b.locator(key('pick-0')).press('Enter')
   await a.waitForSelector('.guessing .gameBoard')
+  await b.waitForSelector('.drawing .gameBoard')
+  assert.ok(await b.evaluate(() => !!document.activeElement.closest('#games')), 'the keyboard is lost when the word is picked')
   const touch = await b.context().newCDPSession(b)
   const area = await b.locator('.gameBoard').boundingBox()
   const finger = (type, x, y) =>
@@ -434,6 +486,14 @@ try {
   assert.ok((await ink(a)) > 10, 'nothing arrived from the phone')
   await tidy(b, 'phone-gambar-draw')
   await tidy(a, 'gambar-guess')
+  // the keyboard is up: the drawing stays large enough to guess from, and the field is in sight
+  await a.setViewportSize({ width: 360, height: 380 })
+  await a.focus('.gameGuess input')
+  await a.waitForTimeout(300)
+  const sheetBox = await a.locator('.gameBoard').boundingBox(),
+    field = await a.locator('.gameGuess input').boundingBox()
+  assert.ok(sheetBox.height > 150 && field.y + field.height <= 380, `keyboard: a sheet of ${sheetBox.height}, a field at ${field.y}`)
+  if (shots) await a.screenshot({ path: `${shots}/games-keyboard.png` })
   // the smallest phone, a phone on its side, a tablet: the same drawing, all tools within reach
   for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) {
     for (const p of [a, b]) await p.setViewportSize({ width, height })
@@ -465,12 +525,12 @@ try {
   await a.waitForTimeout(550)
   await a.fill('.gameGuess input', await word(b))
   await a.press('.gameGuess input', 'Enter')
-  await text(a, 'Kamu berhasil menebak')
+  await text(a, 'Kamu nebaknya bener')
   await b.evaluate(() => {
     window.hold.click()
     window.hold.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
   })
-  await text(b, 'Rani berhasil menebak')
+  await text(b, 'Rani nebaknya bener')
   await b.waitForTimeout(300)
   await text(a, 'Jawabannya')
   await b.click(key('quit'))

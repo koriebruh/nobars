@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
+Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).
@@ -34,6 +34,8 @@ because the server lacks them or its admin switched them off).
   `sayang.js` floating chat reactions and "Kirim sayang", `kenangan.js` album of booth cards (IndexedDB), `jadian.js` day
   counter, `kencan.js` date ideas, all three on the visitor's device only,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
+- `scripts/strips.mjs` makes the photo strips of the home page (`public/home/strip-*`, `foto-*`) from pictures and booth frames; run it
+  by hand (needs ImageMagick) and commit the result.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
   the cards (server only, sent as text; so deploy the Worker after changing them). "Tebak gambar": `sketchpad.js` the sheet on the page,
   `sketch.js` drawing format and limits for both sides (its numbers decide the messages per game, see `tests/quota.mjs`).
@@ -43,7 +45,9 @@ because the server lacks them or its admin switched them off).
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
-- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel.
+- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
+  (never put the host key or a host link in its note). `public/server.*` is its download page at `/server`, with
+  the download address (also in both READMEs) and the version and size of the build.
   `build.mjs` patches `server.mjs` by exact text and fails if that text changes.
 
 ## Rules
