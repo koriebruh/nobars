@@ -471,7 +471,13 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
 
   function connect(iceServers, isInitiator, id) {
     disconnect(id)
-    const p = new RTCPeerConnection({ iceServers })
+    let p
+    try {
+      p = new RTCPeerConnection({ iceServers })
+    } catch {
+      // switched off in this browser: no calls, but the room, the chat and the film work
+      return cut(id, true)
+    }
     // promises of a closed pc may never settle, so every link has its own queue
     const link = { id, pc: p, initiator: isInitiator, flags: {}, lost: false, queue: Promise.resolve() }
     links.set(id, link)
