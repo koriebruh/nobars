@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{e2e,effects,booth,decorate,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
+Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).

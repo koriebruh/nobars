@@ -217,6 +217,10 @@ function render() {
   onAir ||= local.cam || local.mic || !!localStorage.nobarOnAir
   $('#offNote').hidden = onAir
   $('#other').hidden = peers.size > 0 // later invites go through the people button
+  // a guest in an empty room: whoever made it is probably still in the chat app the link was sent with
+  $('#alone').hidden = roles.host !== false
+  // two people who do not see each other can compare it; the link itself stays private
+  $('#roomCode').textContent = 'Kode ruang ' + key.slice(0, 4).toUpperCase()
   $('#people span').textContent = peers.size + 1
   document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)
   lounge?.()
@@ -1043,29 +1047,51 @@ document.addEventListener('keydown', (e) => {
 })
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
-    // back from another app: reconnect now, not after the back-off
-    if (ws?.readyState === 3 && !done && !host?.waiting) {
-      clearTimeout(retry)
-      connect()
-    }
     stayAwake()
-    ping()
+    checkLine()
     if (state && playing()) apply(true)
   }
 })
+addEventListener('pageshow', () => checkLine())
+addEventListener('online', () => checkLine())
 // a phone that changed networks can hold a socket that is dead but not closed
 let unanswered = 0,
-  retry
+  heardAt = 0,
+  retry,
+  lineTimer
 function ping() {
   if (ws?.readyState !== 1) return
-  if (++unanswered > 3) {
-    const dead = ws,
-      lost = dead.onclose
-    dead.onclose = dead.onmessage = null
-    dead.close()
-    return lost({ code: 1006 })
-  }
+  if (++unanswered > 3) return hangUp()
   send({ type: 'ping', time: Date.now() })
+}
+// does what the browser does when it notices by itself that a socket is gone
+function hangUp() {
+  const dead = ws,
+    lost = dead.onclose
+  dead.onopen = dead.onclose = dead.onmessage = null
+  dead.close()
+  lost({ code: 1006 })
+}
+function reconnect() {
+  if (done || host?.waiting) return
+  clearTimeout(retry)
+  connect()
+}
+// Back from another app, or on another network: the socket may be closed, or dead without saying so.
+// Until that is found out, everybody here looks alone in the room.
+function checkLine() {
+  if (!ws || done || host?.waiting) return
+  if (ws.readyState === 3) return reconnect()
+  if (ws.readyState !== 1) return
+  const asked = ws,
+    since = Date.now()
+  ping()
+  clearTimeout(lineTimer)
+  lineTimer = setTimeout(() => {
+    if (ws !== asked || ws.readyState !== 1 || done || heardAt >= since) return
+    hangUp()
+    reconnect()
+  }, 4000)
 }
 // what the server's admin switched off; a server that does not say has everything on
 function features({ noChat, noBooth, noShare }) {
@@ -1103,6 +1129,9 @@ function connect() {
     ? 'wss://' + server + '.trycloudflare.com'
     : NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
   ws = new WebSocket(backend + '/room')
+  // a connection that never gets an answer is given up, not waited for
+  const fresh = ws
+  const slow = setTimeout(() => ws === fresh && !done && hangUp(), 12000)
   // the token is a secret of one server: a link naming another one must not receive it
   const id = 'seat-' + (server ? server + '-' : '') + key
   ws.onopen = () => {
@@ -1126,7 +1155,9 @@ function connect() {
   }
   ws.binaryType = 'arraybuffer'
   ws.onmessage = (e) => {
+    clearTimeout(slow)
     unanswered = 0
+    heardAt = Date.now()
     if (typeof e.data !== 'string') return web.receive(e.data)
     const m = JSON.parse(e.data)
     switch (m.type) {
@@ -1279,6 +1310,7 @@ function connect() {
     }
   }
   ws.onclose = (e) => {
+    clearTimeout(slow)
     web.disconnected()
     web.status({ active: false })
     if (done) return
@@ -1306,7 +1338,7 @@ function connect() {
     retryDelay = Math.min(15000, retryDelay * 1.7)
   }
 }
-setInterval(ping, 12000)
+setInterval(() => (document.hidden ? ping() : checkLine()), 12000)
 connect()
 
 // Touch screens have no hover, so a tap shows the player controls for a moment.

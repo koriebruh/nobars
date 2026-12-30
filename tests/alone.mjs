@@ -1,0 +1,89 @@
+// A phone that went to another app to send the invitation comes back with a socket that is dead but looks open.
+// The friend who came in meanwhile must appear within seconds. Server on port 3000 (BASE_URL).
+import { chromium, devices } from 'playwright'
+import assert from 'node:assert/strict'
+import { named } from './named.mjs'
+
+const base = process.env.BASE_URL || 'http://localhost:3000'
+const browser = await chromium.launch()
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+const context = await browser.newContext({ ...devices['Pixel 7'] })
+const maker = await named(await context.newPage()),
+  friend = await named(await (await browser.newContext()).newPage())
+let line,
+  lines = 0,
+  mute = false
+// the page keeps its socket, the server loses it: nothing gets through and nobody says so
+await maker.routeWebSocket(/\/room$/, (page) => {
+  lines++
+  if (mute) return // opens, and then nothing
+  const server = page.connectToServer(),
+    mine = (line = { dead: false, cut: () => ((mine.dead = true), server.close()) })
+  page.onMessage((m) => mine.dead || server.send(m))
+  server.onMessage((m) => mine.dead || page.send(m))
+  page.onClose(() => mine.dead || server.close())
+  server.onClose((code, reason) => mine.dead || page.close({ code, reason }))
+})
+const back = () => maker.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+const together = (page, ms) => page.waitForSelector('.tile.peer', { timeout: ms }).then(() => true, () => false)
+try {
+  await maker.goto(base)
+  await maker.click('#createRoom')
+  await maker.waitForSelector('#status.connected', { state: 'attached' })
+  line.cut()
+  await friend.goto(maker.url())
+  await friend.waitForSelector('#status.connected', { state: 'attached' })
+  await sleep(500)
+  assert.equal(await friend.locator('.tile.peer').count(), 0)
+  // the friend is told why nobody is there, the one who made the room is not
+  await friend.waitForSelector('#alone', { state: 'visible' })
+  assert.equal(await maker.locator('#alone').isVisible(), false)
+  const code = 'Kode ruang ' + new URL(maker.url()).hash.slice(1, 5).toUpperCase()
+  assert.equal(await friend.locator('#roomCode').textContent(), code)
+  if (process.env.SHOTS) await friend.screenshot({ path: process.env.SHOTS + '/alone.png' })
+  const start = Date.now()
+  await back()
+  const met = (await together(friend, 70000)) && (await together(maker, 5000))
+  console.log('met:', met, 'after', Date.now() - start, 'ms')
+  assert.ok(met && Date.now() - start < 8000, 'the two people did not find each other in time')
+  assert.equal(await friend.locator('#alone').isVisible(), false)
+
+  // a line that is alive stays as it is when somebody comes back to the page
+  const before = lines
+  await back()
+  await sleep(5000)
+  assert.equal(lines, before)
+
+  // a connection that never answers is given up and tried again
+  mute = true
+  line.cut()
+  await back()
+  await sleep(6000)
+  mute = false
+  assert.ok(await together(maker, 20000), 'stuck on a connection without an answer')
+  console.log('a connection without an answer is tried again')
+
+  // networks that cannot reach each other: the card says so, and the friend and the chat are still there
+  const [a, b] = await Promise.all([0, 1].map(async () => {
+    const page = await named(await (await browser.newContext()).newPage())
+    await page.addInitScript(() => (RTCPeerConnection.prototype.addIceCandidate = async () => {}))
+    await page.addInitScript(() => {
+      const { set } = Object.getOwnPropertyDescriptor(RTCPeerConnection.prototype, 'onicecandidate')
+      Object.defineProperty(RTCPeerConnection.prototype, 'onicecandidate', { set() { set.call(this, null) } })
+    })
+    return page
+  }))
+  await a.goto(base)
+  await a.click('#createRoom')
+  await a.waitForSelector('#status.connected', { state: 'attached' })
+  await b.goto(a.url())
+  await a.waitForSelector('.tile.peer:not(.cut)')
+  await Promise.all([a, b].map((page) => page.waitForSelector('.tile.peer.cut', { timeout: 40000 })))
+  await b.fill('#message', 'halo')
+  await b.press('#message', 'Enter')
+  await a.locator('.msg', { hasText: 'halo' }).waitFor()
+  if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '/cut.png' })
+  console.log('a call that cannot connect says so on the card of the friend')
+} finally {
+  await browser.close()
+}

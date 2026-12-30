@@ -368,6 +368,39 @@ b {
   background: var(--soft);
   color: var(--ink);
 }
+.tile.cut::after {
+  content: 'Kamera dan suara belum nyambung. Chat tetap jalan.';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #0a0a12c9;
+  color: white;
+  font-size: 12px;
+  text-align: center;
+}
+#roomCode {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+#alone {
+  max-width: 34ch;
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
 aside {
   display: flex;
   flex-direction: column;
