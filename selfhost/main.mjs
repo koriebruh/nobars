@@ -8,12 +8,14 @@ import { join } from 'node:path'
 import { getRawAsset } from 'node:sea'
 import { getCloudflared, openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
+import { browserImage, status, writeStatus } from './status.mjs'
 
 const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu sendiri.
 
   ./nobars             jalankan dan buat link internet lewat Cloudflare
   ./nobars --local     hanya untuk komputer ini, tanpa internet
   ./nobars --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)
+  ./nobars --status    cek sudah jalan atau belum
   ./nobars --version   tampilkan versi
   ./nobars --help      tampilkan bantuan ini
 
@@ -28,7 +30,7 @@ function quit(message, code = 1) {
 process.on('uncaughtException', (error) => quit("Nobar's berhenti: " + (error?.message || error)))
 
 const args = process.argv.slice(2)
-const unknown = args.find((arg) => !['--local', '--setup-browser', '--version', '--help', '-h'].includes(arg))
+const unknown = args.find((arg) => !['--local', '--setup-browser', '--status', '--version', '--help', '-h'].includes(arg))
 if (unknown) quit(`Pilihan tidak dikenal: ${unknown}\n\n${help}`, 2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log(help)
@@ -37,6 +39,14 @@ if (args.includes('--help') || args.includes('-h')) {
 if (args.includes('--version')) {
   console.log('nobars ' + NOBAR_VERSION)
   process.exit()
+}
+
+const port = Number(process.env.PORT) || 3200
+if (!Number.isInteger(port) || port < 1 || port > 65535) quit('PORT harus angka 1 sampai 65535.', 2)
+if (args.includes('--status')) {
+  const [running, text] = await status(port)
+  console.log(text)
+  process.exit(running ? 0 : 1)
 }
 
 // The image is built here from the files inside this app, so no source code is needed.
@@ -53,7 +63,6 @@ if (args.includes('--setup-browser')) {
 }
 
 const local = args.includes('--local')
-const port = Number(process.env.PORT) || 3200
 // Taken before the tunnel opens, so the tunnel can never lead to somebody else's program.
 server.listen(port, '127.0.0.1')
 await once(server, 'listening').catch((error) =>
@@ -64,10 +73,12 @@ await once(server, 'listening').catch((error) =>
   ),
 )
 console.log(`Nobar's ${NOBAR_VERSION}`)
+const note = writeStatus(port, NOBAR_VERSION)
+process.on('exit', note.remove)
 
 // The shared Firefox runs in its container or not at all.
-const image = spawnSync('docker', ['image', 'inspect', 'nobar-gecko:local'], { stdio: 'ignore', timeout: 5000 })
-const browser = image.status === 0
+const image = browserImage()
+const browser = image === 'ready'
 process.env.NOBAR_BROWSER = browser ? 'enabled' : 'off'
 const web = process.env.NOBAR_WEB_ORIGIN ?? 'https://nobars.vercel.app'
 delete process.env.NOBAR_WEB_ORIGIN
@@ -98,13 +109,20 @@ if (!local) {
     process.kill(process.pid, 'SIGTERM') // server.mjs closes the shared browser first
   })
 }
-await import('../server.mjs')
+// the port is given up some seconds before the process ends, so the note goes first
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, note.remove)
+const { rooms } = await import('../server.mjs')
 delete process.env.NOBAR_HOST_KEY // so that docker does not inherit it
+const count = () =>
+  note.update({ rooms: rooms.size, people: [...rooms.values()].reduce((sum, room) => sum + room.members.size, 0) })
+note.update({ ready: true, browser, origin: tunnel?.origin })
+count()
+setInterval(count, 5000).unref()
 
 console.log(
   browser
     ? 'Browser bersama: AKTIF (Firefox di Docker).'
-    : image.error?.code === 'ENOENT'
+    : image === 'none'
       ? 'Browser bersama: MATI, karena Docker tidak terpasang. Fitur lain tetap jalan.'
       : 'Browser bersama: MATI, karena Docker tidak aktif atau image nobar-gecko:local belum ada. Fitur lain tetap jalan.',
 )

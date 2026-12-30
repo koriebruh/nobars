@@ -1,7 +1,9 @@
 // Builds dist/nobars, one Linux x86_64 executable. Uses public/ as it is: run `npm run build` first.
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
+  chmodSync,
   copyFileSync,
   mkdirSync,
   readFileSync,
@@ -15,6 +17,9 @@ import {
 process.chdir(new URL('..', import.meta.url).pathname)
 if (process.platform !== 'linux' || process.arch !== 'x64' || !process.version.startsWith('v22.'))
   throw Error('Build this with Node 22 on Linux x86_64: its own node binary goes into the app.')
+// the node of Fedora and others is a small program that needs its own libraries on every computer
+if (statSync(process.execPath).size < 50e6)
+  throw Error(`${process.execPath} needs libraries of this distribution, so the app would not start elsewhere. Build with the Node 22 from https://nodejs.org/dist/latest-v22.x/`)
 if (!readFileSync('public/app.js', 'utf8').includes('location.host'))
   throw Error('public/app.js points at another server. Run `npm run build` without NOBAR_WS_ORIGIN.')
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -100,6 +105,13 @@ run(
   '--sentinel-fuse',
   'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
 )
+chmodSync(tmp + '/nobars', 0o755)
 renameSync(tmp + '/nobars', 'dist/nobars')
 rmSync(tmp, { recursive: true })
-console.log(`dist/nobars ${version}, ${(statSync('dist/nobars').size / 1e6).toFixed(0)} MB`)
+// What the download page (public/server.html) hands out, without the name of whoever built it
+const packed = 'nobars-linux-x64.tar.gz'
+run('tar', '--owner=0', '--group=0', '--numeric-owner', '-C', 'dist', '-czf', 'dist/' + packed, 'nobars')
+const sum = createHash('sha256').update(readFileSync('dist/' + packed)).digest('hex')
+writeFileSync('dist/SHA256SUMS.txt', `${sum}  ${packed}\n`)
+const size = (name) => `${name} ${(statSync(name).size / 1e6).toFixed(0)} MB`
+console.log(`${version}: ${size('dist/nobars')}, ${size('dist/' + packed)}`)
