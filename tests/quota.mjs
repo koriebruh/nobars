@@ -362,3 +362,20 @@ test('a hug costs one message, a shared heart four, and neither is stored', asyn
   assert.equal(cost(), 5)
   assert.equal(counted.writes, before.writes)
 })
+
+test('only the relay with our key may say which visitor it passes on', async () => {
+  const { object } = await hub()
+  const counted = async (headers, key) => {
+    object.env.RELAY_KEY = key
+    object.today().by = {}
+    const request = visitor('10.0.0.1')
+    for (const [name, value] of Object.entries(headers)) request.headers.set(name, value)
+    await object.fetch(request)
+    return Object.keys(object.today().by)
+  }
+  const said = { 'X-Relay-Key': 'relay', 'X-Relay-For': '203.0.113.7' }
+  assert.deepEqual(await counted(said, 'relay'), ['203.0.113.7'])
+  assert.deepEqual(await counted({ ...said, 'X-Relay-Key': 'wrong' }, 'relay'), ['10.0.0.1'])
+  assert.deepEqual(await counted(said, undefined), ['10.0.0.1'])
+  assert.deepEqual(await counted({ 'X-Relay-Key': 'relay' }, 'relay'), ['10.0.0.1'])
+})

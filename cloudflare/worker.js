@@ -44,7 +44,14 @@ function allow(recent, who, ms, max) {
   recent.set(who, [...times, now])
   return true
 }
-const address = (request) => addressKey(request.headers.get('CF-Connecting-IP') || 'local')
+const digest = (value) => createHash('sha256').update(value).digest()
+const same = (given, secret) => timingSafeEqual(digest(given || ''), digest(secret))
+// api/room.js on the site passes visitors on; with our key it may say for whom, so the limits stay per person
+function address(request, env) {
+  const { headers } = request
+  const relayed = env.RELAY_KEY && same(headers.get('X-Relay-Key'), env.RELAY_KEY) && headers.get('X-Relay-For')
+  return addressKey((relayed || headers.get('CF-Connecting-IP') || 'local').slice(0, 45))
+}
 // ponytail: per isolate, so approximate; Cloudflare's rate limit binding counts per location instead
 const knocks = new Map()
 // the day's quota is used up: for a minute at a time nobody but the admin is let through to the object
@@ -71,9 +78,7 @@ function addressKey(ip) {
 const adminSeat = (env, key) =>
   env.ADMIN_KEY ? createHmac('sha256', env.ADMIN_KEY).update(key).digest('hex').slice(0, 32) : undefined
 function isAdmin(env, request) {
-  const digest = (value) => createHash('sha256').update(value).digest()
-  const given = request.headers.get('Authorization') || ''
-  return !!env.ADMIN_KEY && timingSafeEqual(digest(given), digest('Bearer ' + env.ADMIN_KEY))
+  return !!env.ADMIN_KEY && same(request.headers.get('Authorization'), 'Bearer ' + env.ADMIN_KEY)
 }
 // WEB_ORIGIN lists the addresses of the web app, the main one first
 const sites = (env) => env.WEB_ORIGIN.split(' ')
@@ -235,7 +240,7 @@ export class Hub {
   async fetch(request) {
     const { pathname } = new URL(request.url)
     if (++this.today().requests % 500 === 0) this.save()
-    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request), device(request))
+    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request, this.env), device(request))
   }
   // Durable Object requests used today, as Cloudflare counts them
   spent() {
@@ -409,7 +414,7 @@ async function route(request, env) {
     return new Response('Not found', { status: 404 })
   if (pathname === '/room') {
     if (Date.now() < fullUntil) return turnAway(4012)
-    if (!allow(knocks, address(request), 60000, limits.knocksPerMinute)) return turnAway(4008)
+    if (!allow(knocks, address(request, env), 60000, limits.knocksPerMinute)) return turnAway(4008)
   }
   const response = await env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
   if (response.headers.has('X-Full')) fullUntil = Date.now() + 60000

@@ -1,5 +1,6 @@
 # The free demo server: rooms without the shared browser. Deploy: npx wrangler@4 deploy
 # Admin key, once: npx wrangler@4 secret put ADMIN_KEY
+# RELAY_KEY, the same value as in Vercel: lets api/room.js say which visitor it passes on
 name = "nobars"
 main = "cloudflare/worker.js"
 compatibility_date = "2026-12-01"

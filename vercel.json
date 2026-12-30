@@ -2,6 +2,7 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "functions": {"api/room.js": {"maxDuration": 300}},
   "redirects": [{"source": "/admin.html", "destination": "/admin", "permanent": false}, {"source": "/server.html", "destination": "/server", "permanent": false}],
   "rewrites": [{"source": "/admin", "destination": "/admin.html"}, {"source": "/server", "destination": "/server.html"}],
   "headers": [{

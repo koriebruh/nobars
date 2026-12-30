@@ -1114,6 +1114,10 @@ let asked = !!waited,
   retryDelay = 1200,
   giveUp
 const tabId = randomId()
+// The room server's address does not open on every internet connection. After a try without any answer
+// the page takes the other way there (api/room.js), on its own address, and the two take turns.
+let detour = false
+const hasDetour = NOBAR_CLOUD && !server
 let spare
 function seat(id) {
   try {
@@ -1122,16 +1126,35 @@ function seat(id) {
     return (spare ??= randomId()) // a full storage: the seat lasts as long as this page
   }
 }
+// Without the server the room looks just like an empty one, so it has to say what is wrong.
+let offline
+function online(yes) {
+  if (yes) {
+    clearTimeout(offline)
+    offline = null
+    document.body.classList.remove('offline')
+    $('#offline').replaceChildren()
+    return
+  }
+  if (host) return // the page in front of a planned room says it itself
+  offline ??= setTimeout(() => {
+    document.body.classList.add('offline')
+    $('#offline').innerHTML =
+      '<strong>Belum tersambung ke ruang</strong><p>Makanya temanmu nggak kelihatan. Kami terus coba menyambung.</p><p>Kalau lama, ganti internetmu: dari Wi-Fi ke data seluler, atau sebaliknya. Matikan juga VPN dan pemblokir iklan.</p>'
+  }, 9000)
+}
 function connect() {
   if (done) return
+  online(false)
   unanswered = 0
   const backend = server
     ? 'wss://' + server + '.trycloudflare.com'
-    : NOBAR_BACKEND || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
-  ws = new WebSocket(backend + '/room')
+    : (!detour && NOBAR_BACKEND) || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
+  ws = new WebSocket(backend + (detour ? '/api/room' : '/room'))
+  let answered = false
   // a connection that never gets an answer is given up, not waited for
   const fresh = ws
-  const slow = setTimeout(() => ws === fresh && !done && hangUp(), 12000)
+  const slow = setTimeout(() => ws === fresh && !done && hangUp(), hasDetour && !detour ? 6000 : 12000)
   // the token is a secret of one server: a link naming another one must not receive it
   const id = 'seat-' + (server ? server + '-' : '') + key
   ws.onopen = () => {
@@ -1156,6 +1179,7 @@ function connect() {
   ws.binaryType = 'arraybuffer'
   ws.onmessage = (e) => {
     clearTimeout(slow)
+    answered = true
     unanswered = 0
     heardAt = Date.now()
     if (typeof e.data !== 'string') return web.receive(e.data)
@@ -1196,6 +1220,7 @@ function connect() {
         games.reset()
         rtc.disconnect()
         for (const id of [...peers.keys()]) removePeer(id)
+        online(true)
         $('#status').classList.add('connected')
         $('#status span').textContent = 'Terhubung'
         for (const p of m.peers) {
@@ -1314,6 +1339,10 @@ function connect() {
     web.disconnected()
     web.status({ active: false })
     if (done) return
+    if (hasDetour && !answered && e.code < 4000) {
+      detour = !detour
+      if (detour) return connect()
+    }
     if (e.code === 4010) return exit('Ruang ini sekarang dibuka di tab lain')
     if (e.code === 4009) return exit('Kamu dikeluarkan dari ruang oleh host')
     if (e.code === 4011) return exit('Server demo sedang tidak menerima ruang baru')
@@ -1328,6 +1357,7 @@ function connect() {
     // only the calls drop; camera and mic keep running for the reconnect, but not for ever
     giveUp ??= setTimeout(() => rtc.stop(), 120000)
     if ($('#status').classList.contains('connected')) notify('Koneksi terputus, menyambung ulang…')
+    online(false)
     rtc.disconnect()
     for (const id of [...peers.keys()]) removePeer(id)
     render()

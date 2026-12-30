@@ -45,7 +45,7 @@ let wrangler, browser
 const vars = join(root, '.dev.vars')
 async function startServer() {
   assert.ok(!(await fetch(local).catch(() => null)), 'port ' + port + ' is in use')
-  writeFileSync(vars, 'ADMIN_KEY=testkey\n', { flag: 'wx' }) // never overwrites somebody's own
+  writeFileSync(vars, 'ADMIN_KEY=testkey\nRELAY_KEY=relaykey\n', { flag: 'wx' }) // never overwrites somebody's own
   // its own state, so earlier rooms, limits and settings do not leak in
   wrangler = spawn(
     'npx',
@@ -72,6 +72,8 @@ async function stopServer() {
 }
 async function stop() {
   await browser?.close().catch(() => {})
+  relay.close()
+  relay.closeAllConnections()
   await stopServer()
   rmSync(temp, { recursive: true, force: true })
 }
@@ -99,7 +101,14 @@ function media(route, path, extra) {
     body: data.subarray(from, to + 1),
   })
 }
-async function context(options = {}) {
+// api/room.js as Vercel runs it, for a visitor whose internet blocks the room server's own address
+process.env.NOBAR_WS_ORIGIN = local.replace('http', 'ws')
+process.env.RELAY_KEY = 'relaykey'
+const { default: relay } = await import('../api/room.js')
+await new Promise((done) => relay.listen(0, '127.0.0.1', done))
+const detour = 'ws://127.0.0.1:' + relay.address().port + '/api/room'
+let detours = 0
+async function context({ blocked, ...options } = {}) {
   const ctx = await named(await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }))
   ctx.setDefaultTimeout(20000)
   await ctx.exposeBinding('reportCsp', (_, text) => errors.push('CSP ' + text))
@@ -128,8 +137,14 @@ async function context(options = {}) {
     })
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
   })
-  await ctx.routeWebSocket('wss://demo.invalid/**', (page) => {
-    const up = new WebSocket(local.replace('http', 'ws') + new URL(page.url()).pathname, { origin: site })
+  await ctx.routeWebSocket(/^wss:\/\/(demo\.invalid|nobars\.vercel\.app)\//, (page) => {
+    const around = page.url().startsWith('wss://nobars.')
+    if (around) detours++
+    else if (blocked === 'refused') return page.close()
+    else if (blocked) return // never an answer
+    const up = around
+      ? new WebSocket(detour, { origin: site, headers: { Host: new URL(site).host, 'X-Real-IP': '203.0.113.7' } })
+      : new WebSocket(local.replace('http', 'ws') + new URL(page.url()).pathname, { origin: site })
     const early = []
     page.onMessage((m) => (up.readyState === 1 ? up.send(m) : early.push(m)))
     page.onClose(() => up.close())
@@ -252,6 +267,30 @@ try {
   await connected(phone)
   await until(async () => (await peers(host)) === 1 && (await peers(phone)) === 1, 'both see each other')
   step('anybody can create a room, and a phone joins from the invite link')
+
+  assert.equal(detours, 0, 'the second way is only for those who need it')
+  for (const blocked of ['refused', 'silent']) {
+    const phone = await context({ ...devices['Pixel 7'], blocked }),
+      start = Date.now()
+    const page = await open(phone, invitation)
+    await page.waitForSelector('.tile.peer', { timeout: 15000 })
+    console.log(`   ${blocked}: in the room after ${Date.now() - start} ms`)
+    await page.fill('#message', 'lewat jalan lain ' + blocked)
+    await page.press('#message', 'Enter')
+    await says(host, 'lewat jalan lain ' + blocked)
+    assert.equal(await page.locator('#offline').isVisible(), false)
+    await phone.close()
+    await until(async () => (await peers(host)) === 1, 'the phone is gone again')
+  }
+  assert.ok(detours >= 2)
+  // only this site may use it, and a room that does not exist is refused with the same code
+  for (const [origin, room, expected] of [['https://evil.example', 'a'.repeat(32), 1006], [site, 'b'.repeat(32), 4005]]) {
+    const socket = new WebSocket(detour, { origin, headers: { Host: new URL(site).host } })
+    socket.on('error', () => {})
+    socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', room, token: 'c'.repeat(32) })))
+    assert.equal(await new Promise((done) => socket.on('close', done)), expected)
+  }
+  step('a phone whose internet blocks the room server gets in by the second way')
 
   // ---- calls and chat
   for (const [page, act] of [[host, 'click'], [phone, 'tap']])
