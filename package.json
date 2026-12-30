@@ -5,7 +5,7 @@
   "main": "server.mjs",
   "type": "module",
   "scripts": {
-    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/play.mjs tests/yt.mjs tests/quota.mjs tests/decor.mjs tests/sayang.mjs && node test.mjs",
+    "test": "node --test roles.test.mjs tests/control.mjs tests/access.mjs tests/validation.mjs tests/play.mjs tests/yt.mjs tests/quota.mjs tests/decor.mjs tests/sayang.mjs tests/relay.mjs && node test.mjs",
     "start": "node server.mjs",
     "dev": "npm run build && node server.mjs",
     "build": "node scripts/build.mjs",

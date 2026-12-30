@@ -392,6 +392,26 @@ b {
   font-size: 12px;
   text-align: center;
 }
+#offline {
+  display: none;
+  max-width: 34ch;
+  padding: 12px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#offline strong {
+  font-size: 16px;
+}
+#offline p {
+  margin-top: 6px;
+}
+body.offline #offline {
+  display: block;
+}
+body.offline :is(#add, #alone, #roomCode) {
+  display: none;
+}
 #alone {
   max-width: 34ch;
   margin: 0;

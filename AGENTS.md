@@ -28,6 +28,9 @@ because the server lacks them or its admin switched them off).
   (`redirects` and `rewrites` in `vercel.json`, which `server.mjs` follows too). Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
   (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
+- `api/room.js` Vercel function, the second way into a room for visitors whose internet blocks the room server's address
+  (`connect()` in `app.js` switches to it). It only passes messages on; `RELAY_KEY`, the same in Vercel and the Worker, keeps
+  the limits per visitor. The free plan ends a connection after 5 minutes.
 - `lobby.js` + `public/home.css` home page: name, links (`#<key>&at=&server=`), scheduled rooms (kept in the host's
   localStorage only). `app.js` room UI, `rtc.js` calls, `devices.js` device menus, `looks.js` picker for filters, add-ons and backgrounds, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds and the list of face add-ons, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,

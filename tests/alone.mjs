@@ -54,6 +54,41 @@ try {
   await sleep(5000)
   assert.equal(lines, before)
 
+  // no way to the server at all, as on an internet connection that blocks its address: that is said, not an empty room
+  for (const device of ['Pixel 7', 'Desktop Chrome', 'Pixel 7 landscape']) {
+    const page = await named(await (await browser.newContext({ ...devices[device] })).newPage())
+    let blocked = true
+    await page.routeWebSocket(/\/room$/, (socket) => (blocked ? socket.close() : void socket.connectToServer()))
+    await page.goto(maker.url())
+    await page.locator('#offline').getByText('Belum tersambung ke ruang').waitFor({ timeout: 13000 })
+    assert.equal(await page.locator('#add').isVisible(), false)
+    const box = await page.locator('#offline').boundingBox(),
+      tile = await page.locator('#other').boundingBox()
+    assert.ok(box.y >= tile.y - 1 && box.y + box.height <= tile.y + tile.height + 1, device + ': the explanation is cut off')
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/offline-${device.replaceAll(' ', '-')}.png` })
+    blocked = false
+    await page.waitForSelector('.tile.peer', { timeout: 20000 })
+    assert.equal(await page.locator('#offline').isVisible(), false)
+    await page.context().close()
+  }
+
+  // a page whose first download fails, in a browser without calls: it says it is connecting, then gets in
+  {
+    const page = await named(await (await browser.newContext({ ...devices['Pixel 7'] })).newPage())
+    await page.addInitScript(() => delete window.RTCPeerConnection)
+    let failed = 0
+    await page.route('**/sync.wasm', (route) => (failed++ < 2 ? route.abort() : route.continue()))
+    const broken = []
+    page.on('pageerror', (e) => broken.push(e.message))
+    await page.goto(maker.url())
+    await page.locator('#offline').getByText('Menyambung ke ruang').waitFor({ timeout: 3000 })
+    await page.waitForSelector('.tile.peer.cut', { timeout: 15000 })
+    assert.equal(failed, 3)
+    assert.deepEqual(broken, [])
+    assert.equal(await page.locator('#offline').isVisible(), false)
+    await page.context().close()
+  }
+
   // a connection that never answers is given up and tried again
   mute = true
   line.cut()
