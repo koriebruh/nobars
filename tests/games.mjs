@@ -72,6 +72,8 @@ async function tidy(page, name) {
         const r = face.getBoundingClientRect()
         if (!face.checkVisibility() || !r.width) continue
         if (r.width < 24) out.push('a face of ' + Math.round(r.width))
+        const card = face.closest('.tile').getBoundingClientRect()
+        if (r.top < card.top || r.bottom > card.bottom) out.push('a face cut off by its card')
         for (const [x, y] of [[0.5, 0.35], [0.25, 0.5], [0.75, 0.5]]) {
           const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)
           if (top?.closest('.tile button, .tag') && face.closest('.tile').contains(top)) out.push('a face behind ' + (top.closest('button, .tag').className || top.id))
@@ -482,6 +484,14 @@ try {
   assert.ok((await ink(a)) > 10, 'nothing arrived from the phone')
   await tidy(b, 'phone-gambar-draw')
   await tidy(a, 'gambar-guess')
+  // the keyboard is up: the drawing stays large enough to guess from, and the field is in sight
+  await a.setViewportSize({ width: 360, height: 380 })
+  await a.focus('.gameGuess input')
+  await a.waitForTimeout(300)
+  const sheetBox = await a.locator('.gameBoard').boundingBox(),
+    field = await a.locator('.gameGuess input').boundingBox()
+  assert.ok(sheetBox.height > 150 && field.y + field.height <= 380, `keyboard: a sheet of ${sheetBox.height}, a field at ${field.y}`)
+  if (shots) await a.screenshot({ path: `${shots}/games-keyboard.png` })
   // the smallest phone, a phone on its side, a tablet: the same drawing, all tools within reach
   for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180]]) {
     for (const p of [a, b]) await p.setViewportSize({ width, height })
