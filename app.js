@@ -526,7 +526,7 @@ let lastWeb = '', // last shared browser page that is not itself a direct video
 const playDirect = (source) => {
   if (can()) update(0, true, source)
 }
-const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon, locked, thrifty: !!pipeOf(server) })
+const web = browserUI({ playDirect, sync, send, notify, access, can: () => can(), fullscreen, icon, locked })
 // the end of a tap is what counts as permission; iOS does not send a click for every tap
 for (const type of ['click', 'pointerup'])
   document.addEventListener(type, () => {
@@ -1300,10 +1300,6 @@ function connect() {
         break
       case 'stopShare':
         if (local.screen) rtc.toggleScreen()
-        break
-      // our Worker asks whether we still read (`deliver` there)
-      case 'mark':
-        ws.send(e.data)
         break
       case 'ping':
         unsure = unsure.filter((u) => u.at > m.time)
