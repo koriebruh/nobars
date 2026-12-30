@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { calendarLink, goodName, icsFile, keepFor, left, parseLink, plans, retryAfter, roomLink } from '../lobby.js'
+import { calendarLink, goodName, icsFile, keepFor, left, parseLink, plans, retryAfter, roomLink, serverHost } from '../lobby.js'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS
@@ -28,6 +28,10 @@ const key = 'a1'.repeat(16)
   const good = { key, host: '', server: '', at: 0 }
   assert.deepEqual(parse(key), good)
   assert.deepEqual(parse(`${key}&server=red-fox`), { ...good, server: 'red-fox' })
+  assert.deepEqual(parse(`${key}&server=a1-2.serveo`), { ...good, server: 'a1-2.serveo' })
+  assert.equal(serverHost('red-fox'), 'red-fox.trycloudflare.com')
+  assert.equal(serverHost('a1-2.serveo'), 'a1-2.serveousercontent.com')
+  for (const bad of ['a.serveo.evil', 'a.b.serveo', '.serveo', 'a/serveo', 'a.serveo:1']) assert.equal(parse(`${key}&server=${bad}`), undefined, bad)
   for (const order of [`${key}&at=${m}&server=red-fox`, `server=red-fox&at=${m}&${key}`, `at=${m}&${key}&server=red-fox`])
     assert.deepEqual(parse(order), { ...good, at, server: 'red-fox' }, order)
   assert.deepEqual(parse(`host=${'b'.repeat(64)}&server=x`), { ...good, key: '', host: 'b'.repeat(64), server: 'x' })
