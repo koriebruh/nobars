@@ -399,6 +399,53 @@ export async function enterRoom(ui) {
   return home(ui, { broken: !link, server: server || '', creatorKey })
 }
 
+// One made-up card for each game, a look at what is played inside the room: what it asks, and the back.
+const samples = {
+  pilih: ['This or That', 'Popcorn asin atau popcorn manis?', 'Dua-duanya pilih manis. Sehati!'],
+  kenal: ['Seberapa kenal kamu', 'Camilan apa yang selalu dia beli?', 'Keripik pedas. Tebakanmu bener!'],
+  berani: ['Truth or Dare', 'Truth: kapan terakhir kamu ketawa sampai nangis?', 'Dare: tirukan ketawa temanmu 10 detik.'],
+  cerita: ['Deep talk', 'Hal kecil apa yang bikin harimu langsung enak?', 'Di sini nggak ada skor. Gantian cerita aja.'],
+  gambar: ['Tebak gambar', 'Ini gambar apa, hayo?', 'Payung! Ketebak dalam 12 detik.'],
+}
+function mountGames(box) {
+  const card = box.querySelector('.sample button'),
+    faces = card.querySelectorAll('.face'),
+    games = box.querySelectorAll('[data-game]')
+  let turns = 0,
+    game,
+    asking
+  // what comes is written on the side that is out of sight, then the card turns
+  function show(id, question, still) {
+    if (!still) turns++
+    ;[game, asking] = [id, question]
+    const [name, front, back] = samples[id]
+    const face = faces[turns % 2]
+    const line = (tag, text) => Object.assign(document.createElement(tag), { textContent: text })
+    face.replaceChildren(line('small', 'Contoh · ' + name), line('strong', question ? front : back), line('small', question ? 'Pencet buat balik kartunya' : 'Pencet buat balik lagi'))
+    // the drawing to guess, or the picture of the game
+    if (id === 'gambar' && question) face.children[0].insertAdjacentHTML('afterend', '<svg aria-hidden="true"><use href="#c-umbrella" /></svg>')
+    else face.children[0].after(box.querySelector(`[data-game=${id}] img`).cloneNode())
+    face.classList.toggle('answer', !question)
+    faces.forEach((f) => f.setAttribute('aria-hidden', f !== face))
+    card.style.setProperty('--turns', turns)
+    for (const b of games) b.setAttribute('aria-pressed', b.dataset.game === id)
+  }
+  for (const b of games) b.onclick = () => b.dataset.game !== game && show(b.dataset.game, true)
+  card.onclick = () => show(game, !asking)
+  show('pilih', true, true)
+}
+// the photos on the rope swing once, when they come into sight
+function swing(box) {
+  new IntersectionObserver(
+    ([entry], observer) => {
+      if (!entry.isIntersecting) return
+      observer.disconnect()
+      box.classList.add('swing')
+    },
+    { threshold: 0.3 },
+  ).observe(box)
+}
+
 function home(ui, { broken, server, creatorKey }) {
   delete document.documentElement.dataset.invited
   const name = $('#myName'),
@@ -411,6 +458,8 @@ function home(ui, { broken, server, creatorKey }) {
   field.oninput = () => field.setCustomValidity('')
   const named = () => name.value.trim() === savedName() && !!savedName() || takeName(name)
   mountJadian($('#jadian'), ui)
+  mountGames($('.play'))
+  swing($('.strips'))
   $('#albumOpen').onclick = ui.album.open
   $('#ideaOpen').onclick = () => dateIdeas(ui)
   $('#joinRoom').onsubmit = (e) => {

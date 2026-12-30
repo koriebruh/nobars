@@ -21,6 +21,20 @@
     <div id="lobby">
       <button type="button" class="themeToggle"><i data-i="sun"></i><i data-i="moon"></i></button>
       <div id="home">
+        <!-- the drawn pieces of the collage, used below in the colour of where they stand -->
+        <svg width="0" height="0" class="pieces" aria-hidden="true">
+          <symbol id="c-blobA" viewBox="0 0 200 200"><path d="M183 80C187 84 191 90 191 96C192 101 189 108 184 112C179 116 164 114 162 119C161 125 173 136 175 143C176 150 174 157 170 161C167 165 160 169 153 168C147 167 132 151 130 154C127 156 139 175 138 182C137 188 129 193 124 194C118 196 110 195 105 190C100 185 99 164 93 164C88 163 79 185 72 189C66 193 58 192 53 189C48 186 42 180 41 173C41 166 53 150 50 145C47 139 31 142 25 139C19 136 14 131 13 126C11 121 13 114 16 108C19 103 31 99 31 96C30 93 16 94 13 90C9 86 8 78 10 72C11 67 17 62 22 59C28 56 39 61 42 56C45 52 40 38 41 32C43 25 47 19 52 16C57 14 65 13 70 15C76 18 84 32 88 31C91 30 88 15 92 10C96 6 104 3 110 4C115 4 122 8 125 14C129 20 126 34 130 38C133 42 141 38 146 39C151 40 157 41 161 45C164 48 164 55 165 60C166 65 163 70 166 73C169 76 179 76 183 80Z" /></symbol>
+          <symbol id="c-blobB" viewBox="0 0 200 200"><path d="M184 77C190 82 194 93 193 101C193 109 189 120 183 126C177 131 163 129 158 135C154 142 161 156 158 164C155 172 148 180 141 184C133 187 122 188 114 186C107 183 99 170 95 170C90 169 91 179 86 181C80 182 68 183 61 179C54 176 48 168 44 161C41 154 47 146 41 139C36 133 19 130 12 123C6 116 2 106 3 97C3 89 6 77 14 72C21 67 43 72 48 68C52 63 41 52 43 45C44 39 51 30 57 27C63 23 73 22 80 23C87 24 93 33 99 34C105 34 111 28 118 27C125 27 134 27 140 31C146 34 152 42 154 49C156 55 149 64 154 69C159 74 177 71 184 77Z" /></symbol>
+          <symbol id="c-blobC" viewBox="0 0 200 200"><path d="M185 65C192 72 198 85 199 95C199 105 194 119 188 126C181 134 168 134 161 140C154 146 150 155 144 162C138 168 131 176 122 179C114 181 103 177 95 176C87 175 81 173 74 171C66 168 58 165 50 161C42 156 32 151 27 144C23 136 24 124 22 116C21 107 19 100 19 93C18 86 18 84 20 76C21 69 22 55 27 47C32 40 44 35 52 31C60 28 68 28 75 24C81 21 84 13 93 10C101 7 115 4 125 6C134 9 145 18 151 26C156 33 151 47 157 54C162 60 178 58 185 65Z" /></symbol>
+          <symbol id="c-heart" viewBox="0 0 40 40"><path stroke="#2b1650" stroke-width="2.6" stroke-linejoin="round" d="M20 35Q4 24 4 14.500 4.500 6 12 6 17.500 6 20 12 22.500 6 28 6 35.500 6 36 14.500 36 24 20 35Z" /></symbol>
+          <symbol id="c-star" viewBox="0 0 40 40"><path stroke="#2b1650" stroke-width="2.6" stroke-linejoin="round" d="M20 3.500Q21.500 3.500 25 13.500 36.500 14 37 15.500T28 24Q32 35 30.500 36T20 30.500Q11 37 9.500 36T12 24Q2.500 17 3 15.500T15 13.500Q18.500 3.500 20 3.500Z" /></symbol>
+          <symbol id="c-cloud" viewBox="0 0 40 40"><path stroke="#2b1650" stroke-width="2.6" stroke-linejoin="round" d="M10.500 31Q3 31 3 24.500T9.500 18Q10 9 18.500 9 25.500 9 27.500 15.500 37 15.500 37 23.500T29 31Z" /></symbol>
+          <symbol id="c-spark" viewBox="0 0 40 40"><path d="M20 2Q22 18 38 20 22 22 20 38 18 22 2 20 18 18 20 2Z" /></symbol>
+          <symbol id="c-rays" viewBox="0 0 40 40"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M6 34Q4 24 5 15M17 32Q21 20 27 11M25 36Q31 30 37 27" /></symbol>
+          <symbol id="c-arrow" viewBox="0 0 90 60"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M4 10Q22 2 32 14T22 28Q14 22 28 16 58 10 78 46M62 44Q72 45 79 48 81 38 83 30" /></symbol>
+          <symbol id="c-squiggle" viewBox="0 0 200 20"><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M4 13Q18 1 31 11T58 11 85 11 112 11 139 11 166 11 196 8" /></symbol>
+          <symbol id="c-umbrella" viewBox="0 0 120 90"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M60 12V72Q60 84 71 83 79 82 79 74M60 10V5M14 50Q18 13 60 12 103 12 106 50 98 41 90 49 83 40 75 49 68 41 60 49 52 40 45 49 37 41 29 50 22 42 14 50M12 14L8 24M30 4L26 13M98 7L94 16" /></symbol>
+        </svg>
         <div class="hero">
           <div class="welcome">
             <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
@@ -29,13 +43,20 @@
             <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
             ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
             <h1>Nonton berdua, dari mana aja.</h1>
-            <p id="intro">Buat ruang privat, kirim link-nya ke dia, terus nonton bareng. Mau ajak teman juga? Muat sampai 4 orang.</p>
+            <svg class="squiggle" aria-hidden="true"><use href="#c-squiggle" /></svg>
+            <p id="intro">Bikin ruang privat, kirim link, terus nonton bareng. Berdua atau rame-rame, sampai 4 orang.</p>
           </div>
           <div class="heroArt">
-            <img src="home/hero.webp" alt="Kucing, kelinci, dan beruang nonton bareng di sofa sambil makan popcorn" width="1400" height="923" fetchpriority="high" />
-            <img class="deco" src="home/deco-clapperboard.webp" alt="" width="320" height="320" />
-            <img class="deco" src="home/deco-ticket.webp" alt="" width="320" height="320" />
-            <img class="deco" src="home/deco-film.webp" alt="" width="320" height="320" />
+            <svg class="blob sun" aria-hidden="true"><use href="#c-blobA" /></svg>
+            <svg class="blob pink" aria-hidden="true"><use href="#c-blobB" /></svg>
+            <svg class="blob mint" aria-hidden="true"><use href="#c-blobC" /></svg>
+            <img class="sofa" src="home/hero.webp" alt="Kucing, kelinci, dan beruang nonton bareng di sofa sambil makan popcorn" width="1400" height="923" fetchpriority="high" />
+            <img class="cut clap" src="home/deco-clapperboard.webp" alt="" width="320" height="320" />
+            <img class="cut ticket" src="home/deco-ticket.webp" alt="" width="320" height="320" />
+            <p class="scrap" aria-hidden="true">Tinggal nunggu kamu!</p>
+            <svg class="doodle arrow" aria-hidden="true"><use href="#c-arrow" /></svg>
+            <svg class="doodle rays" aria-hidden="true"><use href="#c-rays" /></svg>
+            <svg class="doodle spark" aria-hidden="true"><use href="#c-spark" /></svg>
           </div>
           <div class="enter">
             <label for="myName">Namamu</label>
@@ -58,42 +79,76 @@
           <h2>Jadwalku</h2>
           <ul></ul>
         </div>
-        <div class="strips">
-          <ul aria-hidden="true">
-            <li style="--p:0.681;--o:0.121;--c:#ffd9e4;--r:-3deg;--d:0.0s"><img src="booth/booth-cinta-4-thumb.webp" alt="" width="99" height="300" loading="lazy" /></li>
-            <li style="--p:0.774;--o:0.184;--c:#d3ecff;--r:-1deg;--d:-0.7s"><img src="booth/booth-laut-4-thumb.webp" alt="" width="89" height="300" loading="lazy" /></li>
-            <li style="--p:0.820;--o:0.098;--c:#fff0c4;--r:2deg;--d:-1.4s"><img src="booth/booth-singa-4-thumb.webp" alt="" width="89" height="300" loading="lazy" /></li>
-            <li style="--p:0.721;--o:0.290;--c:#ffe6c7;--r:-2deg;--d:-2.1s"><img src="booth/booth-roti-3-thumb.webp" alt="" width="108" height="300" loading="lazy" /></li>
-            <li style="--p:0.793;--o:0.090;--c:#e4f7d8;--r:1deg;--d:-2.8s"><img src="booth/booth-taman-3-thumb.webp" alt="" width="109" height="300" loading="lazy" /></li>
-            <li style="--p:0.781;--o:0.199;--c:#ffd9ec;--r:3deg;--d:-3.5s"><img src="booth/booth-pesta-4-thumb.webp" alt="" width="86" height="300" loading="lazy" /></li>
-            <li style="--p:0.776;--o:0.125;--c:#fff3d0;--r:-2deg;--d:-4.2s"><img src="booth/booth-kapur-3-thumb.webp" alt="" width="110" height="300" loading="lazy" /></li>
-            <li style="--p:0.781;--o:0.169;--c:#dff1ff;--r:2deg;--d:-4.9s"><img src="booth/booth-rumah-3-thumb.webp" alt="" width="110" height="300" loading="lazy" /></li>
-          </ul>
-          <div>
-            <h2>Foto dulu, baru filmnya</h2>
-            <button class="secondary" id="boothRoom2"><i data-i="booth"></i>Buka photo booth</button>
-          </div>
-        </div>
-        <div class="couple">
+        <div class="couple torn">
+          <img class="cut" src="home/deco-popcorn.webp" alt="" width="256" height="256" loading="lazy" />
           <h2>Buat kalian</h2>
           <ul>
-            <li id="jadian"><span aria-hidden="true">💞</span><div><h3>Hari jadian</h3><p>Pasang tanggal jadian kalian</p></div><button class="secondary">Atur tanggal</button></li>
-            <li><span aria-hidden="true">📸</span><div><h3>Kenangan</h3><p>Album kartu photo booth kamu</p></div><button class="secondary" id="albumOpen">Buka album</button></li>
-            <li><span aria-hidden="true">💡</span><div><h3>Ide kencan</h3><p>Bingung mau ngapain malam ini?</p></div><button class="secondary" id="ideaOpen">Kasih ide</button></li>
+            <li id="jadian"><img src="home/icon-jadwal.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Hari jadian</h3><p>Pasang tanggal jadian kalian</p></div><button aria-label="Hari jadian, atur tanggal"><i data-i="arrowRight"></i></button></li>
+            <li><img src="home/icon-booth.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Kenangan</h3><p>Album kartu photo booth kamu</p></div><button id="albumOpen" aria-label="Kenangan, buka album"><i data-i="arrowRight"></i></button></li>
+            <li><img src="home/deco-star.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Ide kencan</h3><p>Bingung mau ngapain malam ini?</p></div><button id="ideaOpen" aria-label="Ide kencan, kasih ide"><i data-i="arrowRight"></i></button></li>
           </ul>
         </div>
-        <ul class="features">
-          <li><img src="home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Nonton bareng</h3><p>YouTube atau file video, jalannya barengan.</p></div></li>
-          <li><img src="home/deco-heart.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Main bareng</h3><p>This or That, tebak gambar, sampai deep talk.</p></div></li>
-          <li><img src="home/icon-filter.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Filter dan hiasan</h3><p>Ganti latar, pakai telinga kucing.</p></div></li>
-          <li><img src="home/icon-jadwal.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Jadwal</h3><p>Janjian dulu, link-nya langsung jadi.</p></div></li>
-          <li><img src="home/icon-layar.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Berbagi layar</h3><p>Tunjukkan apa pun dari layarmu.</p></div></li>
-          <li><img src="home/icon-chat.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Chat dan suara</h3><p>Ngobrol, kirim reaksi, peluk, sampai cium.</p></div></li>
-        </ul>
-        <p id="demoNote" hidden>
-          Server demo gratis: kamera, mikrofon, chat, photo booth, berbagi layar, dan video dari link. Browser bersama
-          dan cari YouTube butuh komputer atau VPS sendiri.
-        </p>
+        <div class="strips torn">
+          <div>
+            <h2>Foto dulu, baru filmnya</h2>
+            <p>Pilih bingkai, pose bareng, simpan kenangannya.</p>
+            <button class="secondary" id="boothRoom2"><i data-i="booth"></i>Buka photo booth</button>
+          </div>
+          <div class="line" aria-hidden="true">
+            <svg class="rope desk" viewBox="0 0 1440 560"><path class="cord" stroke-width="7" d="M-500 40Q-265 222 -30 44Q230 239 490 66Q725 265 960 48Q1215 236 1470 40Q1705 220 1940 40" /><path class="twist" stroke-width="4" stroke-dasharray="6 5" d="M-500 40Q-265 222 -30 44Q230 239 490 66Q725 265 960 48Q1215 236 1470 40Q1705 220 1940 40" /><circle cx="-500" cy="40" r="7" /><circle cx="-30" cy="44" r="7" /><circle cx="490" cy="66" r="7" /><circle cx="960" cy="48" r="7" /><circle cx="1470" cy="40" r="7" /><circle cx="1940" cy="40" r="7" /><g transform="translate(14 74) scale(1)"><circle class="glow" cy="23" r="21" /><path fill="#2b1650" stroke="none" d="M-5 0H5V11H-5Z" /><path fill="#ffe08a" d="M-6 11Q-13 17-12 24Q-10 34 0 34Q10 34 12 24Q13 17 6 11Z" /></g><path transform="translate(392 118) rotate(-22) scale(1)" fill="#ff8fb1" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(424 104) rotate(-26) scale(1)" fill="#7fe3c4" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(456 87) rotate(-30) scale(1)" fill="#fffcf6" d="M-15 2H15L1 33Q0 35-1 33Z" /><g transform="translate(515 86) scale(1)"><path class="thread" d="M0 0V34" /><use href="#c-heart" x="-20" y="30" width="40" height="40" fill="#ff7da6" /></g><g transform="translate(545 107) scale(1)"><circle class="glow" cy="23" r="21" /><path fill="#2b1650" stroke="none" d="M-5 0H5V11H-5Z" /><path fill="#b9f5e0" d="M-6 11Q-13 17-12 24Q-10 34 0 34Q10 34 12 24Q13 17 6 11Z" /></g><g transform="translate(905 93) scale(1)"><circle class="glow" cy="23" r="21" /><path fill="#2b1650" stroke="none" d="M-5 0H5V11H-5Z" /><path fill="#ffe08a" d="M-6 11Q-13 17-12 24Q-10 34 0 34Q10 34 12 24Q13 17 6 11Z" /></g><g transform="translate(935 70) scale(1)"><path class="thread" d="M0 0V54" /><use href="#c-star" x="-18" y="48" width="36" height="36" fill="#ffca63" /></g><path transform="translate(990 69) rotate(33) scale(1)" fill="#ffca63" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(1022 88) rotate(29) scale(1)" fill="#ff8fb1" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(1054 104) rotate(25) scale(1)" fill="#7fe3c4" d="M-15 2H15L1 33Q0 35-1 33Z" /><g transform="translate(1404 84) scale(1)"><path class="thread" d="M0 0V34" /><use href="#c-heart" x="-20" y="30" width="40" height="40" fill="#ff7da6" /></g></svg>
+            <svg class="rope hand" viewBox="0 0 390 400"><path class="cord" stroke-width="4.34" d="M-420 24Q-217 145 -14 26Q91 152 196 30Q300 151 404 24Q602 144 800 24" /><path class="twist" stroke-width="2.48" stroke-dasharray="3.72 3.1" d="M-420 24Q-217 145 -14 26Q91 152 196 30Q300 151 404 24Q602 144 800 24" /><circle cx="-420" cy="24" r="4.34" /><circle cx="-14" cy="26" r="4.34" /><circle cx="196" cy="30" r="4.34" /><circle cx="404" cy="24" r="4.34" /><circle cx="800" cy="24" r="4.34" /><path class="thread" d="M196 30V180" /><path transform="translate(176 51) rotate(-43) scale(0.62)" fill="#ffca63" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(196 30) rotate(-49) scale(0.62)" fill="#ff8fb1" d="M-15 2H15L1 33Q0 35-1 33Z" /><path transform="translate(216 51) rotate(43) scale(0.62)" fill="#7fe3c4" d="M-15 2H15L1 33Q0 35-1 33Z" /><g transform="translate(14 55) scale(0.62)"><circle class="glow" cy="23" r="21" /><path fill="#2b1650" stroke="none" d="M-5 0H5V11H-5Z" /><path fill="#ffe08a" d="M-6 11Q-13 17-12 24Q-10 34 0 34Q10 34 12 24Q13 17 6 11Z" /></g><g transform="translate(378 52) scale(0.62)"><circle class="glow" cy="23" r="21" /><path fill="#2b1650" stroke="none" d="M-5 0H5V11H-5Z" /><path fill="#ffc2d4" d="M-6 11Q-13 17-12 24Q-10 34 0 34Q10 34 12 24Q13 17 6 11Z" /></g></svg>
+            <ul>
+              <li style="--x:6.9%;--y:21.2%;--r:-4deg;z-index:1;--mx:14.9%;--my:20.8%;--mr:-3deg"><img src="home/strip-cinta-4.webp" alt="" width="220" height="663" loading="lazy" /><svg class="peg" fill="#ff7da6"><use href="#c-heart" /></svg></li>
+              <li class="photo" style="--x:14.1%;--y:25.9%;--r:5deg;z-index:3;--mx:34.1%;--my:20.2%;--mr:6deg"><img src="home/foto-cat.webp" alt="" width="240" height="240" loading="lazy" /><svg class="peg" fill="#ffca63"><use href="#c-star" /></svg></li>
+              <li class="wide" style="--x:21.1%;--y:25.5%;--r:3deg;z-index:2"><img src="home/strip-laut-4.webp" alt="" width="220" height="739" loading="lazy" /><svg class="peg" fill="#fffcf6"><use href="#c-cloud" /></svg></li>
+              <li class="wide" style="--x:43.9%;--y:26.5%;--r:-3deg;z-index:1"><img src="home/strip-singa-4.webp" alt="" width="220" height="739" loading="lazy" /><svg class="peg" fill="#ffca63"><use href="#c-star" /></svg></li>
+              <li class="photo" style="--x:51.2%;--y:28.6%;--r:-6deg;z-index:0;--mx:50.0%;--my:45.3%;--mr:4deg"><img src="home/foto-friends.webp" alt="" width="240" height="240" loading="lazy" /><svg class="peg" fill="#ff7da6"><use href="#c-heart" /></svg></li>
+              <li class="wide" style="--x:58.5%;--y:23.3%;--r:4deg;z-index:2"><img src="home/strip-taman-3.webp" alt="" width="220" height="606" loading="lazy" /><svg class="peg" fill="#fffcf6"><use href="#c-cloud" /></svg></li>
+              <li class="wide" style="--x:77.5%;--y:22.7%;--r:-4deg;z-index:2"><img src="home/strip-roti-3.webp" alt="" width="220" height="613" loading="lazy" /><svg class="peg" fill="#fffcf6"><use href="#c-cloud" /></svg></li>
+              <li class="photo" style="--x:84.4%;--y:25.0%;--r:6deg;z-index:3;--mx:66.4%;--my:20.1%;--mr:-5deg"><img src="home/foto-peace.webp" alt="" width="240" height="240" loading="lazy" /><svg class="peg" fill="#ffca63"><use href="#c-star" /></svg></li>
+              <li style="--x:91.8%;--y:21.7%;--r:3deg;z-index:1;--mx:85.1%;--my:20.6%;--mr:3deg"><img src="home/strip-pesta-4.webp" alt="" width="220" height="770" loading="lazy" /><svg class="peg" fill="#ff7da6"><use href="#c-heart" /></svg></li>
+            </ul>
+          </div>
+        </div>
+        <div class="play torn">
+          <div>
+            <h2>Main bareng</h2>
+            <p>Lima game buat berdua atau rame-rame, mainnya di dalam ruang. Pencet satu, intip kartunya.</p>
+            <ul>
+              <li><button data-game="pilih"><img src="home/deco-heart.webp" alt="" width="256" height="256" loading="lazy" /><span>This or That</span></button></li>
+              <li><button data-game="kenal"><img src="home/deco-camera.webp" alt="" width="256" height="256" loading="lazy" /><span>Seberapa kenal kamu</span></button></li>
+              <li><button data-game="berani"><img src="home/deco-ticket.webp" alt="" width="256" height="256" loading="lazy" /><span>Truth or Dare</span></button></li>
+              <li><button data-game="cerita"><img src="home/icon-chat.webp" alt="" width="256" height="256" loading="lazy" /><span>Deep talk</span></button></li>
+              <li><button data-game="gambar"><img src="home/deco-sparkles.webp" alt="" width="256" height="256" loading="lazy" /><span>Tebak gambar</span></button></li>
+            </ul>
+          </div>
+          <div class="sample" aria-live="polite">
+            <svg class="blob sun" aria-hidden="true"><use href="#c-blobA" /></svg>
+            <svg class="doodle rays" aria-hidden="true"><use href="#c-rays" /></svg>
+            <button><span class="face"></span><span class="face"></span></button>
+          </div>
+        </div>
+        <div class="inside torn">
+          <h2>Di dalam ruang</h2>
+          <ul class="features">
+            <li><img src="home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Nonton barengan</h3><p>YouTube atau file video, jalannya barengan.</p></div></li>
+            <li><img src="home/icon-filter.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Filter dan hiasan</h3><p>Ganti latar, pakai telinga kucing.</p></div></li>
+            <li><img src="home/icon-layar.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Berbagi layar</h3><p>Tunjukkan apa pun dari layarmu.</p></div></li>
+            <li><img src="home/icon-chat.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Chat dan suara</h3><p>Ngobrol, kirim reaksi, peluk, sampai cium.</p></div></li>
+          </ul>
+        </div>
+        <div class="foot torn">
+          <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
+            <path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" />
+            <path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" />
+            <path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg
+            ><span class="wordmark" aria-label="Nobar's"><b aria-hidden="true" style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b aria-hidden="true" style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b aria-hidden="true" style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b aria-hidden="true" style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b aria-hidden="true" style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b aria-hidden="true" style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b aria-hidden="true" style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></div>
+          <p>Jadwal, album, dan hari jadian cuma disimpan di browser ini.</p>
+          <p id="demoNote" hidden>
+            Server demo gratis: kamera, mikrofon, chat, photo booth, berbagi layar, dan video dari link. Browser bersama
+            dan cari YouTube butuh komputer atau VPS sendiri.
+          </p>
+        </div>
       </div>
       <div id="gate" hidden>
         <div class="gateCard">

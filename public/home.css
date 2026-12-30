@@ -1,4 +1,5 @@
-/* The home page, and the page in front of a room opened with a link (lobby.js). */
+/* The home page, a collage of paper and stickers, and the page in front of a room opened with a link
+   (lobby.js). The drawn pieces are <symbol>s in index.html, coloured here. */
 .landing > header,
 .landing > footer,
 .landing > main,
@@ -12,38 +13,52 @@ body.landing {
   height: auto;
 }
 #lobby {
-  /* stickers: a dark outline and a hard shadow, like the letters of the logo */
-  --paper: #15132a;
-  --dots: #ffffff0d;
-  --sheet: #221e42;
-  --edge: #0b081c;
-  --rule: #4b437e;
-  --sun: #ffc75f;
+  --paper: #fff4d9;
+  --dots: #f3b95a40;
+  --sheet: #fffcf6;
+  --field: #f4f0fa;
+  --line: #d8d2e8;
+  --rule: #352052; /* outline and lower edge of what can be pressed */
+  --muted: #514f70;
+  --fibre: #ffffff; /* the torn edge of a sheet, and the rim of a sticker */
+  --sun: #ffca63;
   --on-sun: #2b1650;
-  --string: #6f66a8;
-  --h2: clamp(26px, 3vw, 36px);
+  --pink: #ff8fb1;
+  --mint: #7fe3c4;
+  --pink-paper: #ffdbe6;
+  --violet-paper: #6d4ce0;
+  --mint-paper: #d3f5e7;
+  --night-paper: #2b1650;
+  --h2: clamp(28px, 3vw, 38px);
   --plan: 76px; /* one row of Jadwalku */
+  --side: max(20px, (100% - 1120px) / 2);
   min-height: 100dvh;
   overflow: clip;
-  background: radial-gradient(var(--dots) 2.5px, transparent 3px) 0 0 / 30px 30px var(--paper);
+  background: var(--paper);
 }
-[data-theme='light'] #lobby {
-  --paper: #fff3d6;
-  --dots: #f3b95a47;
-  --sheet: #fffdf7;
-  --edge: #2b1650;
-  --rule: #2b1650;
-  --string: #2b1650;
+[data-theme='dark'] #lobby {
+  --paper: #1a1730;
+  --dots: #ffffff0f;
+  --sheet: #2b2647;
+  --field: #18152c;
+  --line: #494361;
+  --rule: #0d0a1c;
+  --muted: #c4bed9;
+  --fibre: #6a618f;
+  --pink: #c9507f;
+  --mint: #3d9c84;
+  --pink-paper: #48233f;
+  --violet-paper: #42309a;
+  --mint-paper: #1d4442;
+  --night-paper: #0f0c1e;
 }
 #lobby > .themeToggle {
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 2;
-}
-#home > * {
-  width: min(1180px, 100% - 40px);
-  margin-inline: auto;
+  z-index: 4;
+  min-width: 44px;
+  min-height: 44px;
 }
 :where(#lobby) :is(h1, h2, h3, p, ul) {
   margin: 0;
@@ -53,83 +68,218 @@ body.landing {
   list-style: none;
 }
 :where(#lobby) p {
+  font-size: 16px;
   line-height: 1.45;
 }
 #lobby h2 {
   font-size: var(--h2);
   line-height: 1.4;
 }
+#lobby h3 {
+  font: 400 22px/1.2 CherryBomb, Grandstander, sans-serif;
+  font-synthesis: none;
+}
+#home > * {
+  position: relative;
+  padding-inline: var(--side);
+}
+#home > .pieces {
+  position: absolute;
+}
 
-.hero {
+/* a sheet of paper torn off along its upper edge, over the one before */
+#home > .torn {
+  padding-block: 56px 88px;
+  background: var(--sheet-of, var(--paper));
+}
+.torn::before,
+.torn::after {
+  content: '';
+  position: absolute;
+  inset: -31px 0 auto;
+  height: 32px;
+  background: var(--fibre);
+  mask: url(home/torn.svg) 0 0 / 1200px 100% repeat-x;
+  pointer-events: none;
+}
+.torn::after {
+  top: -24px;
+  height: 25px;
+  background: var(--sheet-of, var(--paper));
+  mask-position: 14px 0;
+}
+.torn:nth-of-type(even)::before,
+.torn:nth-of-type(even)::after {
+  mask-position-x: 520px;
+}
+
+/* cut out with scissors: a thick rim around the shape */
+.cut {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(3px 0 0 var(--fibre)) drop-shadow(-3px 0 0 var(--fibre)) drop-shadow(0 3px 0 var(--fibre)) drop-shadow(0 -3px 0 var(--fibre))
+    drop-shadow(0 4px 3px #2b165038);
+}
+.blob,
+.doodle {
+  position: absolute;
+  pointer-events: none;
+}
+.blob {
+  aspect-ratio: 1;
+  height: auto;
+}
+.sun {
+  fill: var(--sun);
+}
+.pink {
+  fill: var(--pink);
+}
+.mint {
+  fill: var(--mint);
+}
+[data-theme='dark'] .blob.sun {
+  fill: #b9803a;
+}
+
+/* ---- hero */
+#home > .hero {
   display: grid;
-  grid-template: 'welcome art' auto 'enter art' 1fr / minmax(0, 11fr) minmax(0, 13fr);
-  gap: 24px 48px;
-  padding: 44px 0 52px;
+  grid-template: 'welcome art' auto 'enter art' 1fr / minmax(0, 460px) minmax(0, 1fr);
+  gap: 22px 56px;
+  padding-block: 36px 84px;
   align-items: start;
+  background: radial-gradient(var(--dots) 2.5px, transparent 3px) 0 0 / 30px 30px;
 }
 .welcome {
   grid-area: welcome;
 }
 #lobby h1 {
-  font-size: clamp(38px, 5vw, 64px);
+  font-size: clamp(40px, 4.7vw, 62px);
   line-height: 1.02;
   text-wrap: balance;
 }
+#lobby .wordmark b {
+  margin: 0 1px;
+}
+#home .brandMark {
+  margin-bottom: 18px;
+}
+.squiggle {
+  display: block;
+  width: min(290px, 70%);
+  height: 20px;
+  margin-top: 4px;
+  color: var(--pink);
+}
 #intro {
-  margin-top: 14px;
+  margin-top: 8px;
   font-size: 17px;
   max-width: 44ch;
+  text-wrap: balance;
 }
 .heroArt {
   grid-area: art;
   align-self: center;
   position: relative;
+  margin: 40px -28px 0 0;
 }
-.heroArt > img:first-child {
+.sofa {
+  position: relative;
   display: block;
   width: 100%;
   height: auto;
+  filter: drop-shadow(4px 0 0 var(--fibre)) drop-shadow(-4px 0 0 var(--fibre)) drop-shadow(0 4px 0 var(--fibre)) drop-shadow(0 -4px 0 var(--fibre));
 }
-.deco {
-  position: absolute;
-  width: 17%;
-  height: auto;
-  animation: float 6s ease-in-out infinite;
+.heroArt .sun {
+  width: 88%;
+  left: 8%;
+  top: -26%;
 }
-.deco:nth-child(2) {
-  left: 0;
-  top: -15%;
+.heroArt .pink {
+  width: 52%;
+  left: -13%;
+  top: 38%;
+  rotate: 20deg;
+}
+.heroArt .mint {
+  width: 46%;
+  right: -12%;
+  top: 34%;
+}
+.heroArt .clap {
+  width: 19%;
+  left: 1%;
+  top: -19%;
   rotate: -12deg;
 }
-.deco:nth-child(3) {
-  right: 13%;
-  top: -13%;
-  rotate: 14deg;
-  animation-delay: -2s;
+.heroArt .ticket {
+  width: 20%;
+  right: 1%;
+  bottom: -9%;
+  rotate: -14deg;
 }
-.deco:nth-child(4) {
-  right: -2%;
-  top: 25%;
-  width: 14%;
-  rotate: 8deg;
-  animation-delay: -4s;
+.scrap {
+  position: absolute;
+  right: 2%;
+  top: -18%;
+  padding: 12px 18px 10px;
+  max-width: 172px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  rotate: 5deg;
+  clip-path: polygon(0 6%, 9% 0, 23% 5%, 41% 0, 60% 4%, 78% 0, 100% 5%, 98% 34%, 100% 62%, 97% 96%, 80% 100%, 58% 95%, 37% 100%, 17% 96%, 2% 100%, 3% 66%, 0 40%);
 }
-@keyframes float {
-  50% {
-    translate: 0 -9px;
-  }
+.arrow {
+  width: 78px;
+  height: 52px;
+  right: 25%;
+  top: -1%;
+  rotate: 78deg;
+}
+.heroArt .rays {
+  width: 48px;
+  height: 48px;
+  left: 24%;
+  top: -10%;
+}
+.heroArt .spark {
+  width: 40px;
+  height: 40px;
+  left: -5%;
+  top: 24%;
+  fill: currentColor;
 }
 
+/* ---- the form, a panel: only its buttons look as if they give way */
 .enter,
 .gateCard {
+  position: relative;
   background: var(--sheet);
-  border: 2.5px solid var(--rule);
-  border-radius: 24px;
-  box-shadow: 6px 6px 0 var(--edge);
-  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
 }
 .enter {
   grid-area: enter;
+}
+/* held by a piece of tape */
+.enter::before,
+.gateCard::after {
+  content: '';
+  position: absolute;
+  top: -13px;
+  left: calc(50% - 48px);
+  width: 96px;
+  height: 25px;
+  rotate: -2deg;
+  background: repeating-linear-gradient(115deg, #ffffff59 0 7px, #0000 7px 15px) var(--pink);
+  opacity: 0.88;
 }
 #lobby label {
   display: block;
@@ -142,25 +292,29 @@ body.landing {
   height: 48px;
   padding: 0 14px;
   font-size: 16px;
-  background: var(--paper);
-  border: 2px solid var(--rule);
+  background: var(--field);
+  border: 1.5px solid var(--line);
   border-radius: 14px;
 }
 #lobby input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-#lobby input:focus-visible {
+#lobby :is(input, button):focus-visible {
   outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 #lobby :is(.primary, .secondary) {
   min-height: 48px;
   height: auto;
   padding: 8px 16px;
-  border: 2px solid var(--edge);
+  font-size: 16px;
+  border: 2px solid var(--rule);
   border-radius: 14px;
-  box-shadow: 3px 3px 0 var(--edge);
+  box-shadow: 0 3px 0 var(--rule);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
 #lobby .primary {
   background: var(--sun);
@@ -168,11 +322,13 @@ body.landing {
 }
 #lobby .secondary {
   background: var(--sheet);
-  border-color: var(--rule);
+}
+[data-theme='dark'] #lobby .secondary {
+  background: #3a3460;
 }
 #lobby :is(.primary, .secondary):active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--edge);
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--rule);
 }
 #lobby button:disabled {
   opacity: 0.55;
@@ -181,7 +337,7 @@ body.landing {
 #makeRoom {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 14px 12px;
   margin-top: 14px;
 }
 #createRoom,
@@ -194,9 +350,7 @@ body.landing {
 }
 #joinRoom {
   display: block;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 2px dashed var(--rule);
+  margin-top: 20px;
 }
 #joinRoom div {
   display: flex;
@@ -205,17 +359,10 @@ body.landing {
 #joinRoom button {
   flex: none;
 }
-/* last on the page: it is only shown once the script knows the server */
-#home > #demoNote {
-  max-width: 760px;
-  padding-bottom: 48px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-}
 
-#plans {
-  padding-bottom: 48px;
+/* ---- plans */
+#home > #plans {
+  padding-bottom: 72px;
 }
 #plans ul {
   display: grid;
@@ -227,10 +374,10 @@ body.landing {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 11px 16px 14px;
   background: var(--sheet);
-  border: 2.5px solid var(--rule);
-  border-radius: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
 }
 #plans li div {
   flex: 1 1 240px;
@@ -244,108 +391,453 @@ body.landing {
 #plans span {
   color: var(--muted);
 }
-
 /* the room #plans will take, until lobby.js has filled it in (theme.js) */
-[data-plans] .strips {
-  margin-top: calc(var(--h2) * 1.4 + (var(--plan) + 12px) * var(--plans) + 50px);
+[data-plans] #plans + * {
+  margin-top: calc(var(--h2) * 1.4 + (var(--plan) + 12px) * var(--plans) + 74px);
 }
-
 /* with a date planned the page makes way for it, so it is seen without scrolling */
 :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
   padding-block: 18px 8px;
-  row-gap: 12px;
+  row-gap: 18px;
 }
 #lobby :is([data-plans] #home, #home:has(#plans:not([hidden]))) h1 {
-  font-size: clamp(34px, 3.6vw, 46px);
+  font-size: clamp(32px, 3.4vw, 46px);
+}
+#lobby :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero .brandMark {
+  margin-bottom: 8px;
 }
 @media (max-width: 850px) and (orientation: portrait) {
   :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
     grid-template: 'welcome' 'enter' / minmax(0, 1fr);
   }
-  :is([data-plans] #home, #home:has(#plans:not([hidden]))) :is(.heroArt, #intro:not(.says)) {
+  :is([data-plans] #home, #home:has(#plans:not([hidden]))) :is(.heroArt, .squiggle, #intro:not(.says)) {
     display: none;
   }
 }
 
-/* photo strips pegged to a line, with the three friends of the hero in every photo */
-#home > .strips {
-  width: 100%;
+/* ---- Buat kalian: three things to pick up. The button lies over its whole card */
+.couple {
+  --sheet-of: var(--pink-paper);
 }
-.strips ul {
-  --w: 104px;
-  display: flex;
-  justify-content: center;
-  gap: clamp(20px, 3vw, 52px);
-  padding: 0 0 14px;
-  border-top: 3px solid var(--string);
+.couple > .cut {
+  width: 118px;
+  right: max(16px, (100% - 1120px) / 2);
+  top: -46px;
+  rotate: 9deg;
+  z-index: 1;
 }
-.strips li {
+.couple ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 40px;
+}
+.couple li {
+  --wash: #ffe9ef;
   position: relative;
-  flex: none;
-  width: var(--w);
-  height: calc(var(--w) * 3.5);
-  transform-origin: 50% 0;
-  rotate: var(--r);
-  animation: sway 7s ease-in-out var(--d) infinite;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 124px;
+  padding: 16px 58px 16px 16px;
+  background: var(--wash);
+  border: 2px solid var(--rule);
+  border-radius: 20px;
+  box-shadow: 0 3px 0 var(--rule);
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
 }
-.strips li::before {
+.couple li:nth-child(2) {
+  --wash: #e8e0ff;
+}
+.couple li:nth-child(3) {
+  --wash: #fff0bf;
+}
+[data-theme='dark'] .couple li {
+  --wash: #6b3154;
+}
+[data-theme='dark'] .couple li:nth-child(2) {
+  --wash: #46397f;
+}
+[data-theme='dark'] .couple li:nth-child(3) {
+  --wash: #57452a;
+}
+.couple li > img {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  margin: -66px 0 0 -4px;
+  rotate: -5deg;
+  transition: rotate 0.2s;
+}
+.couple li:nth-child(2) > img {
+  rotate: 4deg;
+}
+.couple p {
+  margin-top: 3px;
+}
+.couple button {
+  position: absolute;
+  inset: -2px;
+  justify-content: end;
+  padding-right: 18px;
+  border-radius: 20px;
+}
+.couple button:hover {
+  background: none;
+  filter: none;
+}
+#home .couple button:active {
+  transform: none;
+}
+.couple li:has(button:hover) > img {
+  rotate: 5deg;
+}
+.couple li:has(button:active) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--rule);
+}
+/* a month or a year together today */
+.couple .party {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+.couple .party p {
+  font-weight: 800;
+}
+.couple .party::before,
+.couple .party::after {
   content: '';
   position: absolute;
-  z-index: 1;
-  left: calc(50% - 6px);
-  top: -9px;
-  width: 12px;
-  height: 27px;
-  border-radius: 4px;
-  background: var(--sun);
-  border: 2px solid var(--on-sun);
+  top: -24px;
+  right: 58px;
+  width: 44px;
+  height: 44px;
+  background: url(home/deco-star.webp) center / contain;
+  animation: party 0.5s ease-in-out 6 alternate;
 }
-.strips img {
+.couple .party::after {
+  right: 14px;
+  background-image: url(home/deco-heart.webp);
+  animation-delay: -0.25s;
+}
+@keyframes party {
+  to {
+    transform: translateY(-8px) rotate(12deg);
+  }
+}
+
+/* ---- the photo booth: strips and photos on a slack rope. All places are parts of the drawing the
+   rope is in, so a peg stays on it at every width; the phone has a rope and places of its own */
+#home > .strips {
+  --sheet-of: var(--violet-paper);
+  --muted: #e9e2ff;
+  color: #fff;
+  padding-bottom: 0;
+}
+.strips > div:first-child {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 24px;
+}
+.strips > div:first-child p {
+  grid-row: 2;
+}
+.strips > div:first-child button {
+  grid-area: 1 / 2 / 3;
+  color: var(--ink);
+}
+.line {
+  --w: 8.9%;
+  position: relative;
+  z-index: 2;
+  width: min(100vw, 1560px);
+  margin: 14px 0 -44px 50%;
+  translate: -50%;
+  aspect-ratio: 1440 / 560;
+}
+.rope {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hand {
+  display: none;
+}
+.cord {
+  fill: none;
+  stroke: #2b1650;
+}
+.twist {
+  fill: none;
+  stroke: #ffe3ac;
+  stroke-linecap: round;
+}
+.thread {
+  stroke: #ffe3ac;
+  stroke-width: 2.5;
+}
+.rope circle:not(.glow) {
+  fill: #ffca63;
+}
+.rope circle:not(.glow),
+.rope path[transform],
+.rope g > path[fill] {
+  stroke: #2b1650;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.glow {
+  fill: #ffe08a;
+  opacity: 0.22;
+}
+.strips li {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  margin-left: calc(var(--w) / -2);
+  transform-origin: 50% 0;
+  rotate: var(--r);
+}
+.strips li img {
   display: block;
   width: 100%;
   height: auto;
-  margin-top: 6px;
-  background: url(home/hero.webp) 50% calc(var(--w) * var(--o)) / auto calc(var(--w) * var(--p)) repeat-y var(--c);
-  filter: drop-shadow(3px 4px 0 #0000002e);
+  border-radius: 3px;
+  filter: drop-shadow(0 4px 5px #1a0c3866);
+  transition: transform 0.2s;
 }
-@keyframes sway {
-  50% {
-    transform: rotate(3deg);
+.strips .photo {
+  --w: 8.6%;
+}
+.photo img {
+  padding: 6% 6% 22%;
+  background: #fffcf6;
+}
+.strips li:hover {
+  z-index: 5 !important;
+}
+.strips li:hover img {
+  transform: translateY(-8px) scale(1.04);
+}
+.peg {
+  position: absolute;
+  left: calc(50% - 17px);
+  top: -17px;
+  width: 34px;
+  height: 34px;
+}
+/* once, when they come into sight (lobby.js) */
+.swing li {
+  animation: swing 1.6s ease-out;
+}
+.swing li:nth-child(even) {
+  animation-duration: 1.9s;
+  animation-direction: normal;
+}
+@keyframes swing {
+  15% {
+    transform: rotate(4deg);
+  }
+  40% {
+    transform: rotate(-2.6deg);
+  }
+  65% {
+    transform: rotate(1.3deg);
+  }
+  85% {
+    transform: rotate(-0.5deg);
   }
 }
-.strips > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 14px 24px;
-  padding: 0 20px;
-  text-align: center;
-}
 
-.features {
+/* ---- Main bareng: pick a game, and a card of it turns up */
+#home > .play {
+  --sheet-of: var(--mint-paper);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 26px 32px;
-  padding: 60px 0 72px;
-}
-.features li {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  gap: 32px 72px;
   align-items: center;
-  gap: 14px;
+  padding-block: 96px 96px;
 }
-.features img {
+.play > div > p {
+  margin-top: 4px;
+  max-width: 46ch;
+}
+.play ul {
+  display: grid;
+  position: relative;
+  z-index: 1;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+  margin-top: 22px;
+}
+.play li {
+  grid-column: span 2;
+}
+.play li:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.play li button {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px 10px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+  background: var(--sheet);
+  border: 2px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--rule);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.play li img {
   flex: none;
   width: 76px;
   height: 76px;
 }
-.features h3 {
-  font: 400 21px/1.15 CherryBomb, Grandstander, sans-serif;
-  font-synthesis: none;
+.play li button:active,
+.play li [aria-pressed='true'] {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--rule);
+}
+.play li [aria-pressed='true'] {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+.sample {
+  position: relative;
+  perspective: 1100px;
+}
+.sample .blob {
+  width: 118%;
+  left: -9%;
+  top: 50%;
+  translate: 0 -50%;
+}
+.sample .rays {
+  width: 54px;
+  height: 54px;
+  right: -14px;
+  top: -44px;
+  rotate: 24deg;
+}
+.sample > button {
+  position: relative;
+  display: grid;
+  width: min(360px, 88%);
+  height: 330px;
+  margin: auto;
+  rotate: 2.5deg;
+  border-radius: 24px;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--turns, 0) * 180deg));
+  transition: transform 0.25s;
+}
+.sample > button:hover {
+  background: none;
+  filter: none;
+}
+.face {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 20px 14px;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 2px solid var(--rule);
+  border-radius: 24px;
+  box-shadow: 0 3px 0 var(--rule);
+  backface-visibility: hidden;
+}
+.face + .face {
+  transform: rotateY(180deg);
+}
+.face.answer {
+  background: #ffdbe6;
+  color: #2b1650;
+  --muted: #514f70;
+}
+.face small {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.face small:first-child {
+  padding: 3px 12px;
+  border: 1.5px dashed;
+  border-radius: 99px;
+}
+.face strong {
+  font: 400 26px/1.3 CherryBomb, Grandstander, sans-serif;
+  text-wrap: balance;
+}
+.face img {
+  width: 104px;
+  height: 104px;
+}
+.face svg {
+  width: 150px;
+  height: 104px;
+}
+
+/* ---- the quiet end */
+#home > .inside {
+  padding-block: 48px 84px;
+}
+.features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px 40px;
+  margin-top: 18px;
+}
+.features li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.features img {
+  flex: none;
+  width: 60px;
+  height: 60px;
 }
 .features p {
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--muted);
+}
+#home > .foot {
+  --sheet-of: var(--night-paper);
+  --muted: #d9cff2;
+  padding-block: 26px 34px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  color: var(--muted);
+}
+.foot p {
+  font-size: 14px;
+}
+#lobby .foot .brandMark {
+  margin: 0;
+  font-size: 18px;
+}
+/* last on the page: it is only shown once the script knows the server */
+#demoNote {
+  flex-basis: 100%;
 }
 
 #gate {
@@ -425,31 +917,124 @@ body.landing {
 }
 
 @media (max-width: 850px) {
-  .hero {
+  #home > .hero {
     grid-template: 'welcome' 'art' 'enter' / minmax(0, 1fr);
     gap: 16px;
-    padding: 18px 0 40px;
+    padding-block: 18px 76px;
   }
-  .welcome .brandMark {
-    margin-bottom: 14px;
+  #home .brandMark {
+    margin-bottom: 12px;
   }
   #lobby .brandMark {
     font-size: 24px;
   }
   .heroArt {
-    width: min(400px, 82%);
-    margin: 14px auto 0;
+    width: min(400px, 74%);
+    margin: 30px auto 6px;
   }
-  .strips ul {
-    --w: 82px;
+  .scrap {
+    right: -17%;
+    padding: 9px 12px 7px;
+    max-width: 122px;
+    font-size: 14px;
   }
-  .features {
-    grid-template-columns: 1fr 1fr;
+  .heroArt :is(.arrow, .rays) {
+    display: none;
+  }
+  .heroArt .spark {
+    width: 28px;
+    height: 28px;
+  }
+  .couple ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .couple li {
+    min-height: 100px;
+  }
+  .couple li > img {
+    width: 76px;
+    height: 76px;
+    margin: -6px 0 0;
+  }
+  .couple > .cut {
+    width: 88px;
+    top: -40px;
+  }
+  .strips > div:first-child {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+  .strips > div:first-child button {
+    grid-area: 3 / 1;
+    margin-top: 14px;
+  }
+  .strips .wide,
+  .desk {
+    display: none;
+  }
+  .hand {
+    display: block;
+  }
+  .line {
+    --w: 24%;
+    width: min(100vw, 480px);
+    aspect-ratio: 390 / 400;
+    margin-top: 18px;
+  }
+  .strips li {
+    left: var(--mx);
+    top: var(--my);
+    rotate: var(--mr);
+  }
+  .strips .photo {
+    --w: 21%;
+  }
+  .peg {
+    left: calc(50% - 14px);
+    top: -14px;
+    width: 28px;
+    height: 28px;
+  }
+  #home > .play {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+    padding-block: 84px 76px;
+  }
+  /* five pictures in a row; the name of the chosen one is on the card */
+  .play ul {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 460px;
+  }
+  .play li:nth-child(n) {
+    grid-column: auto;
+  }
+  .play li button {
+    min-height: 60px;
+    padding: 4px;
+    justify-content: center;
+  }
+  .play li img {
+    width: min(50px, 100%);
+    height: auto;
+  }
+  .play li span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .sample .blob {
+    width: 100%;
+    left: 0;
   }
 }
 /* phone on its side: the form beside the title, or it is a whole screen down */
 @media (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
-  .hero {
+  #home > .hero {
     grid-template: 'welcome enter' auto 'art enter' 1fr / minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px 28px;
   }
@@ -460,7 +1045,10 @@ body.landing {
 }
 @media (max-width: 560px) {
   #lobby {
-    --plan: 117px;
+    --plan: 121px;
+  }
+  #lobby h1 {
+    font-size: 36px;
   }
   #intro {
     font-size: 16px;
@@ -477,15 +1065,16 @@ body.landing {
   .features {
     grid-template-columns: 1fr;
     gap: 18px;
-    padding: 44px 0 52px;
   }
   #plans li button {
     flex: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .deco,
-  .strips li {
+  #home *,
+  #home *::before,
+  #home *::after {
     animation: none;
+    transition: none;
   }
 }
