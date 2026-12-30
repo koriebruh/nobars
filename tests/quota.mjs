@@ -534,7 +534,7 @@ test('neither a server nor a visitor can flood the object the demo rooms live in
     deaf.say(new ArrayBuffer(0))
   }
   assert.equal(deaf.server.code, 1001)
-  assert.equal(left.length, came.length, 'a ghost stays at the server')
+  assert.deepEqual(left, came.slice(0, -1), 'a ghost stays at the server') // with the last one the server itself went
   assert.ok(refused > 90 && object.unread < 25e6, 'who speaks to a server that does not read is turned away')
   // one that reads is not
   const good = await open(7)
