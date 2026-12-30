@@ -886,6 +886,13 @@ body.landing {
 :where(#home) .foot p {
   font-size: 14px;
 }
+#home .foot a {
+  display: inline-block;
+  padding: 12px 0; /* a finger's height */
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
 #lobby .foot .brandMark {
   margin: 0;
   font-size: 18px;

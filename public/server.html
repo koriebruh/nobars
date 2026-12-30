@@ -46,7 +46,7 @@
       <section class="torn mint">
         <ol class="steps">
           <!-- the address of the download is here twice, and in README.md: tests/server.mjs keeps them the same -->
-          <li><h2>Unduh</h2><div class="cmd"><pre><code>curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Salin ke terminal. Versi 1.1.0, unduhan 52 MB. Atau unduh lewat browser, ekstrak, lalu buka terminal di folder itu:</p><a class="primary" id="download" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz">Unduh untuk Linux</a></li>
+          <li><h2>Unduh</h2><div class="cmd"><pre><code>curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Salin ke terminal. Versi 1.2.0, unduhan 52 MB. Atau unduh lewat browser, ekstrak, lalu buka terminal di folder itu:</p><a class="primary" id="download" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz">Unduh untuk Linux</a></li>
           <li><h2>Jalankan</h2><div class="cmd"><pre><code>./nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Muncul link host. <strong>Itu rahasia, buat kamu saja:</strong> yang punya bisa membuat ruang di komputermu. Buka, klik Buat ruang, lalu kirim ke teman link dari tombol Undang teman.</p></li>
           <li><h2>Cek lagi aktif atau nggak</h2><div class="cmd"><pre><code>./nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Buka terminal lain di folder yang sama.</p></li>
           <li><h2>Matikan</h2><div class="cmd"><pre><code>./nobars --stop</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Bisa juga tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di terminalnya. Yang jalan di latar belakang ikut mati dengan perintah ini.</p></li>
@@ -57,7 +57,7 @@
         <h2>Mau tahu lebih?</h2>
         <details><summary>Apa bedanya dengan server gratis di situs ini?</summary><div><ul class="needs"><li><strong>Browser bersama:</strong> buka situs bareng di satu Firefox. Server gratis nggak punya ini. Perlu Docker.</li><li><strong>Cari YouTube</strong> langsung dari ruang, nggak perlu tempel link.</li><li>Photo booth, main bareng, kamera, chat, dan berbagi layar tetap ada.</li></ul></div></details>
         <details><summary>Komputerku bisa nggak?</summary><div><ul class="needs"><li><strong>Linux 64-bit (x86_64)</strong>, misalnya Ubuntu, Fedora, Debian, atau Mint. Alpine dan ARM belum bisa.</li><li><strong>Sekitar 170 MB di disk:</strong> 130 MB aplikasinya, plus 39 MB cloudflared yang diunduh otomatis sekali saja.</li><li><strong>Tetap nyala</strong> dan tersambung internet selama kalian nonton.</li></ul></div></details>
-        <details><summary>Contoh isi terminalnya</summary><div><figure class="term"><figcaption>Setelah ./nobars</figcaption><pre tabindex="0">Nobar's 1.1.0
+        <details><summary>Contoh isi terminalnya</summary><div><figure class="term"><figcaption>Setelah ./nobars</figcaption><pre tabindex="0">Nobar's 1.2.0
 Membuka tunnel Cloudflare...
 Browser bersama: AKTIF (Firefox di Docker).
 
@@ -70,7 +70,7 @@ Atau lewat https://nobars.vercel.app (pilih salah satu, sama rahasianya):
   https://nobars.vercel.app/#host=KUNCI-RAHASIA&amp;server=nama-tunnel-kamu
 
 Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.
-Matikan dengan Ctrl+C.</pre></figure><p>Tertulis <strong>Browser bersama: MATI</strong>? Itu normal, tinggal ditambah kalau mau. Pertama kali jalan juga ada baris soal mengunduh cloudflared.</p><figure class="term"><figcaption>./nobars --status, waktu jalan</figcaption><pre tabindex="0">Nobar's 1.1.0 BERJALAN di port 3200, sejak 30 Desember 2026 pukul 20.39.
+Matikan dengan Ctrl+C.</pre></figure><p>Tertulis <strong>Browser bersama: MATI</strong>? Itu normal, tinggal ditambah kalau mau. Pertama kali jalan juga ada baris soal mengunduh cloudflared.</p><figure class="term"><figcaption>./nobars --status, waktu jalan</figcaption><pre tabindex="0">Nobar's 1.2.0 BERJALAN di port 3200, sejak 30 Desember 2026 pukul 20.39.
 Alamat internet: bisa dibuka (https://nama-tunnel-kamu.trycloudflare.com)
 Browser bersama: siap
 Ruang: 1, orang di dalamnya: 2</pre></figure><figure class="term"><figcaption>./nobars --status, waktu nggak jalan</figcaption><pre tabindex="0">Nobar's TIDAK berjalan di port 3200.
