@@ -1564,7 +1564,7 @@ const booth = photoBooth({
   ],
 })
 $('#boothOpen').onclick = () => locked('booth') || booth.open()
-const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()], lacks })
+const games = createGames({ send: (m) => ws?.readyState === 1 && (send(m), true), icon, notify, myName: () => name, people: () => [...peers.values()], lacks, chat })
 $('#gameOpen').onclick = () => {
   if (!lacks('games')) return games.toggle()
   modal('Main bareng belum ada', '<p data-lacks="games">Server ruang ini masih versi lama. Begitu server diperbarui, tombolnya langsung bisa dipakai.</p><button class="primary">Oke</button>')
