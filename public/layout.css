@@ -631,6 +631,10 @@ body.lounge .peerIcon {
   color: var(--muted);
   pointer-events: none;
 }
+/* the picture is measured against the card, not the other way round: in a low card it was cut off */
+.tile:not(.empty) {
+  grid-template-rows: minmax(0, 1fr);
+}
 /* the avatar and the buttons need all of a small face */
 @container (max-width: 290px) {
   .tile #offNote {

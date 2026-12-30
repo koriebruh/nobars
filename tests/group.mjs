@@ -67,19 +67,41 @@ try {
   assert.equal(await a.locator('.gameSeats li').count(), 4)
   await a.screenshot({ path: shots + '/group-game.png' })
   await people[2].screenshot({ path: shots + '/group-game-phone.png' })
-  // nobody has to scroll to find out that there are more answers
-  const covered = []
-  for (const [p, width, height] of [[a, 844, 390], [a, 1366, 600], [a, 1366, 768], [people[2], 360, 640], [people[2], 844, 390], [people[2], 390, 844]]) {
-    await p.setViewportSize({ width, height })
-    await p.waitForTimeout(300)
-    await p.screenshot({ path: `${shots}/group-ask-${p === a ? 'own-' : ''}${width}x${height}.png` })
-    const hidden = await p.evaluate(() => {
-      const edge = document.querySelector('.gameBody > .gameActions').getBoundingClientRect().top
-      return [...document.querySelectorAll('.gameOption')].filter((o) => o.getBoundingClientRect().bottom > edge + 1).length
-    })
-    if (hidden) covered.push(`${p === a ? 'own ' : ''}${width}x${height}: ${hidden}`)
+  // nobody has to scroll to see all the answers, and the check mark covers none of their letters
+  const everyAnswer = async (label, list) => {
+    const wrong = []
+    for (const [p, width, height] of list) {
+      await p.setViewportSize({ width, height })
+      await p.waitForTimeout(300)
+      const name = `${label}-${p === a ? 'own-' : ''}${width}x${height}`
+      await p.screenshot({ path: `${shots}/group-${name}.png` })
+      const found = await p.evaluate(() => {
+        const edge = document.querySelector('.gameBody > .gameActions').getBoundingClientRect().top
+        const options = [...document.querySelectorAll('.gameOption')]
+        const hidden = options.filter((o) => o.getBoundingClientRect().bottom > edge + 1).length
+        const marked = options.filter((o) => {
+          const mark = getComputedStyle(o, '::before')
+          if (mark.content === 'none') return false
+          const box = o.getBoundingClientRect(),
+            border = parseFloat(getComputedStyle(o).borderWidth),
+            left = box.right - border - parseFloat(mark.right) - parseFloat(mark.width),
+            bottom = box.top + border + parseFloat(mark.top) + parseFloat(mark.height)
+          const words = document.createTreeWalker(o, NodeFilter.SHOW_TEXT)
+          while (words.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(words.currentNode)
+            if ([...range.getClientRects()].some((r) => r.right > left && r.top < bottom)) return true
+          }
+        }).length
+        return [hidden && hidden + ' behind the bar', marked && 'the mark is on the words'].filter(Boolean)
+      })
+      if (found.length) wrong.push(name + ': ' + found)
+    }
+    assert.deepEqual(wrong, [])
   }
-  assert.deepEqual(covered, [], 'answers behind the bar below')
+  const phone = people[2],
+    windows = [[a, 844, 390], [a, 1366, 600], [a, 1366, 768], [phone, 360, 640], [phone, 844, 390], [phone, 390, 844]]
+  await everyAnswer('ask', [...windows, [a, 320, 568], [phone, 320, 568]])
   for (const [i, p] of people.entries()) await p.click(`#games [data-key="pick-${i % 2}"]`)
   for (const p of people) await p.waitForFunction(() => document.querySelectorAll('.gameOption .gameWho').length === 4)
   await a.waitForTimeout(500)
@@ -92,6 +114,7 @@ try {
     return [small, next.bottom <= panel.bottom + 1, document.documentElement.scrollWidth <= innerWidth + 1]
   })
   assert.deepEqual(squeezed, [0, true, true], 'four people on a phone')
+  await everyAnswer('two', windows)
   // on every phone, upright or on its side, all four faces are there, whole and beside each other
   for (const [width, height] of [[360, 640], [390, 664], [844, 390], [390, 844]]) {
     await people[2].setViewportSize({ width, height })
@@ -104,6 +127,12 @@ try {
     })
     assert.deepEqual(wrong, [], width + 'x' + height)
   }
+  // the next card, and everybody picks something else
+  await a.click('#games [data-key="next"]')
+  for (const p of people) await p.waitForFunction(() => !document.querySelector('.gameOption .gameWho') && document.querySelector('.gameOption'))
+  for (const [i, p] of people.entries()) await p.click(`#games [data-key="pick-${i}"]`)
+  for (const p of people) await p.waitForFunction(() => document.querySelectorAll('.gameOption .gameWho').length === 4)
+  await everyAnswer('each', windows)
   for (const p of people) await p.click('#games [data-key="minimise"]')
   await people[2].waitForSelector('#message', { state: 'visible' })
   console.log('four people play together')
