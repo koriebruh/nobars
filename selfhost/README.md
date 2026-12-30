@@ -93,6 +93,7 @@ YouTube and MP4/WebM files (synchronised), screen sharing, camera, microphone, c
 
 - **Camera and screen sharing** may fail to connect on some networks, such as mobile data, because there is no TURN server yet.
 - **The free Cloudflare tunnel** has no uptime guarantee. If it drops, the app stops itself. Run it again to get new links.
+- When Cloudflare gives the tunnel no address (HTTP 530), the app connects to the project's own Cloudflare Worker instead, which passes the room on. Such links end in `.nobar`, always open through the hosted page, stay the same when the connection drops, and share a free daily amount (for two people about 4 hours of shared browser a day for one server and 6 for everybody together, less with more people; the count starts again at 07:00 WIB).
 - Office or campus networks that block port 7844 cannot use the tunnel.
 
 ## Removing

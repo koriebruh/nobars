@@ -60,3 +60,11 @@ test('a visitor who stops reading is cut off, not buffered for', async () => {
   await cut
   clearInterval(timer)
 })
+test('a room on a friend\'s own computer is reached by its name, and nothing else is', async () => {
+  for (const [ask, path] of [['?pipe=' + 'a1'.repeat(10), '/pipe/' + 'a1'.repeat(10)], ['?pipe=../admin/state', '/room'], ['', '/room']]) {
+    const asked = new Promise((done) => upstream.once('connection', (_, req) => done(req.url)))
+    const visitor = new WebSocket('ws://127.0.0.1:' + relay.address().port + '/api/room' + ask, { origin: 'https://site.example', headers: { Host: 'site.example' } })
+    assert.equal(await asked, path)
+    visitor.terminate()
+  }
+})
