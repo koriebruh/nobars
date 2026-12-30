@@ -368,6 +368,15 @@ b {
   background: var(--soft);
   color: var(--ink);
 }
+#alone {
+  max-width: 34ch;
+  margin: 0;
+  padding: 0 14px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
 aside {
   display: flex;
   flex-direction: column;
