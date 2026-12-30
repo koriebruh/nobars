@@ -34,6 +34,8 @@ because the server lacks them or its admin switched them off).
   `sayang.js` floating chat reactions and "Kirim sayang", `kenangan.js` album of booth cards (IndexedDB), `jadian.js` day
   counter, `kencan.js` date ideas, all three on the visitor's device only,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
+- `scripts/strips.mjs` makes the photo strips of the home page (`public/home/strip-*`, `foto-*`) from pictures and booth frames; run it
+  by hand (needs ImageMagick) and commit the result.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
   the cards (server only, sent as text; so deploy the Worker after changing them). "Tebak gambar": `sketchpad.js` the sheet on the page,
   `sketch.js` drawing format and limits for both sides (its numbers decide the messages per game, see `tests/quota.mjs`).
