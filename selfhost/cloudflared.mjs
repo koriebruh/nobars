@@ -5,11 +5,14 @@ import { chmod, mkdir, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { windows } from './status.mjs'
 
-// Pinned: the checksum is the one published with this release. Change both together.
+// Pinned: the checksums are the ones published with this release. Change them together.
 const version = '2026.12.2'
-const sha256 = '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2'
-const url = `https://github.com/cloudflare/cloudflared/releases/download/${version}/cloudflared-linux-amd64`
+const [asset, sha256, megabytes] = windows
+  ? ['cloudflared-windows-amd64.exe', '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264', 56]
+  : ['cloudflared-linux-amd64', '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2', 39]
+const url = `https://github.com/cloudflare/cloudflared/releases/download/${version}/${asset}`
 
 async function genuine(file) {
   const hash = createHash('sha256')
@@ -24,9 +27,9 @@ async function genuine(file) {
 // The path of a cloudflared whose checksum was verified just now, downloaded if needed.
 export async function getCloudflared() {
   const dir = join(homedir(), '.cache', 'nobars')
-  const file = join(dir, 'cloudflared-' + version)
+  const file = join(dir, 'cloudflared-' + version + (windows ? '.exe' : ''))
   if (await genuine(file)) return file
-  console.log('Mengunduh cloudflared dari GitHub (39 MB), hanya sekali...')
+  console.log(`Mengunduh cloudflared dari GitHub (${megabytes} MB), hanya sekali...`)
   await mkdir(dir, { recursive: true, mode: 0o700 })
   // our own file, so two copies downloading at once cannot swap bytes after the check
   const part = file + '.part-' + process.pid
@@ -50,19 +53,19 @@ export function openTunnel(bin, port) {
   // The shell holds a pipe from us. When we are gone, however that happened (even kill -9), the
   // pipe closes and it kills cloudflared. Its own session keeps Ctrl+C from reaching it first.
   // It lets go of stderr, so the end of stderr means cloudflared itself has stopped.
-  const guard = spawn(
-    '/bin/sh',
-    ['-c', '"$0" "$@" & exec 2>&-; read _; kill -9 $!', bin]
-      .concat(['tunnel', '--no-autoupdate', '--config', '/dev/null'])
-      .concat(['--url', 'http://127.0.0.1:' + port]),
-    { detached: true, stdio: ['pipe', 'ignore', 'pipe'] },
-  )
+  // Windows does that by itself: a child that is not detached ends with us, and without a console
+  // of its own Ctrl+C does not reach it.
+  const args = ['tunnel', '--no-autoupdate', '--config', windows ? 'NUL' : '/dev/null', '--url', 'http://127.0.0.1:' + port]
+  const guard = windows
+    ? spawn(bin, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] })
+    : spawn('/bin/sh', ['-c', '"$0" "$@" & exec 2>&-; read _; kill -9 $!', bin, ...args], { detached: true, stdio: ['pipe', 'ignore', 'pipe'] })
+  const stop = () => (windows ? guard.kill() : guard.stdin.end())
   guard.stdin.on('error', () => {})
   return new Promise((resolve, reject) => {
     let log = '',
       origin
     const fail = (why) => {
-      guard.stdin.end()
+      stop()
       const reason = log.trim().split('\n').pop() // cloudflared ends with what stopped it
       reject(Error(`Tunnel gagal dibuka (${why}). ${reason.slice(0, 300)}`))
     }
@@ -70,7 +73,7 @@ export function openTunnel(bin, port) {
     let settle
     const ready = (connected) => {
       clearTimeout(settle)
-      resolve({ origin, connected, ended, stop: () => guard.stdin.end() })
+      resolve({ origin, connected, ended, stop })
     }
     const ended = new Promise((done) =>
       guard.stderr.on('end', () => {
@@ -80,7 +83,7 @@ export function openTunnel(bin, port) {
         done()
       }),
     )
-    guard.on('error', () => fail('sh tidak bisa dijalankan'))
+    guard.on('error', () => fail((windows ? 'cloudflared' : 'sh') + ' tidak bisa dijalankan'))
     guard.stderr.setEncoding('utf8').on('data', (text) => {
       log = (log + text).slice(-20000)
       if (!origin) {

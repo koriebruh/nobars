@@ -2,29 +2,40 @@
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { fchmodSync, fstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { fchmodSync, fstatSync, mkdtempSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { getRawAsset } from 'node:sea'
 import { getCloudflared, openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
-import { browserImage, status, stop, writeStatus } from './status.mjs'
+import { browserImage, command, status, stop, windows, writeStatus } from './status.mjs'
 
 const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu sendiri.
 
-  ./nobars             jalankan dan buat link internet lewat Cloudflare
-  ./nobars --local     hanya untuk komputer ini, tanpa internet
-  ./nobars --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)
-  ./nobars --status    cek sudah jalan atau belum
-  ./nobars --stop      matikan, juga yang jalan di latar belakang
-  ./nobars --version   tampilkan versi
-  ./nobars --help      tampilkan bantuan ini
+  ${command()}             jalankan dan buat link internet lewat Cloudflare
+  ${command()} --local     hanya untuk komputer ini, tanpa internet
+${windows ? '' : `  ${command()} --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)\n`}  ${command()} --status    cek sudah jalan atau belum
+  ${command()} --stop      matikan, juga yang jalan di latar belakang
+  ${command()} --version   tampilkan versi
+  ${command()} --help      tampilkan bantuan ini
 
-Matikan dengan Ctrl+C atau ./nobars --stop. Port bawaan 3200, ganti dengan: PORT=3300 ./nobars
+Matikan dengan Ctrl+C atau ${command()} --stop. Port bawaan 3200, ganti dengan: ${command(3300)}
 Halaman web lain untuk link teman: NOBAR_WEB_ORIGIN=https://... (kosongkan untuk mematikan)`
 
+// Opened with a double click, the window closes together with the app: hold it until the reason is read.
+let hold = false
+let tunnel, note
 function quit(message, code = 1) {
   console.error(message)
+  if (hold && process.stdin.isTTY) {
+    // nothing works while this waits, so nobody may be led here any more
+    tunnel?.stop()
+    note?.remove()
+    console.error('\nTekan Enter untuk menutup.')
+    try {
+      readSync(0, Buffer.alloc(1))
+    } catch {} // no keyboard: just close
+  }
   process.exit(code)
 }
 // The code runs from a data: URL, so a normal stack trace would print all of it.
@@ -57,6 +68,7 @@ if (args.includes('--stop')) {
   process.exit(stopped ? 0 : 1)
 }
 
+if (args.includes('--setup-browser') && windows) quit('Browser bersama belum ada di versi Windows. Fitur lain tetap jalan.')
 // The image is built here from the files inside this app, so no source code is needed.
 if (args.includes('--setup-browser')) {
   const dir = mkdtempSync(join(tmpdir(), 'nobars-browser-'))
@@ -66,22 +78,23 @@ if (args.includes('--setup-browser')) {
   rmSync(dir, { recursive: true, force: true })
   if (built.error?.code === 'ENOENT') quit('Docker belum terpasang.')
   if (built.status !== 0) quit('Image browser gagal dibuat. Pastikan Docker aktif dan internet tersambung.')
-  console.log('Browser bersama siap. Jalankan ./nobars')
+  console.log('Browser bersama siap. Jalankan ' + command())
   process.exit()
 }
 
 const local = args.includes('--local')
+hold = windows
 // Taken before the tunnel opens, so the tunnel can never lead to somebody else's program.
 server.listen(port, '127.0.0.1')
 await once(server, 'listening').catch((error) =>
   quit(
     error.code === 'EADDRINUSE'
-      ? `Port ${port} sedang dipakai. Mungkin Nobar's sudah berjalan. Coba: PORT=${port + 1} ./nobars`
+      ? `Port ${port} sedang dipakai. Mungkin Nobar's sudah berjalan. Coba: ${command(port + 1)}`
       : `Port ${port} tidak bisa dibuka: ${error.message}`,
   ),
 )
 console.log(`Nobar's ${NOBAR_VERSION}`)
-const note = writeStatus(port, NOBAR_VERSION)
+note = writeStatus(port, NOBAR_VERSION)
 process.on('exit', note.remove)
 
 // The shared Firefox runs in its container or not at all.
@@ -94,7 +107,6 @@ delete process.env.NOBAR_PUBLIC_ORIGIN
 delete process.env.NOBAR_HOST_KEY
 
 let link = `http://localhost:${port}`
-let tunnel
 if (!local) {
   const bin = await getCloudflared()
   console.log('Membuka tunnel Cloudflare...')
@@ -113,7 +125,9 @@ if (!local) {
     })
   tunnel.ended.then(() => {
     if (stopping) return
-    console.error("Tunnel Cloudflare terputus. Jalankan lagi Nobar's untuk mendapat link baru.")
+    const why = "Tunnel Cloudflare terputus. Jalankan lagi Nobar's untuk mendapat link baru."
+    if (windows) quit(why)
+    console.error(why)
     process.kill(process.pid, 'SIGTERM') // server.mjs closes the shared browser first
   })
 }
@@ -130,6 +144,8 @@ setInterval(count, 5000).unref()
 console.log(
   browser
     ? 'Browser bersama: AKTIF (Firefox di Docker).'
+    : windows
+      ? 'Browser bersama: belum ada di versi Windows. Fitur lain tetap jalan.'
     : image === 'none'
       ? 'Browser bersama: MATI, karena Docker tidak terpasang. Fitur lain tetap jalan.'
       : 'Browser bersama: MATI, karena Docker tidak aktif atau image nobar-gecko:local belum ada. Fitur lain tetap jalan.',
@@ -140,7 +156,7 @@ if (local) console.log(`\nBuka di komputer ini:\n\n  ${link}\n`)
 else {
   // `./nobars > log` makes a file everybody on this computer may read
   const out = fstatSync(1)
-  if (out.isFile() && out.mode & 0o077) fchmodSync(1, 0o600)
+  if (!windows && out.isFile() && out.mode & 0o077) fchmodSync(1, 0o600)
   console.log(`\nLink host, RAHASIA, buka sendiri:\n\n  ${link}\n`)
   if (web) {
     const server = new URL(tunnel.origin).hostname.split('.')[0]
@@ -148,5 +164,5 @@ else {
   }
   console.log('Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.')
 }
-console.log('Matikan dengan Ctrl+C.')
+console.log(windows ? 'Matikan dengan Ctrl+C, atau tutup jendela ini.' : 'Matikan dengan Ctrl+C.')
 process.on('exit', () => console.log("\nNobar's sudah dimatikan."))

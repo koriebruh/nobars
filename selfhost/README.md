@@ -2,7 +2,7 @@
 
 Run a watch-together room from your own computer with one file. No Node.js or Vercel account is needed, and Docker is needed only for the shared browser.
 
-Linux x86_64 only (for example Ubuntu, Fedora, Debian or Mint). Alpine, ARM, Windows and macOS are not supported. The app's messages and interface are in Indonesian.
+Linux x86_64 only (for example Ubuntu, Fedora, Debian or Mint). Alpine, ARM, macOS is not supported. For Windows 10/11 (x86_64) there is `nobars-windows-x64.zip`, with the same commands as `.\nobars` in PowerShell (another port: `$env:PORT=3300; .\nobars`) and without the shared browser; the rest of this page is about Linux. The app's messages and interface are in Indonesian.
 
 ## Get and run
 

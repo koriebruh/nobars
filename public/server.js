@@ -1,3 +1,6 @@
+// Windows is chosen on the page itself. On a Linux computer, start with the other one.
+if (/Linux|X11/.test(navigator.userAgent) && !/Android|CrOS/.test(navigator.userAgent)) document.querySelector('#osLinux').checked = true
+
 // The copy buttons of /server. Without this script they stay hidden and the text can be selected.
 if (navigator.clipboard)
   for (const button of document.querySelectorAll('.copy')) {

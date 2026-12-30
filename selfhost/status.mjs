@@ -6,10 +6,23 @@ import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+export const windows = process.platform === 'win32'
+// What to type to start the app, in the terminal people have there.
+export const command = (port = 3200) =>
+  // PowerShell keeps a PORT that was set before, so there the usual one has to be said as well
+  (port === 3200 && !(windows && process.env.PORT) ? '' : windows ? `$env:PORT=${port}; ` : `PORT=${port} `) + (windows ? '.\\nobars' : './nobars')
+
 const fileOf = (port) => join(homedir(), '.cache', 'nobars', `status-${port}.json`)
 
 // When a process started: which boot, and clock ticks since then. A reused pid has another value.
 function born(pid) {
+  if (windows) {
+    // by its full path: Windows would look for a bare name in the current folder first
+    const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
+    const ask = `(Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime.ToFileTimeUtc()`
+    const { stdout } = spawnSync(shell, ['-NoProfile', '-NonInteractive', '-Command', ask], { encoding: 'utf8', windowsHide: true, timeout: 15000 })
+    return stdout?.trim() || undefined
+  }
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
     const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
@@ -46,7 +59,7 @@ export function writeStatus(port, version) {
   const file = fileOf(port),
     part = `${file}.${process.pid}`,
     note = { pid: process.pid, born: born(process.pid), version, since: Date.now(), ready: false }
-  let written, closed
+  let written, closed, warned
   function update(change = {}) {
     Object.assign(note, change)
     note.origin = justOrigin(note.origin)
@@ -59,8 +72,9 @@ export function writeStatus(port, version) {
       writeFileSync(part, text, { mode: 0o600, flag: 'wx' })
       renameSync(part, file)
     } catch (error) {
-      closed = true // the app itself does not need it
-      console.error(`Peringatan: ./nobars --status tidak akan mengenali Nobar's ini (${error.code || error.message}).`)
+      written = '' // the app itself does not need it; the next update tries again (a virus scanner can hold the file)
+      if (!warned) console.error(`Peringatan: ${command()} --status tidak akan mengenali Nobar's ini (${error.code || error.message}).`)
+      warned = true
     }
   }
   update()
@@ -76,11 +90,11 @@ export function writeStatus(port, version) {
 
 // The image of the shared browser: 'ready', 'missing' (or Docker is not running) or 'none' (no Docker).
 export function browserImage() {
+  if (windows) return 'none' // its network limits need Unix sockets
   const { status, error } = spawnSync('docker', ['image', 'inspect', 'nobar-gecko:local'], { stdio: 'ignore', timeout: 5000 })
   return status === 0 ? 'ready' : error?.code === 'ENOENT' ? 'none' : 'missing'
 }
 
-const command = (port) => (port === 3200 ? './nobars' : `PORT=${port} ./nobars`)
 const alive = (note) => note && born(note.pid) === note.born
 const foreign = (port) => `Port ${port} dipakai program lain, atau Nobar's versi lama yang belum punya --status.`
 
@@ -113,8 +127,8 @@ export async function status(port) {
   const note = read(port)
   if (!alive(note))
     return (await taken(port))
-      ? [false, `${foreign(port)}\nPakai port lain: PORT=${port === 65535 ? 3200 : port + 1} ./nobars`]
-      : [false, `Nobar's TIDAK berjalan di port ${port}.\nJalankan: ${again}\nKalau kamu memakai port lain, cek dengan: PORT=${port === 3300 ? 3200 : 3300} ./nobars --status`]
+      ? [false, `${foreign(port)}\nPakai port lain: ${command(port === 65535 ? 3300 : port + 1)}`]
+      : [false, `Nobar's TIDAK berjalan di port ${port}.\nJalankan: ${again}\nKalau kamu memakai port lain, cek dengan: ${port === 3300 ? command() : command(3300)} --status`]
   if (!note.ready)
     return [false, `Nobar's ${note.version} sedang disiapkan di port ${port}. Tunggu sebentar, lalu cek lagi.\nKalau lebih dari 10 menit, matikan (${again} --stop), lalu jalankan lagi.`]
 
@@ -137,11 +151,11 @@ export async function status(port) {
   const browser = note.browser
     ? image === 'ready'
       ? 'siap'
-      : 'BERMASALAH. Pastikan Docker aktif. Kalau image-nya hilang: ./nobars --setup-browser'
+      : 'BERMASALAH. Pastikan Docker aktif. Kalau image-nya hilang: ' + command() + ' --setup-browser'
     : {
         ready: `mati, tapi image-nya sudah ada. Jalankan ulang ${again} untuk menyalakannya.`,
-        missing: 'mati. Kalau mau: pastikan Docker aktif, ./nobars --setup-browser, lalu jalankan ulang.',
-        none: 'mati, Docker belum terpasang (tidak wajib).',
+        missing: 'mati. Kalau mau: pastikan Docker aktif, ' + command() + ' --setup-browser, lalu jalankan ulang.',
+        none: windows ? 'belum ada di versi Windows.' : 'mati, Docker belum terpasang (tidak wajib).',
       }[image]
   return [
     true,
@@ -167,8 +181,12 @@ export async function stop(port) {
   }
   // it closes the shared browser first, which takes up to 3 seconds
   for (let i = 0; i < 80; i++) {
-    if (!alive(note)) return [true, `Nobar's di port ${port} sudah dimatikan.`]
+    if (!alive(note)) {
+      // Windows ends a process at once, before it can take its note along
+      if (read(port)?.born === note.born) rmSync(fileOf(port), { force: true })
+      return [true, `Nobar's di port ${port} sudah dimatikan.`]
+    }
     await new Promise((done) => setTimeout(done, 100))
   }
-  return [false, `Nobar's di port ${port} belum mau berhenti. Paksa dengan: kill -9 ${note.pid}`]
+  return [false, `Nobar's di port ${port} belum mau berhenti. Paksa dengan: ${windows ? 'taskkill /F /PID' : 'kill -9'} ${note.pid}`]
 }

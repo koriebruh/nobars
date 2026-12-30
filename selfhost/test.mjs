@@ -255,14 +255,18 @@ try {
 
   // ---- what the download page hands out
   const dist = fileURLToPath(new URL('dist/', root))
-  const [sum, packed] = readFileSync(dist + 'SHA256SUMS.txt', 'utf8').trim().split('  ')
-  assert.equal(createHash('sha256').update(readFileSync(dist + packed)).digest('hex'), sum)
+  const sums = readFileSync(dist + 'SHA256SUMS.txt', 'utf8').trim().split('\n').map((line) => line.split('  '))
+  for (const [sum, name] of sums) assert.equal(createHash('sha256').update(readFileSync(dist + name)).digest('hex'), sum)
+  const [packed, zipped] = sums.map(([, name]) => name)
   assert.match(execFileSync('tar', ['-tvzf', dist + packed], { encoding: 'utf8' }), /^-rwxr-xr-x 0\/0 .* nobars\n$/)
+  assert.equal(execFileSync('unzip', ['-Z1', dist + zipped], { encoding: 'utf8' }), 'nobars.exe\n')
   const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
   const offer = readFileSync(new URL('public/server.html', root), 'utf8')
-  const [, shown, megabytes] = offer.match(/Versi ([\d.]+), unduhan (\d+) MB/)
-  assert.equal(shown, version, 'the version on /server')
-  assert.ok(Math.abs(megabytes - statSync(dist + packed).size / 1e6) < 2, 'the size on /server')
+  const offers = [...offer.matchAll(/Versi ([\d.]+), unduhan (\d+) MB/g)]
+  for (const [n, name] of [zipped, packed].entries()) {
+    assert.equal(offers[n][1], version, 'the version on /server')
+    assert.ok(Math.abs(offers[n][2] - statSync(dist + name).size / 1e6) < 2, 'the size on /server: ' + name)
+  }
 
   const second = spawn(bin, ['--local'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
   const complaint = second.stderr.setEncoding('utf8').toArray()

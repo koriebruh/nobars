@@ -13,7 +13,20 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 
 ## 📥 Run your own server
 
-For Linux x86_64. One ready-made file: no Node.js and no source code needed. There is no Windows or macOS version yet.
+For Windows 10/11 and Linux, both 64-bit (x86_64). One ready-made file: no Node.js and no source code needed. Friends who only join need nothing at all, just the link. There is no macOS version yet.
+
+On Windows, download and unpack [nobars-windows-x64.zip](https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip) and double-click `nobars`, or use PowerShell:
+
+```powershell
+curl.exe -fLO https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip; tar -xf nobars-windows-x64.zip
+.\nobars              # run
+.\nobars --status     # is it running?
+.\nobars --stop       # stop
+```
+
+Windows may warn about an unknown publisher, because the app is not signed: **More info**, then **Run anyway**. The shared browser is not available on Windows yet.
+
+On Linux:
 
 **1. Download**
 
