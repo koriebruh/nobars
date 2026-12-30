@@ -11,6 +11,7 @@ const fields = () => document.querySelectorAll('#config input')
 async function call(path, body) {
   const key = sessionStorage.adminKey
   const res = await fetch(api + path, {
+    signal: AbortSignal.timeout(12000),
     method: body ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + key },
     body: body && JSON.stringify(body),
@@ -54,6 +55,8 @@ function signOut() {
   saved = shownRooms = null
   failure = ''
   $('#rooms').replaceChildren()
+  $('#journal ol').replaceChildren()
+  $('#journal').open = false
   $('#error').textContent = $('#alert').textContent = ''
   $('#ask').close()
   toast('')
@@ -118,10 +121,11 @@ function roomCard(room) {
     head = el('div', '', 'roomHead'),
     list = el('ul', ''),
     actions = el('div', '', 'actions')
-  head.append(el('h3', room.title), el('span', room.people.length + ' orang', 'chip'))
+  head.append(el('h3', room.title || 'Tanpa judul'), el('span', room.people.length + ' orang', 'chip'))
   for (const p of room.people) {
     const row = el('li', '', 'person')
-    row.append(el('span', p.name, 'name'))
+    row.append(el('span', Array.from(p.name.trim())[0] || '?', 'initial'), el('bdi', p.name, 'name'))
+    row.firstChild.setAttribute('aria-hidden', 'true')
     if (p.host) row.append(el('span', 'Host', 'chip'))
     for (const [on, name, text] of [[p.cam, 'video', 'kamera'], [p.mic, 'mic', 'mikrofon']]) {
       if (!on) continue
@@ -185,22 +189,64 @@ function mark() {
 
 // ---- the state of the server
 const happened = { in: 'masuk', back: 'tersambung lagi', out: 'keluar', 'call-failed': 'gagal nyambung kamera/suara', 'call-disconnected': 'kamera/suara putus' }
+const warningAt = 0.9
 function stat(id, used, max, stop) {
   const card = $(`[data-stat=${id}]`),
     meter = card.querySelector('meter')
   card.querySelector('p').replaceChildren(el('strong', number(used)), ` dari ${number(max)}`)
   meter.max = max
-  meter.high = Math.min(stop, max * 0.8)
+  meter.high = stop * warningAt
   meter.value = used
+  const left = Math.max(0, max - used)
+  card.querySelector('small').textContent = id === 'maxRooms' ? `Sisa ${left} ruang` : 'Sisa ' + number(left)
   card.classList.toggle('full', used >= stop)
+  card.classList.toggle('near', used >= stop * warningAt)
 }
+const healthy = 'Server lancar'
+function status({ config, usage, quota }) {
+  const peak = Math.max(
+    usage.requests / quota.stop,
+    usage.connectionsPerDay / config.connectionsPerDay,
+    usage.messagesPerDay / config.messagesPerDay,
+  )
+  if (peak >= 1) return 'Kuota pengunjung habis'
+  if (!config.open) return 'Ruang baru dimatikan'
+  if (usage.maxRooms >= config.maxRooms) return 'Ruang sudah penuh'
+  if (peak >= warningAt) return 'Kuota hampir habis'
+  return healthy
+}
+
+function eventRow({ at, code, what, here, device }) {
+  const row = el('li', '')
+  const date = new Date(at)
+  const stamp = date.toLocaleString('id-ID', {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
+  const time = el('time', stamp)
+  time.dateTime = date.toISOString()
+  const info = el('div', '')
+  info.append(
+    el('strong', code + ' · '),
+    device && device !== 'other' ? device : 'Perangkat lain',
+    ' ' + (happened[what] || what),
+    el('small', here + ' orang di ruang'),
+  )
+  row.append(time, info)
+  return row
+}
+
 async function refresh() {
   const mine = ++turn
   try {
     const { config, bounds, usage, quota, rooms, journal = [] } = await call('state')
     if (mine !== turn) return
     $('#error').textContent = $('#alert').textContent = ''
-    $('#updated').textContent = 'Diperbarui pukul ' + new Date().toLocaleTimeString('id-ID')
+    const title = status({ config, usage, quota })
+    if ($('#todayTitle').textContent !== title) $('#todayTitle').textContent = title
+    $('#todayTitle').classList.toggle('warning', title !== healthy)
+    $('#emptyHint').textContent = config.open ? 'Yang lagi nobar bakal muncul di sini.' : 'Nyalakan ruang baru di pengaturan.'
+    $('#updated').textContent = 'Dicek ' + new Date().toLocaleTimeString('id-ID')
+    $('#remaining').textContent = 'Sisa ' + number(Math.max(0, quota.stop - usage.requests))
     $('#stop').textContent = number(quota.stop)
     stat('requests', usage.requests, quota.requests, quota.stop)
     for (const id of ['connectionsPerDay', 'messagesPerDay', 'maxRooms']) stat(id, usage[id], config[id], config[id])
@@ -217,11 +263,9 @@ async function refresh() {
         `Bisa ${number(min)} sampai ${number(max)}.` +
         (id in usage ? ` ${now[id] || 'Hari ini'}: ${number(usage[id])} dari ${number(config[id])}.` : '')
     }
-    // drawn again only when something changed, so a button does not vanish under a finger or the focus
-    $('#journal ol').replaceChildren(
-      ...[...journal].reverse().map(({ at, code, what, here, device }) =>
-        el('li', `${new Date(at).toLocaleTimeString('id-ID')} · ${code} · ${device || 'lainnya'} ${happened[what] || what} · ${here} orang di ruang`)),
-    )
+    const entries = journal.length ? [...journal].reverse().map(eventRow) : [el('li', 'Belum ada aktivitas.')]
+    $('#journal ol').replaceChildren(...entries)
+    // Keep buttons under the finger or keyboard focus when nothing changed.
     if (shownRooms !== JSON.stringify(rooms)) {
       shownRooms = JSON.stringify(rooms)
       $('#rooms').replaceChildren(...rooms.map(roomCard))
@@ -231,7 +275,12 @@ async function refresh() {
   } catch (error) {
     if (mine !== turn) return
     problem((text) => {
-      if (!$('main').hidden) return ($('#alert').textContent = text + ' Yang terlihat di bawah adalah data terakhir.')
+      if (!$('main').hidden) {
+        $('#todayTitle').textContent = 'Status belum pasti'
+        $('#todayTitle').classList.add('warning')
+        $('#alert').textContent = text + ' Ini data terakhir yang berhasil dimuat.'
+        return
+      }
       $('#error').textContent = text
       $('#waitTitle').textContent = 'Belum tersambung'
       $('#wait button').hidden = false
@@ -241,7 +290,7 @@ async function refresh() {
 function start() {
   clearInterval(timer)
   $('#error').textContent = ''
-  $('#waitTitle').textContent = 'Memuat…'
+  $('#waitTitle').textContent = 'Lagi cek server…'
   $('#wait button').hidden = true
   view('wait')
   refresh()

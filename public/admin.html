@@ -2,7 +2,7 @@
 <html lang="id">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,interactive-widget=resizes-content" />
     <meta name="robots" content="noindex" />
     <title>Admin — Nobar's</title>
     <script src="/theme.js"></script>
@@ -43,16 +43,16 @@
     </header>
 
     <section id="gate">
-      <img src="/admin-login.svg" alt="" width="320" height="220" />
+      <img src="/admin/login.webp" alt="" width="360" height="418" />
       <form id="login">
-        <h1>Halo, penjaga bioskop</h1>
-        <p>Halaman ini mengatur server demo Nobar's.</p>
+        <h1>Halo, penjaga bioskop!</h1>
+        <p>Masuk buat cek ruang dan atur server demo Nobar's.</p>
         <label for="key">Kunci admin</label>
         <input id="key" type="password" autocomplete="current-password" aria-describedby="error" required />
-        <button class="primary">Masuk</button>
+        <button class="primary">Masuk <svg class="lucide" aria-hidden="true"><use href="#i-arrowRight" /></svg></button>
       </form>
       <div id="wait" hidden>
-        <h1 id="waitTitle">Memuat…</h1>
+        <h1 id="waitTitle" aria-live="polite">Memuat…</h1>
         <button type="button" class="primary" data-refresh hidden><svg class="lucide lucide-refreshCw" aria-hidden="true"><use href="#i-refreshCw" /></svg>Coba lagi</button>
       </div>
       <p id="error" role="alert"></p>
@@ -62,141 +62,146 @@
       <p id="alert" role="alert"></p>
 
       <section aria-labelledby="todayTitle">
-        <div class="title">
-          <h2 id="todayTitle"><svg class="lucide lucide-signal" aria-hidden="true"><use href="#i-signal" /></svg>Hari ini</h2>
-          <small id="updated"></small>
-          <button type="button" class="secondary" data-refresh><svg class="lucide lucide-refreshCw" aria-hidden="true"><use href="#i-refreshCw" /></svg>Muat ulang</button>
+        <div class="title overview">
+          <img src="/admin/server.webp" alt="" width="72" height="80" />
+          <div>
+            <h1 id="todayTitle" aria-live="polite"></h1>
+            <small id="updated"></small>
+          </div>
+          <button type="button" class="secondary" data-refresh aria-label="Muat ulang">
+            <svg class="lucide lucide-refreshCw" aria-hidden="true"><use href="#i-refreshCw" /></svg><span>Muat ulang</span>
+          </button>
         </div>
         <div class="stats">
           <div class="card stat" data-stat="requests">
-            <h3>Jatah Cloudflare</h3>
+            <h3 id="usageTitle">Kuota Cloudflare</h3>
             <p id="usage"></p>
-            <meter aria-labelledby="usage"></meter>
-            <small>Pengunjung dihentikan di <span id="stop"></span>, sisanya untuk halaman ini.</small>
+            <meter aria-labelledby="usageTitle" aria-describedby="usage"></meter>
+            <small></small>
           </div>
           <div class="card stat" data-stat="connectionsPerDay">
-            <h3>Koneksi</h3>
+            <h3 id="connectionsNowTitle">Koneksi hari ini</h3>
             <p id="connectionsNow"></p>
-            <meter aria-labelledby="connectionsNow"></meter>
-            <small>Tiap orang masuk ruang atau tersambung ulang.</small>
+            <meter aria-labelledby="connectionsNowTitle" aria-describedby="connectionsNow"></meter>
+            <small></small>
           </div>
           <div class="card stat" data-stat="messagesPerDay">
-            <h3>Pesan</h3>
+            <h3 id="messagesNowTitle">Pesan hari ini</h3>
             <p id="messagesNow"></p>
-            <meter aria-labelledby="messagesNow"></meter>
-            <small>Chat dan pesan kecil dari halaman yang terbuka.</small>
+            <meter aria-labelledby="messagesNowTitle" aria-describedby="messagesNow"></meter>
+            <small></small>
           </div>
           <div class="card stat" data-stat="maxRooms">
-            <h3>Ruang terbuka</h3>
+            <h3 id="roomsNowTitle">Ruang aktif</h3>
             <p id="roomsNow"></p>
-            <meter aria-labelledby="roomsNow"></meter>
-            <small>Yang ada sekarang.</small>
+            <meter aria-labelledby="roomsNowTitle" aria-describedby="roomsNow"></meter>
+            <small></small>
           </div>
         </div>
-        <p class="note">
-          Semua jatah mulai lagi dari nol pukul 07.00 WIB. Permintaan yang sudah ditolak di depan tidak terhitung di
-          sini, tapi tetap memakan jatah Cloudflare.
-        </p>
+        <p class="note"><strong id="remaining"></strong> dari <span id="stop"></span> permintaan untuk pengunjung.
+          Sisanya buat admin. Kuota direset tiap 07.00 WIB. Permintaan yang ditolak di awal belum terhitung.</p>
       </section>
 
-      <div class="columns">
-        <section aria-labelledby="roomsTitle">
-          <div class="title"><h2 id="roomsTitle"><svg class="lucide lucide-users" aria-hidden="true"><use href="#i-users" /></svg>Ruang</h2></div>
-          <div id="rooms"></div>
-          <div class="card" id="empty" hidden>
-            <img src="/admin-empty.svg" alt="" width="320" height="220" />
-            <strong>Belum ada ruang.</strong>
-            <small>Ruang yang dibuat pengunjung muncul di sini.</small>
+      <section aria-labelledby="roomsTitle">
+        <div class="title">
+          <h2 id="roomsTitle"><svg class="lucide" aria-hidden="true"><use href="#i-users" /></svg>Ruang aktif</h2>
+          <a href="#config"><svg class="lucide" aria-hidden="true"><use href="#i-settings" /></svg>Pengaturan</a>
+        </div>
+        <div id="rooms"></div>
+        <div class="card" id="empty" hidden>
+          <img src="/admin/empty.webp" alt="" width="155" height="122" />
+          <div><strong>Belum ada ruang.</strong>
+            <p id="emptyHint"></p>
           </div>
-          <details class="card" id="journal">
-            <summary>Keluar masuk terakhir</summary>
-            <small>Kalau dua orang nggak saling lihat, cocokkan kode ruang di kartu kosong mereka dengan daftar ini. Tanpa nama dan alamat internet.</small>
-            <ol></ol>
-          </details>
-        </section>
+        </div>
+        <details class="card" id="journal">
+          <summary><img src="/admin/log.webp" width="36" height="38" alt="" />Riwayat ruang</summary>
+          <small>Kalau teman nggak ketemu, cocokkan kode ruang mereka di sini. Waktu sesuai jam perangkatmu.</small>
+          <ol tabindex="0" aria-label="Aktivitas terbaru"></ol>
+        </details>
+      </section>
 
-        <form id="config" aria-labelledby="configTitle">
-          <div class="title"><h2 id="configTitle"><svg class="lucide lucide-settings" aria-hidden="true"><use href="#i-settings" /></svg>Pengaturan</h2></div>
-          <fieldset class="card">
-            <legend>Fitur</legend>
-            <div class="field">
-              <svg class="lucide lucide-plus" aria-hidden="true"><use href="#i-plus" /></svg>
-              <label for="open">Terima ruang baru</label>
-              <input type="checkbox" role="switch" id="open" aria-describedby="openHelp" />
-              <small id="openHelp">Kalau dimatikan, ruang yang sudah ada tetap jalan.</small>
-            </div>
-            <div class="field">
-              <svg class="lucide lucide-messageSquare" aria-hidden="true"><use href="#i-messageSquare" /></svg>
-              <label for="chat">Chat</label>
-              <input type="checkbox" role="switch" id="chat" aria-describedby="chatHelp" />
-              <small id="chatHelp">Kalau dimatikan, tidak ada yang bisa mengirim pesan.</small>
-            </div>
-            <div class="field">
-              <svg class="lucide lucide-booth" aria-hidden="true"><use href="#i-booth" /></svg>
-              <label for="booth">Photo booth</label>
-              <input type="checkbox" role="switch" id="booth" aria-describedby="boothHelp" />
-              <small id="boothHelp">Kalau dimatikan, tombolnya dicoret di semua ruang.</small>
-            </div>
-            <div class="field">
-              <svg class="lucide lucide-monitorUp" aria-hidden="true"><use href="#i-monitorUp" /></svg>
-              <label for="share">Berbagi layar</label>
-              <input type="checkbox" role="switch" id="share" aria-describedby="shareHelp" />
-              <small id="shareHelp">Kalau dimatikan, layar yang sedang dibagikan ikut berhenti.</small>
-            </div>
-          </fieldset>
-          <fieldset class="card">
-            <legend>Batas ruang</legend>
-            <div class="field">
-              <label for="maxRooms">Maks. ruang</label>
-              <input type="number" inputmode="numeric" id="maxRooms" required aria-describedby="maxRoomsHelp" />
-              <small id="maxRoomsHelp">Jumlah ruang yang bisa ada bersamaan. <span data-usage="maxRooms"></span></small>
-            </div>
-            <div class="field">
-              <label for="maxUsers">Maks. orang per ruang</label>
-              <input type="number" inputmode="numeric" id="maxUsers" required aria-describedby="maxUsersHelp" />
-              <small id="maxUsersHelp">Yang sudah di dalam tidak dikeluarkan. <span data-usage="maxUsers"></span></small>
-            </div>
-            <div class="field">
-              <label for="roomsPerAddress">Ruang baru per alamat</label>
-              <input type="number" inputmode="numeric" id="roomsPerAddress" required aria-describedby="roomsPerAddressHelp" />
-              <small id="roomsPerAddressHelp">Berapa ruang boleh dibuat satu alamat internet dalam 10 menit. <span data-usage="roomsPerAddress"></span></small>
-            </div>
-          </fieldset>
-          <fieldset class="card">
-            <legend>Jatah harian semua orang</legend>
-            <p class="note">Kalau habis, pengunjung diputus sampai 07.00 WIB. Menaikkan jatah langsung berlaku.</p>
-            <div class="field">
-              <label for="connectionsPerDay">Koneksi per hari</label>
-              <input type="number" inputmode="numeric" id="connectionsPerDay" required aria-describedby="connectionsPerDayHelp" />
-              <small id="connectionsPerDayHelp">Satu koneksi terpakai tiap orang masuk ruang atau tersambung ulang. <span data-usage="connectionsPerDay"></span></small>
-            </div>
-            <div class="field">
-              <label for="messagesPerDay">Pesan per hari</label>
-              <input type="number" inputmode="numeric" id="messagesPerDay" required aria-describedby="messagesPerDayHelp" />
-              <small id="messagesPerDayHelp">Bukan cuma chat: halaman yang terbuka mengirim sekitar 300 pesan kecil per jam. <span data-usage="messagesPerDay"></span></small>
-            </div>
-          </fieldset>
-          <fieldset class="card">
-            <legend>Jatah harian per alamat</legend>
-            <p class="note">Supaya satu orang tidak menghabiskan semuanya. Naikkan kalau banyak teman memakai wifi yang sama.</p>
-            <div class="field">
-              <label for="connectionsPerAddress">Koneksi per alamat</label>
-              <input type="number" inputmode="numeric" id="connectionsPerAddress" required aria-describedby="connectionsPerAddressHelp" />
-              <small id="connectionsPerAddressHelp">Berapa kali satu alamat internet boleh tersambung. <span data-usage="connectionsPerAddress"></span></small>
-            </div>
-            <div class="field">
-              <label for="messagesPerAddress">Pesan per alamat</label>
-              <input type="number" inputmode="numeric" id="messagesPerAddress" required aria-describedby="messagesPerAddressHelp" />
-              <small id="messagesPerAddressHelp">Berapa pesan boleh dikirim satu alamat internet. <span data-usage="messagesPerAddress"></span></small>
-            </div>
-          </fieldset>
-          <div id="saveBar" hidden>
-            <p id="saved" role="status"></p>
-            <button type="button" class="secondary" id="undo">Batalkan</button>
-            <button class="primary" id="save">Simpan</button>
+      <form id="config" aria-labelledby="configTitle">
+        <div class="title"><h2 id="configTitle"><svg class="lucide lucide-settings" aria-hidden="true"><use href="#i-settings" /></svg>Pengaturan</h2></div>
+        <fieldset class="card">
+          <legend>Fitur di semua ruang</legend>
+          <div class="field">
+            <svg class="lucide lucide-plus" aria-hidden="true"><use href="#i-plus" /></svg>
+            <label for="open">Terima ruang baru</label>
+            <input type="checkbox" role="switch" id="open" aria-describedby="openHelp" />
+            <small id="openHelp">Ruang yang sudah ada tetap jalan.</small>
           </div>
-        </form>
-      </div>
+          <div class="field">
+            <svg class="lucide lucide-messageSquare" aria-hidden="true"><use href="#i-messageSquare" /></svg>
+            <label for="chat">Chat</label>
+            <input type="checkbox" role="switch" id="chat" aria-describedby="chatHelp" />
+            <small id="chatHelp">Izinkan semua orang kirim pesan.</small>
+          </div>
+          <div class="field">
+            <svg class="lucide lucide-booth" aria-hidden="true"><use href="#i-booth" /></svg>
+            <label for="booth">Photo booth</label>
+            <input type="checkbox" role="switch" id="booth" aria-describedby="boothHelp" />
+            <small id="boothHelp">Izinkan foto bareng.</small>
+          </div>
+          <div class="field">
+            <svg class="lucide lucide-monitorUp" aria-hidden="true"><use href="#i-monitorUp" /></svg>
+            <label for="share">Berbagi layar</label>
+            <input type="checkbox" role="switch" id="share" aria-describedby="shareHelp" />
+            <small id="shareHelp">Kalau dimatikan, berbagi layar langsung berhenti.</small>
+          </div>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Batas ruang</legend>
+          <div class="field">
+            <label for="maxRooms">Ruang sekaligus</label>
+            <input type="number" inputmode="numeric" id="maxRooms" required aria-describedby="maxRoomsHelp" />
+            <small id="maxRoomsHelp"><span data-usage="maxRooms"></span></small>
+          </div>
+          <div class="field">
+            <label for="maxUsers">Orang per ruang</label>
+            <input type="number" inputmode="numeric" id="maxUsers" required aria-describedby="maxUsersHelp" />
+            <small id="maxUsersHelp">Yang sudah masuk tetap di dalam. <span data-usage="maxUsers"></span></small>
+          </div>
+          <div class="field">
+            <label for="roomsPerAddress">Ruang baru per IP</label>
+            <input type="number" inputmode="numeric" id="roomsPerAddress" required aria-describedby="roomsPerAddressHelp" />
+            <small id="roomsPerAddressHelp">Dihitung tiap 10 menit per alamat IP. <span data-usage="roomsPerAddress"></span></small>
+          </div>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Kuota harian bersama</legend>
+          <p class="note">Kalau habis, akses berhenti sampai 07.00 WIB atau sampai kamu naikkan batasnya.</p>
+          <div class="field">
+            <label for="connectionsPerDay">Koneksi per hari</label>
+            <input type="number" inputmode="numeric" id="connectionsPerDay" required aria-describedby="connectionsPerDayHelp" />
+            <small id="connectionsPerDayHelp">Termasuk yang nyambung lagi. <span data-usage="connectionsPerDay"></span></small>
+          </div>
+          <div class="field">
+            <label for="messagesPerDay">Pesan per hari</label>
+            <input type="number" inputmode="numeric" id="messagesPerDay" required aria-describedby="messagesPerDayHelp" />
+            <small id="messagesPerDayHelp">Termasuk sekitar 300 pesan otomatis per jam dari tiap halaman yang terbuka. <span data-usage="messagesPerDay"></span></small>
+          </div>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Kuota harian per IP</legend>
+          <p class="note">Naikkan kalau banyak teman pakai Wi-Fi yang sama.</p>
+          <div class="field">
+            <label for="connectionsPerAddress">Koneksi per IP</label>
+            <input type="number" inputmode="numeric" id="connectionsPerAddress" required aria-describedby="connectionsPerAddressHelp" />
+            <small id="connectionsPerAddressHelp"><span data-usage="connectionsPerAddress"></span></small>
+          </div>
+          <div class="field">
+            <label for="messagesPerAddress">Pesan per IP</label>
+            <input type="number" inputmode="numeric" id="messagesPerAddress" required aria-describedby="messagesPerAddressHelp" />
+            <small id="messagesPerAddressHelp"><span data-usage="messagesPerAddress"></span></small>
+          </div>
+        </fieldset>
+        <div id="saveBar" hidden>
+          <p id="saved" role="status"></p>
+          <button type="button" class="secondary" id="undo">Batalkan</button>
+          <button class="primary" id="save">Simpan</button>
+        </div>
+      </form>
     </main>
 
     <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
