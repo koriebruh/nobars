@@ -30,7 +30,7 @@ body.landing {
   --mint-paper: #d3f5e7;
   --night-paper: #2b1650;
   --h2: clamp(28px, 3vw, 38px);
-  --plan: 76px; /* one row of Jadwalku */
+  --plan: 75px; /* one row of Jadwalku */
   --side: max(20px, (100% - 1120px) / 2);
   min-height: 100dvh;
   overflow: clip;
@@ -1028,8 +1028,8 @@ body.landing {
     overflow: hidden;
   }
   .sample .blob {
-    width: 100%;
-    left: 0;
+    width: 112%;
+    left: -6%;
   }
 }
 /* phone on its side: the form beside the title, or it is a whole screen down */
@@ -1045,7 +1045,7 @@ body.landing {
 }
 @media (max-width: 560px) {
   #lobby {
-    --plan: 121px;
+    --plan: 116px;
   }
   #lobby h1 {
     font-size: 36px;
@@ -1061,10 +1061,17 @@ body.landing {
   }
   #lobby #makeRoom .secondary {
     padding: 8px;
+    gap: 6px;
+    font-size: 15px;
+    white-space: nowrap;
   }
   .features {
     grid-template-columns: 1fr;
     gap: 18px;
+  }
+  /* the buttons always under the words, so that --plan is right */
+  #plans li div {
+    flex-basis: 100%;
   }
   #plans li button {
     flex: 1;
