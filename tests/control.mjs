@@ -189,3 +189,23 @@ test('the shared browser belongs to the planner after a takeover', (t) => {
   t.mock.timers.tick(31000)
   assert.ok(stopped > 0)
 })
+
+test('the log says who came and went, without the room key or a token', () => {
+  const lines = []
+  const rooms = createRooms({ frames: {}, iceServers: [], speeds: [1], creator: () => true, limits: { users: 4, rooms: 8 }, log: (l) => lines.push(l) })
+  const key = 'a'.repeat(32)
+  const enter = (token, create) => {
+    const on = {}
+    const s = { readyState: 1, bufferedAmount: 0, device: 'Android', send() {}, close() {}, terminate() {}, on: (e, f) => (on[e] = f), once: (e, f) => (on[e] = f) }
+    rooms.accept(s)
+    on.message(JSON.stringify({ type: 'auth', room: key, create, token }))
+    return s
+  }
+  const first = enter('b'.repeat(32), true)
+  enter('c'.repeat(32), false).leave()
+  first.leave()
+  rooms.drop(key) // its timer would keep this process alive
+  assert.deepEqual(lines.map((l) => [l.what, l.here, l.device]), [['in', 1, 'Android'], ['in', 2, 'Android'], ['out', 1, 'Android'], ['out', 0, 'Android']])
+  assert.equal(new Set(lines.map((l) => l.room)).size, 1)
+  assert.doesNotMatch(JSON.stringify(lines), /a{8}|b{8}|c{8}/)
+})

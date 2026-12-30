@@ -56,6 +56,8 @@ function turnAway(code, headers) {
   server.close(code)
   return new Response(null, { status: 101, webSocket: client, headers })
 }
+// the kind of device only, for the log
+const device = (request) => /Android|iPhone|iPad|Windows|Macintosh|Linux/.exec(request.headers.get('User-Agent') || '')?.[0] || 'other'
 // an IPv6 subscriber holds a whole /64, so that is what counts as one address
 function addressKey(ip) {
   if (!ip.includes(':')) return ip
@@ -196,6 +198,8 @@ export class Hub {
       // rooms survive a restart of this object, so an invite link keeps working
       onRoom: (key, room) => this.ctx.storage.put('room:' + key, room),
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
+      // readable with `npx wrangler tail` and in the dashboard: why did two people not meet?
+      log: (entry) => console.log(JSON.stringify(entry)),
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
     const kept = []
@@ -227,14 +231,14 @@ export class Hub {
   async fetch(request) {
     const { pathname } = new URL(request.url)
     if (++this.today().requests % 500 === 0) this.save()
-    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request))
+    return pathname.startsWith('/admin/') ? this.admin(request, pathname) : this.join(address(request), device(request))
   }
   // Durable Object requests used today, as Cloudflare counts them
   spent() {
     const usage = this.today()
     return usage.requests + Math.ceil(usage.messages / 20)
   }
-  join(ip) {
+  join(ip, device) {
     const usage = this.today(),
       config = this.config
     // an address is remembered only once let in, so refused strangers cannot grow the stored map
@@ -280,6 +284,7 @@ export class Hub {
         }
       },
     )
+    socket.device = device
     this.sockets.add(socket)
     // there is no protocol ping here: a page sends one every 12 seconds, or once a minute when hidden
     this.reaper ||= setInterval(() => {
