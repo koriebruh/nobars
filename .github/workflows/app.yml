@@ -30,4 +30,5 @@ jobs:
         with: { name: app }
       # unpacked the way the page says
       - run: tar -xf dist/nobars-windows-x64.zip
-      - run: node selfhost/test-windows.mjs nobars.exe
+      # the label "tunnel" on a pull request also opens the internet link for a moment
+      - run: node selfhost/test-windows.mjs nobars.exe ${{ contains(github.event.pull_request.labels.*.name, 'tunnel') && '--tunnel' || '' }}

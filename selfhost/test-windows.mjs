@@ -1,4 +1,5 @@
-// Checks the built app on Windows, without a tunnel: node selfhost/test-windows.mjs (GitHub runs it, see .github)
+// Checks the built app on Windows: node selfhost/test-windows.mjs nobars.exe (GitHub runs it, see .github)
+// With --tunnel after it, it opens the real internet link for a moment, and checks that nothing of it stays behind.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -83,4 +84,37 @@ try {
   console.log('ok --stop, a crash, and starting again')
 } finally {
   app.kill()
+}
+
+if (process.argv.includes('--tunnel')) {
+  const tunnels = () => (spawnSync('tasklist', ['/FI', 'IMAGENAME eq cloudflared*'], { encoding: 'utf8' }).stdout.match(/cloudflared/gi) || []).length
+  const until = async (check, what, seconds) => {
+    for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((done) => setTimeout(done, 500))) if (await check()) return
+    assert.fail(what)
+  }
+  const share = async () => {
+    const child = spawn(bin, [], { env, stdio: ['ignore', 'pipe', 'inherit'] })
+    let out = ''
+    for await (const text of child.stdout.setEncoding('utf8').iterator({ destroyOnReturn: false })) if ((out += text).includes('Ctrl+C')) break
+    const origin = out.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0]
+    assert.ok(origin, 'no address') // never print what the app says here: it holds the host key
+    return { child, origin }
+  }
+  assert.equal(tunnels(), 0)
+  for (const how of ['--stop', 'crash']) {
+    const { child, origin } = await share()
+    try {
+      await until(() => fetch(origin).then(async (r) => r.ok && (await r.text()).includes('id="createRoom"'), () => false), 'the internet link does not open', 90)
+      has(run('--status'), 0, /BERJALAN/)
+      assert.ok(tunnels() > 0)
+      const dead = once(child, 'exit')
+      if (how === 'crash') child.kill()
+      else has(run('--stop'), 0, /sudah dimatikan/)
+      await dead
+      await until(() => tunnels() === 0, how + ': cloudflared stays behind', 10)
+      console.log('ok the internet link opens, and is gone after', how)
+    } finally {
+      child.kill()
+    }
+  }
 }
