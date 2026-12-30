@@ -137,7 +137,7 @@ Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The 
 
 ### Single-file app
 
-The app also comes as one downloadable Linux x86_64 binary that needs no Node.js or Vercel account: see [selfhost/README.md](selfhost/README.md).
+The app also comes as one downloadable Linux x86_64 binary that needs no Node.js or Vercel account: see [selfhost/README.md](selfhost/README.md). Visitors of the site find the download and the steps at `/server`, and `./nobars --status` says whether it is running.
 
 ## 🎮 Using the room
 
@@ -332,6 +332,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `rooms.mjs` | rooms, roles, message validation |
 | `cloudflare/`, `wrangler.toml` | free demo server |
 | `public/admin.*` | admin page of the demo server |
+| `public/server.*` | `/server`, how to download and run the single-file app |
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
@@ -367,6 +368,7 @@ npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:decorate      # photo booth: stickers, pen and text on the card
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
+npm run test:server        # /server, the download page
 npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
 npm run test:games        # Main bareng
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Unduh Nobar's untuk Linux dan jalankan ruang nonton bareng dari komputermu sendiri, lengkap dengan browser bersama." />
+    <title>Server sendiri — Nobar's</title>
+    <link rel="preload" href="/text.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme.js"></script>
+    <script src="/server.js" defer></script>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/server.css" />
+  </head>
+  <body class="serverPage">
+    <!-- the drawn pieces of the home page, and the two icons of icons.js that this page uses -->
+    <svg hidden>
+      <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(0 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(45 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(90 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(135 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(180 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(225 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(270 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><g transform="rotate(315 12 12)"><path d="M12 1.5V3" fill="none" stroke-width="2.35"/></g><circle cx="12" cy="12" r="6.4" fill="var(--i-honey,#ffcd87)" stroke="currentColor"/><g transform="translate(12 11.5) scale(0.98)"><path d="M-3.2 -.5v.7M3.2 -.5v.7" fill="none" stroke-width="1.85" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g></g></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2A10 10 0 1 0 22 14Q10 16 11 2Z" fill="var(--i-fill,#c9b8ff)"/><g transform="translate(10 15) scale(0.9)"><path d="M-4 0q1 1.3 2 0M2 0q1 1.3 2 0" fill="none" stroke-width="1.25" stroke="var(--i-ink,#31194e)"/><path d="M-1.25 1q1.25 1.8 2.5 0" fill="none" stroke-width="1.15" stroke="var(--i-ink,#31194e)"/><path d="M-4.5 1.8h1M3.5 1.8h1" fill="none" stroke-width="1.45" stroke="var(--i-pop,#ff8fb1)"/></g><g transform="translate(18 6) scale(0.8)"><path d="M0 -4Q.5 -.6 4 0Q.6 .5 0 4Q-.5 .6 -4 0Q-.6 -.5 0 -4" fill="var(--i-honey,#ffcd87)" stroke-width="1" stroke="var(--i-honey,#ffcd87)"/></g></g></symbol>
+      <symbol id="c-blobA" viewBox="0 0 200 200"><path d="M183 80C187 84 191 90 191 96C192 101 189 108 184 112C179 116 164 114 162 119C161 125 173 136 175 143C176 150 174 157 170 161C167 165 160 169 153 168C147 167 132 151 130 154C127 156 139 175 138 182C137 188 129 193 124 194C118 196 110 195 105 190C100 185 99 164 93 164C88 163 79 185 72 189C66 193 58 192 53 189C48 186 42 180 41 173C41 166 53 150 50 145C47 139 31 142 25 139C19 136 14 131 13 126C11 121 13 114 16 108C19 103 31 99 31 96C30 93 16 94 13 90C9 86 8 78 10 72C11 67 17 62 22 59C28 56 39 61 42 56C45 52 40 38 41 32C43 25 47 19 52 16C57 14 65 13 70 15C76 18 84 32 88 31C91 30 88 15 92 10C96 6 104 3 110 4C115 4 122 8 125 14C129 20 126 34 130 38C133 42 141 38 146 39C151 40 157 41 161 45C164 48 164 55 165 60C166 65 163 70 166 73C169 76 179 76 183 80Z" /></symbol>
+      <symbol id="c-blobB" viewBox="0 0 200 200"><path d="M184 77C190 82 194 93 193 101C193 109 189 120 183 126C177 131 163 129 158 135C154 142 161 156 158 164C155 172 148 180 141 184C133 187 122 188 114 186C107 183 99 170 95 170C90 169 91 179 86 181C80 182 68 183 61 179C54 176 48 168 44 161C41 154 47 146 41 139C36 133 19 130 12 123C6 116 2 106 3 97C3 89 6 77 14 72C21 67 43 72 48 68C52 63 41 52 43 45C44 39 51 30 57 27C63 23 73 22 80 23C87 24 93 33 99 34C105 34 111 28 118 27C125 27 134 27 140 31C146 34 152 42 154 49C156 55 149 64 154 69C159 74 177 71 184 77Z" /></symbol>
+      <symbol id="c-spark" viewBox="0 0 40 40"><path d="M20 2Q22 18 38 20 22 22 20 38 18 22 2 20 18 18 20 2Z" /></symbol>
+      <symbol id="c-arrow" viewBox="0 0 90 60"><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M4 10Q22 2 32 14T22 28Q14 22 28 16 58 10 78 46M62 44Q72 45 79 48 81 38 83 30" /></symbol>
+      <symbol id="c-squiggle" viewBox="0 0 200 20"><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M4 13Q18 1 31 11T58 11 85 11 112 11 139 11 166 11 196 8" /></symbol>
+    </svg>
+    <header>
+      <a class="brandMark" href="/" aria-label="Nobar's, ke beranda"><svg aria-hidden="true" width="39" height="38" viewBox="0 0 40 38"><path fill="#9e87ff" d="M2 10Q2 2 9 5L28 15Q34 19 28 23L9 33Q2 36 2 28Z" /><path fill="#7152fc" d="M13 8Q13 1 20 5L36 15Q42 19 36 23L20 33Q13 37 13 30Z" /><path fill="white" d="M13 12L24 18Q26 19 24 20L13 26Z" /></svg><span class="wordmark" aria-hidden="true"><b style="--c:#ff6f91;--r:-8deg;--d:0.00s">N</b><b style="--c:#ffc75f;--r:5deg;--d:0.12s">o</b><b style="--c:#6fe3c1;--r:-4deg;--d:0.24s">b</b><b style="--c:#a58bff;--r:6deg;--d:0.36s">a</b><b style="--c:#ff8a5c;--r:-6deg;--d:0.48s">r</b><b style="--c:#ff6f91;--r:12deg;--d:0.60s">'</b><b style="--c:#ffc75f;--r:-4deg;--d:0.72s">s</b></span></a>
+      <button type="button" class="themeToggle"><svg class="lucide lucide-sun" aria-hidden="true"><use href="#i-sun" /></svg><svg class="lucide lucide-moon" aria-hidden="true"><use href="#i-moon" /></svg></button>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div>
+          <h1>Nonton dari komputermu sendiri</h1>
+          <svg class="squiggle" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><use href="#c-squiggle" /></svg>
+          <p>Satu berkas, gratis, tanpa daftar akun. Ruangnya jalan di komputermu, temanmu cukup buka link.</p>
+          <!-- the only place with the address of the download, next to the command in step 1 below -->
+          <a class="primary" id="download" href="https://github.com/koriebruh/nobars-app/releases/latest/download/nobars-linux-x64.tar.gz">Unduh untuk Linux</a>
+          <p class="small">Versi 1.1.0, unduhan 52 MB, Linux x86_64. <strong>Windows dan macOS belum ada versinya.</strong></p>
+        </div>
+        <div class="art" aria-hidden="true">
+          <svg class="blob sun" viewBox="0 0 200 200"><use href="#c-blobA" /></svg>
+          <svg class="blob pink" viewBox="0 0 200 200"><use href="#c-blobB" /></svg>
+          <img class="screen" src="/home/icon-layar.webp" alt="" width="256" height="256" />
+          <img class="cat" src="/home/sticker-kucing.webp" alt="" width="480" height="480" />
+          <p class="scrap">Bioskopnya di rumahmu!</p>
+          <svg class="arrow" viewBox="0 0 90 60"><use href="#c-arrow" /></svg>
+          <svg class="spark" viewBox="0 0 40 40"><use href="#c-spark" /></svg>
+        </div>
+      </section>
+
+      <section class="torn sheet">
+        <h2>Dapat apa aja</h2>
+        <ul class="gains">
+          <li><img src="/home/icon-layar.webp" alt="" width="256" height="256" loading="lazy" /><h3>Browser bersama</h3><p>Buka situs bareng di satu Firefox dan gantian pegang kontrol. Server gratis di situs ini nggak punya. Perlu Docker.</p></li>
+          <li><img src="/home/icon-nonton.webp" alt="" width="256" height="256" loading="lazy" /><h3>Cari YouTube</h3><p>Cari videonya langsung dari ruang, nggak perlu tempel link.</p></li>
+          <li><img src="/home/icon-booth.webp" alt="" width="256" height="256" loading="lazy" /><h3>Yang lain tetap ada</h3><p>Photo booth, main bareng, kamera, chat, dan berbagi layar.</p></li>
+        </ul>
+        <h2>Yang kamu butuhkan</h2>
+        <ul class="needs">
+          <li><strong>Linux 64-bit (x86_64)</strong>, misalnya Ubuntu, Fedora, Debian, atau Mint. Alpine dan ARM belum bisa.</li>
+          <li><strong>Sekitar 170 MB di disk:</strong> 130 MB aplikasinya, plus 39 MB cloudflared yang diunduh otomatis sekali saja.</li>
+          <li><strong>Komputer yang tetap nyala</strong> dan tersambung internet selama kalian nonton.</li>
+          <li><strong>Docker</strong>, cuma kalau mau browser bersama. Tambah sekitar 2 GB di disk.</li>
+        </ul>
+      </section>
+
+      <section class="torn mint">
+        <h2>Cara menjalankan</h2>
+        <p>Buka terminal, lalu salin satu-satu.</p>
+        <ol class="steps">
+          <li><h3>Unduh</h3><div class="cmd"><pre><code>curl -fLO https://github.com/koriebruh/nobars-app/releases/latest/download/nobars-linux-x64.tar.gz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Sudah unduh lewat tombol di atas? Buka terminal di folder unduhanmu, lanjut ke langkah 2.</p></li>
+          <li><h3>Buka bungkusnya</h3><div class="cmd"><pre><code>tar xzf nobars-linux-x64.tar.gz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></li>
+          <li><h3>Jalankan</h3><div class="cmd"><pre><code>./nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Pertama kali agak lama, karena cloudflared diunduh dulu.</p></li>
+        </ol>
+        <figure class="term"><figcaption>Kalau berhasil, terminalmu jadi begini</figcaption><pre tabindex="0">Nobar's 1.1.0
+Membuka tunnel Cloudflare...
+Browser bersama: AKTIF (Firefox di Docker).
+
+Link host, RAHASIA, buka sendiri:
+
+  https://nama-tunnel-kamu.trycloudflare.com/#host=KUNCI-RAHASIA
+
+Atau lewat https://nobars.vercel.app (pilih salah satu, sama rahasianya):
+
+  https://nobars.vercel.app/#host=KUNCI-RAHASIA&amp;server=nama-tunnel-kamu
+
+Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.
+Matikan dengan Ctrl+C.</pre></figure>
+        <p>Buka salah satu link host di browser, klik <strong>Buat ruang</strong>, lalu <strong>Undang teman</strong> dan salin link-nya.</p>
+        <div class="secret">
+          <h3>Link host itu rahasia</h3>
+          <p>Siapa pun yang punya bisa membuat ruang di komputermu. Jangan dikirim ke siapa-siapa, termasuk lewat screenshot terminal. <strong>Buat teman, cuma link dari tombol Undang teman.</strong></p>
+        </div>
+      </section>
+
+      <section class="torn">
+        <h2>Cek sudah jalan atau belum</h2>
+        <p>Buka terminal lain di folder yang sama:</p>
+        <div class="cmd"><pre><code>./nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div>
+        <div class="pair">
+          <figure class="term"><figcaption>Jalan</figcaption><pre tabindex="0">Nobar's 1.1.0 BERJALAN di port 3200, sejak 30 Desember 2026 pukul 20.25.
+Alamat internet: bisa dibuka (https://nama-tunnel-kamu.trycloudflare.com)
+Browser bersama: siap
+Ruang: 1, orang di dalamnya: 2</pre></figure>
+          <figure class="term"><figcaption>Belum jalan</figcaption><pre tabindex="0">Nobar's TIDAK berjalan di port 3200.
+Jalankan: ./nobars
+Kalau kamu memakai port lain, cek dengan: PORT=3300 ./nobars --status</pre></figure>
+        </div>
+        <p>Kalau ada yang nggak beres, di situ juga ditulis harus ngapain.</p>
+      </section>
+
+      <section class="torn sheet">
+        <h2>Matikan, atau biarkan jalan</h2>
+        <div class="pair">
+          <div>
+            <h3>Matikan</h3>
+            <p>Tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di terminalnya, atau tutup terminalnya. Ruang, tunnel, dan browser bersama ikut mati. Tiap kali dijalankan lagi, link-nya baru.</p>
+          </div>
+          <div>
+            <h3>Tetap jalan walau terminal ditutup</h3>
+            <p>Jalankan dari folder nobars dengan ini. <code>nohup</code> nggak cukup.</p>
+            <div class="cmd"><pre><code>systemd-run --user --collect --unit=nobars "$PWD/nobars"</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div>
+            <p>Lihat link host-nya:</p>
+            <div class="cmd"><pre><code>journalctl --user -u nobars -o cat -n 20</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div>
+            <p>Matikan:</p>
+            <div class="cmd"><pre><code>systemctl --user stop nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div>
+            <p class="small"><strong>Catatan ini berisi link host, jadi sama rahasianya.</strong> Pakai yang paling bawah, yang lama sudah nggak berlaku. Di kebanyakan komputer, Nobar's tetap mati kalau kamu logout.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="torn violet">
+        <h2>Tambah browser bersama</h2>
+        <p>Nggak wajib. Pasang Docker dulu, pastikan perintah <code>docker</code> bisa dipakai tanpa <code>sudo</code>, lalu jalankan sekali:</p>
+        <div class="cmd"><pre><code>./nobars --setup-browser</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div>
+        <p>Tunggu beberapa menit, lalu jalankan ulang <code>./nobars</code>. Ulangi juga setelah ganti ke versi baru.</p>
+      </section>
+
+      <section class="torn">
+        <h2>Kalau ada masalah</h2>
+        <details><summary>Port 3200 sedang dipakai</summary><div><p>Mungkin Nobar's sudah jalan, cek dengan <code>./nobars --status</code>. Kalau dipakai program lain, ganti port-nya:</p><div class="cmd"><pre><code>PORT=3300 ./nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
+        <details><summary>Link-nya nggak bisa dibuka</summary><div><p>Tunggu sebentar lalu coba lagi. Jaringan kantor dan kampus sering memblokir port 7844 yang dipakai tunnel, coba pakai internet lain.</p></div></details>
+        <details><summary>Tiba-tiba mati sendiri</summary><div><p>Tunnel gratis dari Cloudflare kadang putus, dan Nobar's ikut berhenti. Jalankan lagi, lalu kirim undangan yang baru.</p></div></details>
+        <details><summary>Browser bersama: MATI</summary><div><p>Pastikan Docker aktif dan <code>docker ps</code> jalan tanpa <code>sudo</code>, ulangi <code>./nobars --setup-browser</code>, lalu jalankan ulang.</p></div></details>
+        <details><summary>Kamera atau berbagi layar nggak nyambung</summary><div><p>Beberapa jaringan, terutama data seluler, menghalangi sambungan langsung antar kalian. Coba salah satu pindah ke Wi-Fi.</p></div></details>
+        <details><summary>Permission denied</summary><div><p>Izinkan berkasnya dijalankan, lalu coba lagi:</p><div class="cmd"><pre><code>chmod +x nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
+        <details><summary>Mau hapus</summary><div><p>Hapus berkas <code>nobars</code> dan folder <code>~/.cache/nobars</code>. Pernah pasang browser bersama? Hapus juga image-nya:</p><div class="cmd"><pre><code>docker rmi nobar-gecko:local</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
+        <p><a href="/">Kembali ke beranda</a></p>
+      </section>
+    </main>
+  </body>
+</html>
