@@ -200,10 +200,15 @@ export class Hub {
       // rooms survive a restart of this object, so an invite link keeps working
       onRoom: (key, room) => this.ctx.storage.put('room:' + key, room),
       onDrop: (key) => this.ctx.storage.delete('room:' + key),
+<<<<<<< HEAD
       // for the admin page: why did two people not meet? Kept in memory, written along with the usage.
       log: (entry) => {
         this.journal = [...this.journal, { at: Date.now(), ...entry }].slice(-60)
       },
+=======
+      // readable with `npx wrangler tail` and in the dashboard: why did two people not meet?
+      log: (entry) => console.log(JSON.stringify(entry)),
+>>>>>>> feat/seni
     })
     const saved = [...(await this.ctx.storage.list({ prefix: 'room:' }))].sort((a, b) => b[1].at - a[1].at)
     const kept = []
