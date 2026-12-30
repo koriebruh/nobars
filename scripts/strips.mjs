@@ -26,17 +26,18 @@ const shots = {
   cat: [pink, pose('08')],
   shock: [pink, pose('09')],
   friends: [yellow, pose('10')],
-  bucket: [violet, 'home/hero.webp', '300x290+505+370'],
+  bunny: [violet, 'home/hero.webp', '330x290+530+190'],
   glasses: [mint, 'home/hero.webp', '300x230+235+250'],
-  paws: [yellow, 'home/hero.webp', '330x190+485+520'],
 }
+// Every hole shows a face, and what hangs side by side or follows below is another pose. The photos hang
+// between cinta and laut, singa and taman, roti and pesta; on a phone between cinta and pesta only.
 const strips = {
-  'cinta-4': ['look', 'wave', 'laugh', 'heart'],
-  'laut-4': ['popcorn', 'squeeze', 'oops', 'cat'],
-  'singa-4': ['cat', 'glasses', 'heart', 'paws'],
-  'roti-3': ['bucket', 'popcorn', 'oops'],
-  'taman-3': ['friends', 'shock', 'squeeze'],
-  'pesta-4': ['laugh', 'cat', 'friends', 'wave'],
+  'cinta-4': ['look', 'popcorn', 'wave', 'squeeze'],
+  'laut-4': ['oops', 'laugh', 'glasses', 'shock'],
+  'singa-4': ['cat', 'heart', 'popcorn', 'wave'],
+  'roti-3': ['popcorn', 'cat', 'laugh'],
+  'taman-3': ['shock', 'squeeze', 'bunny'],
+  'pesta-4': ['wave', 'oops', 'squeeze', 'shock'],
 }
 const photos = ['cat', 'heart', 'friends']
 
