@@ -287,6 +287,9 @@ body.serverPage {
 .steps .small {
   margin-top: 8px;
 }
+.steps h2 + div > p:first-child {
+  margin-top: 6px;
+}
 details :is(.term, .needs) + *,
 details .cmd + p,
 details p + .term {

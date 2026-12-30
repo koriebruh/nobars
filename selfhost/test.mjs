@@ -262,9 +262,11 @@ try {
   assert.equal(execFileSync('unzip', ['-Z1', dist + zipped], { encoding: 'utf8' }), 'nobars.exe\n')
   const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
   const offer = readFileSync(new URL('public/server.html', root), 'utf8')
-  const [, shown, megabytes] = offer.match(/Versi ([\d.]+), unduhan (\d+) MB/)
-  assert.equal(shown, version, 'the version on /server')
-  assert.ok(Math.abs(megabytes - statSync(dist + packed).size / 1e6) < 2, 'the size on /server')
+  const offers = [...offer.matchAll(/Versi ([\d.]+), unduhan (\d+) MB/g)]
+  for (const [n, name] of [zipped, packed].entries()) {
+    assert.equal(offers[n][1], version, 'the version on /server')
+    assert.ok(Math.abs(offers[n][2] - statSync(dist + name).size / 1e6) < 2, 'the size on /server: ' + name)
+  }
 
   const second = spawn(bin, ['--local'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
   const complaint = second.stderr.setEncoding('utf8').toArray()
