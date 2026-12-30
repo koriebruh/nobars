@@ -379,3 +379,20 @@ test('only the relay with our key may say which visitor it passes on', async () 
   assert.deepEqual(await counted(said, undefined), ['10.0.0.1'])
   assert.deepEqual(await counted({ 'X-Relay-Key': 'relay' }, 'relay'), ['10.0.0.1'])
 })
+
+test('a visitor whose line breaks while they are let in does not stay as a ghost', async () => {
+  const { object } = await hub()
+  const room = hex(77)
+  const arrive = async (n, extra) => {
+    await object.fetch(from('10.0.0.' + n))
+    const socket = last
+    if (extra.dead)
+      socket.send = () => {
+        throw Error('gone')
+      }
+    socket.hear({ type: 'auth', room, token: hex(n), ...extra })
+  }
+  await arrive(1, { create: true })
+  await arrive(2, { dead: true })
+  assert.equal(object.hub.rooms.get(room).members.size, 1)
+})

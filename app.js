@@ -478,9 +478,40 @@ const player = $('#player'),
   movie = $('#movie'),
   screen = $('#screen'),
   timeline = $('#timeline')
-const {
-  instance: { exports: sync },
-} = await WebAssembly.instantiateStreaming(fetch('sync.wasm'))
+// Without the server the room looks just like an empty one, so it has to say what is going on.
+let offline
+function online(yes) {
+  document.body.classList.toggle('offline', !yes && !host)
+  if (yes) {
+    clearTimeout(offline)
+    offline = null
+    $('#offline').replaceChildren()
+    return
+  }
+  if (host || offline) return // the page in front of a planned room says it itself
+  $('#offline').innerHTML = '<strong>Menyambung ke ruang…</strong>'
+  offline = setTimeout(() => {
+    $('#offline').innerHTML =
+      '<strong>Belum tersambung ke ruang</strong><p>Makanya temanmu nggak kelihatan. Kami terus coba menyambung.</p><p>Kalau lama, ganti internetmu: dari Wi-Fi ke data seluler, atau sebaliknya. Matikan juga VPN dan pemblokir iklan.</p>'
+  }, 9000)
+}
+online(false)
+// Nothing works before this file is here. On a bad connection it is asked for again, or the page would hang without a word.
+async function loadSync() {
+  for (;;) {
+    const slow = new AbortController(),
+      timer = setTimeout(() => slow.abort(), 10000)
+    try {
+      return (await WebAssembly.instantiateStreaming(fetch('sync.wasm', { signal: slow.signal }))).instance.exports
+    } catch (error) {
+      console.warn('sync.wasm', error)
+      await new Promise((done) => setTimeout(done, 2000))
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+const sync = await loadSync()
 let yt,
   ytReady = false,
   src = null,
@@ -1126,23 +1157,6 @@ function seat(id) {
   } catch {
     return (spare ??= randomId()) // a full storage: the seat lasts as long as this page
   }
-}
-// Without the server the room looks just like an empty one, so it has to say what is wrong.
-let offline
-function online(yes) {
-  if (yes) {
-    clearTimeout(offline)
-    offline = null
-    document.body.classList.remove('offline')
-    $('#offline').replaceChildren()
-    return
-  }
-  if (host) return // the page in front of a planned room says it itself
-  offline ??= setTimeout(() => {
-    document.body.classList.add('offline')
-    $('#offline').innerHTML =
-      '<strong>Belum tersambung ke ruang</strong><p>Makanya temanmu nggak kelihatan. Kami terus coba menyambung.</p><p>Kalau lama, ganti internetmu: dari Wi-Fi ke data seluler, atau sebaliknya. Matikan juga VPN dan pemblokir iklan.</p>'
-  }, 9000)
 }
 function connect() {
   if (done) return

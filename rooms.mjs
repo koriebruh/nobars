@@ -603,6 +603,8 @@ function join(s, key, token, proven) {
         room.timer = setTimeout(() => drop(key), 29 * 60000)
       }, 60000)
   }
+  // gone while it was being let in: nobody was listening for that yet, and it would stay as a ghost
+  if (s.readyState !== 1) s.leave()
 }
 
 // a room kept across a restart of the host process; nobody is in it yet

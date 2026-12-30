@@ -72,6 +72,23 @@ try {
     await page.context().close()
   }
 
+  // a page whose first download fails, in a browser without calls: it says it is connecting, then gets in
+  {
+    const page = await named(await (await browser.newContext({ ...devices['Pixel 7'] })).newPage())
+    await page.addInitScript(() => delete window.RTCPeerConnection)
+    let failed = 0
+    await page.route('**/sync.wasm', (route) => (failed++ < 2 ? route.abort() : route.continue()))
+    const broken = []
+    page.on('pageerror', (e) => broken.push(e.message))
+    await page.goto(maker.url())
+    await page.locator('#offline').getByText('Menyambung ke ruang').waitFor({ timeout: 3000 })
+    await page.waitForSelector('.tile.peer.cut', { timeout: 15000 })
+    assert.equal(failed, 3)
+    assert.deepEqual(broken, [])
+    assert.equal(await page.locator('#offline').isVisible(), false)
+    await page.context().close()
+  }
+
   // a connection that never answers is given up and tried again
   mute = true
   line.cut()
