@@ -424,3 +424,50 @@ details > div {
     width: 100%;
   }
 }
+
+/* Windows or Linux: the choice works without JavaScript, server.js only makes the first guess */
+body:has(#osWindows:checked) .onLinux,
+body:has(#osLinux:checked) .onWindows {
+  display: none;
+}
+.osPick {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 36px;
+  padding: 5px;
+  border: 2px solid #2b1650;
+  border-radius: 16px;
+  background: var(--sheet);
+}
+/* for screen readers */
+.osPick legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.osPick input {
+  position: absolute;
+  opacity: 0;
+}
+.osPick span {
+  display: grid;
+  place-items: center;
+  min-width: 118px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 11px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.osPick input:checked + span {
+  background: var(--sun);
+  color: var(--on-sun);
+}
+.osPick input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

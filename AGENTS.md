@@ -45,7 +45,7 @@ because the server lacks them or its admin switched them off).
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
-- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
+- `selfhost/` single-file app for Linux and Windows (tried on both by `.github/workflows/app.yml`): `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
   (never put the host key or a host link in its note). `public/server.*` is its download page at `/server`, with
   the download address (also in both READMEs) and the version and size of the build.
   `build.mjs` patches `server.mjs` by exact text and fails if that text changes.

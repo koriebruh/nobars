@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS
 const step = (text) => console.log('ok', text)
-const download = 'https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz'
+const linux = 'https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz'
+const windows = 'https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip'
 
 {
   const old = await fetch(base + '/server.html', { redirect: 'manual' })
@@ -15,9 +16,11 @@ const download = 'https://github.com/koriebruh/nobars/releases/latest/download/n
   assert.doesNotMatch(html, /[a-f0-9]{64}/, 'no real key in the examples')
   // the address of the download: the button and the command, always the same
   // straight to the file, never to the repository or a release page; README.md hands out the same
-  assert.deepEqual(html.match(/https:\/\/github\.com\/[^"<\s]+/g), [download, download])
-  assert.ok(readFileSync('README.md', 'utf8').includes(`curl -fL ${download} | tar xz\n`))
-  assert.equal(html.match(/Versi ([\d.]+), unduhan \d+ MB/)[1], JSON.parse(readFileSync('package.json', 'utf8')).version)
+  assert.deepEqual(html.match(/https:\/\/github\.com\/[^"<;\s]+/g), [windows, windows, linux, linux])
+  assert.ok(readFileSync('README.md', 'utf8').includes(`curl -fL ${linux} | tar xz\n`))
+  assert.ok(readFileSync('README.md', 'utf8').includes(`curl.exe -fLO ${windows}; tar -xf nobars-windows-x64.zip\n`))
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+  assert.deepEqual([...html.matchAll(/Versi ([\d.]+), unduhan \d+ MB/g)].map((m) => m[1]), [version, version])
   step('the address, the version and the examples')
 }
 
@@ -60,9 +63,10 @@ try {
   }
 
   for (const [width, height] of [[1440, 900], [1366, 768], [390, 844], [360, 640]])
-    for (const colorScheme of ['light', 'dark']) {
+    for (const [colorScheme, os] of [['light', 'Windows'], ['dark', 'Linux'], ['light', 'Linux'], ['dark', 'Windows']]) {
       const page = await open({ viewport: { width, height }, colorScheme, hasTouch: width < 500 })
-      const at = `${width} ${colorScheme}`
+      const at = `${width} ${colorScheme} ${os}`
+      await page.locator('.osPick').getByText(os).click()
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), colorScheme)
       await page.evaluate(() => {
         for (const d of document.querySelectorAll('details')) d.open = true
@@ -86,7 +90,7 @@ try {
           .map(([text, r]) => `${text} ${r.width}x${r.height}`),
       )
       assert.deepEqual(small, [], at + ': too small to touch')
-      if (shots) await page.screenshot({ path: `${shots}/server-${width}-${colorScheme}.png`, fullPage: true })
+      if (shots) await page.screenshot({ path: `${shots}/server-${os}-${width}-${colorScheme}.png`, fullPage: true })
       await page.context().close()
     }
   step('1440, 1366, 390 and 360 px, light and dark')
@@ -95,19 +99,37 @@ try {
     const page = await open({ permissions: ['clipboard-read', 'clipboard-write'], colorScheme: 'light' })
     // four blocks with one command each, and the rest closed
     assert.deepEqual(await page.locator('.steps h2').allTextContents(), ['Unduh', 'Jalankan', 'Cek lagi aktif atau nggak', 'Matikan'])
-    assert.deepEqual(await page.locator('.steps li').evaluateAll((all) => all.map((li) => [...li.querySelectorAll('pre')].map((p) => p.textContent))), [
-      [`curl -fL ${download} | tar xz`],
+    assert.deepEqual(await page.locator('.steps li').evaluateAll((all) => all.map((li) => [...li.querySelectorAll('pre')].filter((p) => p.checkVisibility()).map((p) => p.textContent))), [
+      [`curl -fL ${linux} | tar xz`],
       ['./nobars'],
       ['./nobars --status'],
       ['./nobars --stop'],
     ])
     assert.equal(await page.locator('details[open]').count(), 0)
     assert.equal(await page.locator('main .cmd:visible, main .term:visible').count(), 4)
+    // the keyboard changes it, and nothing of the other system stays in sight
+    await page.locator('#osLinux').press('ArrowLeft')
+    assert.deepEqual(await page.locator('.steps pre:visible').allTextContents(), [
+      `curl.exe -fLO ${windows}; tar -xf nobars-windows-x64.zip`,
+      '.\\nobars',
+      '.\\nobars --status',
+      '.\\nobars --stop',
+    ])
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)))
+    assert.doesNotMatch(await page.locator('main').innerText(), /\.\/nobars|systemd|chmod/)
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = false)))
+    // a visitor with Windows gets that at once
+    const other = await open({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36' })
+    assert.ok(await other.locator('#downloadWindows').isVisible())
+    assert.equal(await other.locator('#downloadLinux').isVisible(), false)
+    await other.context().close()
+    await page.locator('.osPick').getByText('Linux').click()
     const buttons = await page.locator('.copy').count()
     assert.ok(buttons >= 8)
     for (const d of await page.locator('details').all()) await d.evaluate((el) => (el.open = true))
     for (let i = 0; i < buttons; i++) {
       const button = page.locator('.copy').nth(i)
+      if (!(await button.isVisible())) await page.locator('.osPick').getByText((await button.evaluate((el) => !!el.closest('.onWindows'))) ? 'Windows' : 'Linux').click()
       const text = await button.evaluate((el) => el.parentElement.querySelector('code').textContent)
       await button.click()
       await page.waitForFunction((el) => el.textContent === 'Tersalin', await button.elementHandle())
@@ -116,13 +138,15 @@ try {
     await page.waitForFunction(() => document.querySelector('.copy').textContent === 'Salin')
     // refused: the text is selected instead
     await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(Error('no'))))
-    await page.locator('.copy').nth(1).click()
+    await page.locator('.osPick').getByText('Linux').click()
+    await page.locator('.steps .onLinux .copy').nth(1).click()
     await page.waitForFunction(() => String(getSelection()) === './nobars')
     step('four blocks, the rest closed, copy buttons')
 
     await page.locator('.themeToggle').click()
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
-    assert.equal(await page.locator('#download').getAttribute('href'), download)
+    assert.equal(await page.locator('#downloadLinux').getAttribute('href'), linux)
+    assert.equal(await page.locator('#downloadWindows').getAttribute('href'), windows)
     await page.locator('header .brandMark').click()
     await page.waitForURL(base + '/')
     step('theme and links')
@@ -132,7 +156,10 @@ try {
     const page = await open({ javaScriptEnabled: false, colorScheme: 'light' })
     assert.equal(await page.locator('.copy:visible').count(), 0, 'no dead buttons')
     assert.equal(await page.locator('.themeToggle').isVisible(), false)
+    await page.locator('.osPick').getByText('Linux').click()
     assert.ok(await page.getByText('./nobars --status', { exact: true }).first().isVisible())
+    await page.locator('.osPick').getByText('Windows').click()
+    assert.ok(await page.getByText('.\\nobars --status', { exact: true }).first().isVisible())
     if (shots) await page.screenshot({ path: shots + '/server-no-js.png' })
     step('without JavaScript')
     await page.context().close()
