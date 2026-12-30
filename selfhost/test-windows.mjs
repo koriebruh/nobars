@@ -87,7 +87,7 @@ try {
 }
 
 if (process.argv.includes('--tunnel')) {
-  const tunnels = () => (spawnSync('tasklist', ['/FI', 'IMAGENAME eq cloudflared*'], { encoding: 'utf8' }).stdout.match(/cloudflared/gi) || []).length
+  const tunnels = () => (spawnSync('tasklist', ['/FO', 'CSV'], { encoding: 'utf8' }).stdout.match(/^"(cloudflared[^"]*|ssh\.exe)"/gim) || []).length
   const until = async (check, what, seconds) => {
     for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((done) => setTimeout(done, 500))) if (await check()) return
     assert.fail(what)
@@ -96,7 +96,9 @@ if (process.argv.includes('--tunnel')) {
     const child = spawn(bin, [], { env, stdio: ['ignore', 'pipe', 'inherit'] })
     let out = ''
     for await (const text of child.stdout.setEncoding('utf8').iterator({ destroyOnReturn: false })) if ((out += text).includes('Ctrl+C')) break
-    const origin = out.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0]
+    const own = out.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)?.[0],
+      other = out.match(/&server=([a-z0-9-]+)\.serveo\s/)?.[1]
+    const origin = own || (other && `https://${other}.serveousercontent.com`)
     assert.ok(origin, 'no address') // never print what the app says here: it holds the host key
     return { child, origin, connected: !out.includes('tunnel belum tersambung') }
   }
@@ -115,15 +117,10 @@ if (process.argv.includes('--tunnel')) {
           seen = String(error.cause?.code || error.name)
         }
       }
-      await until(opens, 'the internet link does not open', 60).catch(async (error) => {
-        const { Resolver } = await import('node:dns/promises')
-        const other = new Resolver()
-        other.setServers(['1.1.1.1'])
-        const known = await other.resolve4(new URL(origin).hostname).catch((e) => e.code)
-        // now and then Cloudflare connects a quick tunnel but gives its name no address: not ours to fix
-        if (!connected || known !== 'ENOTFOUND') throw Error(`${error.message}: ${seen}, connected ${connected}, ${known}`)
-        console.log('SKIPPED opening the link: Cloudflare gives it no address')
+      await until(opens, 'the internet link does not open', 60).catch((error) => {
+        throw Error(`${error.message}: ${seen}, connected ${connected}`)
       })
+      console.log('ok the internet link opens, through', new URL(origin).hostname.split('.').slice(1).join('.'))
       has(run('--status'), 0, /BERJALAN/)
       assert.ok(tunnels() > 0)
       const dead = once(child, 'exit')

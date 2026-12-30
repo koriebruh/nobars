@@ -93,6 +93,7 @@ YouTube and MP4/WebM files (synchronised), screen sharing, camera, microphone, c
 
 - **Camera and screen sharing** may fail to connect on some networks, such as mobile data, because there is no TURN server yet.
 - **The free Cloudflare tunnel** has no uptime guarantee. If it drops, the app stops itself. Run it again to get new links.
+- When Cloudflare gives the tunnel no address (HTTP 530), the app opens the link through [serveo.net](https://serveo.net) instead, over `ssh` with a pinned key and none of your own keys. Like Cloudflare, serveo.net can see the traffic it passes on, and its address contains your public IP address. Such links end in `.serveo` and always open through the hosted page.
 - Office or campus networks that block port 7844 cannot use the tunnel.
 
 ## Removing

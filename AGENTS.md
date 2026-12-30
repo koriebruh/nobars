@@ -51,6 +51,7 @@ because the server lacks them or its admin switched them off).
 - `selfhost/` single-file app for Linux and Windows (tried on both by `.github/workflows/app.yml`): `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
   (never put the host key or a host link in its note). `public/server.*` is its download page at `/server`, with
   the download address (also in both READMEs) and the version and size of the build.
+  `cloudflared.mjs` opens the internet link, through serveo.net (ssh) when Cloudflare gives it no address.
   `build.mjs` patches `server.mjs` by exact text and fails if that text changes.
 
 ## Rules
