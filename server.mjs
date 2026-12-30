@@ -108,7 +108,7 @@ if (process.env.TURN_URL)
     username: process.env.TURN_USER,
     credential: process.env.TURN_PASSWORD,
   })
-const { rooms, accept } = createRooms({
+export const { rooms, accept } = createRooms({
   frames,
   iceServers,
   speeds,

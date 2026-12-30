@@ -6,12 +6,12 @@ Linux x86_64 only (for example Ubuntu, Fedora, Debian or Mint). Alpine, ARM, Win
 
 ## Get and run
 
-Download `nobars` from the repository's GitHub Releases page. The repository is private, so you need access to it, or someone has to send you the file. Then:
-
 ```sh
-chmod +x nobars      # once
+curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz
 ./nobars
 ```
+
+The site explains the same in Indonesian at `/server`.
 
 The first run downloads `cloudflared` (39 MB) from its official GitHub release, verifies its checksum and stores it in `~/.cache/nobars`.
 
@@ -42,9 +42,29 @@ Install Docker and make sure you can run `docker` without `sudo`. Then, once:
 
 Run `--setup-browser` again after updating the binary. Without Docker everything else works, but there is no shared browser. The startup message says whether it is on (`AKTIF`) or off (`MATI`). The shared browser only ever runs inside the container, to protect your computer.
 
+## Is it running?
+
+```sh
+./nobars --status              # PORT=3300 ./nobars --status for another port
+```
+
+It says whether the app runs on that port, its version and start time, whether the tunnel address can be opened, whether the shared browser is ready, how many rooms and people there are (up to 5 seconds old), and what to do about a problem. The exit code is 0 when the app is running and answers, also if only the tunnel or the shared browser has a problem. It is 1 when the app is not running, still starting or hanging.
+
+The running app leaves a note for this in `~/.cache/nobars/status-<port>.json`, readable only by you and removed when it stops. The host key and the host links are never in it. Nothing about rooms is served over the network.
+
+## Keeping it running without a terminal
+
+```sh
+systemd-run --user --collect --unit=nobars "$PWD/nobars"
+journalctl --user -u nobars -o cat -n 20      # the host links: keep this output secret
+./nobars --stop
+```
+
+`nohup` is not enough: the app stops when its terminal closes, on purpose. On most computers it also stops when you log out.
+
 ## Stopping
 
-Press `Ctrl+C`, or close the terminal. The server, tunnel and shared browser shut down. To check that nothing is left (allow a few seconds):
+Press `Ctrl+C`, close the terminal, or run `./nobars --stop` in another one (`PORT=3300 ./nobars --stop` for another port). `--stop` also ends an app in the background. It signals only the process that wrote the note above, after checking its pid and start time, so never another program. Its exit code is 0 when nothing runs any more. The server, tunnel and shared browser shut down. To check that nothing is left (allow a few seconds):
 
 ```sh
 ss -ltn | grep 3200                # no output: the port is free (use your PORT if changed)
@@ -57,6 +77,8 @@ docker ps --filter name=nobar-     # no containers listed
 |---|---|
 | `./nobars --local` | this computer only, `http://localhost:3200`, no tunnel |
 | `./nobars --setup-browser` | prepare the shared browser (needs Docker) |
+| `./nobars --status` | say whether it is running |
+| `./nobars --stop` | stop it, also in the background |
 | `./nobars --version` | print the version |
 | `./nobars --help` | print help |
 | `PORT=3300 ./nobars` | use another port if 3200 is taken |
@@ -77,13 +99,13 @@ Delete the `nobars` file and the `~/.cache/nobars` folder. If you set up the sha
 
 ## Building from source
 
-Needs Node.js 22 on Linux x86_64 and `strip` (the `binutils` package).
+Needs Node.js 22 on Linux x86_64 and `strip` (the `binutils` package). Use the Node.js from [nodejs.org](https://nodejs.org/dist/latest-v22.x/): the one of Fedora, for example, needs libraries that other distributions do not have, and the build refuses it.
 
 ```sh
 npm ci
 npm run build                # frontend, without NOBAR_WS_ORIGIN
-npm run selfhost             # output: dist/nobars
+npm run selfhost             # output: dist/nobars, nobars-linux-x64.tar.gz and SHA256SUMS.txt
 node selfhost/test.mjs       # tests --local on port 3200
 ```
 
-The version comes from `package.json`. The `cloudflared` version and checksum are pinned in `selfhost/cloudflared.mjs`.
+The version comes from `package.json`. `public/server.html` names it too, with the size of the download; `selfhost/test.mjs` fails when they differ from the build. The `cloudflared` version and checksum are pinned in `selfhost/cloudflared.mjs`.

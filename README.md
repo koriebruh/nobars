@@ -9,7 +9,39 @@
 
 Watch-together rooms you join with a link. One shared browser, plus video calls, chat and a photo booth. Friends **install nothing**; they just open the invitation link. The app's interface is in Indonesian, so button names below appear as shown on screen.
 
-**Contents:** [Features](#-features) · [Architecture](#-architecture) · [Hosting a watch party](#-hosting-a-watch-party) · [Using the room](#-using-the-room) · [Performance and limits](#-performance-and-limits) · [Hosting](#%EF%B8%8F-hosting) · [Development](#%EF%B8%8F-development)
+**Contents:** [Run your own server](#-run-your-own-server) · [Features](#-features) · [Architecture](#-architecture) · [Using the room](#-using-the-room) · [Performance and limits](#-performance-and-limits) · [Hosting](#%EF%B8%8F-hosting) · [Hosting a watch party](#-hosting-a-watch-party) · [Development](#%EF%B8%8F-development)
+
+## 📥 Run your own server
+
+For Linux x86_64. One ready-made file: no Node.js and no source code needed. There is no Windows or macOS version yet.
+
+**1. Download**
+
+```sh
+curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz
+```
+
+**2. Run**
+
+```sh
+./nobars
+```
+
+It prints a host link. 🔒 Keep that link secret: open it yourself, click **Buat ruang** (Create room), and send friends only the link from **Undang teman** (Invite friends).
+
+**3. Check that it is running**, from another terminal in the same folder
+
+```sh
+./nobars --status
+```
+
+**4. Stop**
+
+```sh
+./nobars --stop            # or press Ctrl+C in its terminal
+```
+
+The shared browser, running in the background and common problems are in [selfhost/README.md](selfhost/README.md), and in Indonesian on the site at `/server`.
 
 ## ✨ Features
 
@@ -68,76 +100,6 @@ The free demo server is the same rooms without the computer: browser ─► Clou
 - **The shared browser** always goes through the server computer. A picture is sent only when the screen changes. The format is H.264 (helped by the video chip on phones); Firefox viewers get VP8, because Firefox holds back a few H.264 frames. Camera and screen share also use H.264, except towards Firefox (VP8, because its H.264 picture freezes when the camera background is changed). If the server computer has an Intel graphics chip, the shared browser's H.264 is encoded on it (VAAPI), otherwise on the CPU.
 - **The direct player** has each device fetch the video itself. The server only synchronises time, speed and play/pause.
 - **Photo booth and camera backgrounds** are processed on each device. Photos are not uploaded anywhere.
-
-## 🚀 Hosting a watch party
-
-One Linux computer is the server. Only that computer runs the commands below.
-
-### One-time setup
-
-You need Node.js 22 and Docker (usable without `sudo`). The web page is the hosted one, so no Vercel account is needed.
-
-```sh
-npm ci
-npm run browser            # build the Firefox image
-mkdir -p .tools/cloudflared
-curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
-chmod +x .tools/cloudflared/cloudflared
-```
-
-### Every watch party
-
-**1. Start the server**
-
-```sh
-cd ~/dev/nobars            # project folder
-sh scripts/live.sh
-```
-
-Wait until `Situs : https://...` (the site address) appears. The host link it saves names this computer (`&server=...`), so the site is not redeployed.
-
-**2. Open the host link**
-
-```sh
-xdg-open "$(cat ~/.config/nobars/link.txt)"
-```
-
-To use a phone, run `cat ~/.config/nobars/link.txt` and send the link to your own phone.
-
-> 🔒 The host link is secret. Anyone who has it can create rooms on your computer.
-
-**3. Type your name and click Buat ruang** (Create room).
-
-**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They open it and type their name; the browser remembers it.
-
-**5. Use it**
-
-| Button | What it does |
-|---|---|
-| Globe icon at the bottom | Shared browser |
-| Camera and mic icons | Video call |
-| Photo booth icon | Photo booth |
-| **Kontrol** (Control) badge | Hand control of the browser to someone else |
-
-**6. When you are done**
-
-```sh
-sh scripts/live.sh stop
-```
-
-> Running `live.sh` again invalidates the old host and invitation links. The server computer must stay on and awake.
-
-### Try it alone, without exposing it to the internet
-
-```sh
-npm run dev                # build, then run at http://localhost:3000
-```
-
-Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The local server (port 3000) and the tunnel server (port 3100) are separate. Check what is still running with `pgrep -af "server.mjs|cloudflared"`.
-
-### Single-file app
-
-The app also comes as one downloadable Linux x86_64 binary that needs no Node.js or Vercel account: see [selfhost/README.md](selfhost/README.md).
 
 ## 🎮 Using the room
 
@@ -322,6 +284,74 @@ The frontend is on Vercel and uses the demo server above by default. The server 
 
 Considered and not used: GitHub Codespaces (its terms forbid use as an application server) and Oracle Always Free (requires a credit card).
 
+## 🚀 Hosting a watch party
+
+For developers, from the source code. To just run a server, see [Run your own server](#-run-your-own-server).
+
+One Linux computer is the server. Only that computer runs the commands below.
+
+### One-time setup
+
+You need Node.js 22 and Docker (usable without `sudo`). The web page is the hosted one, so no Vercel account is needed.
+
+```sh
+npm ci
+npm run browser            # build the Firefox image
+mkdir -p .tools/cloudflared
+curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+chmod +x .tools/cloudflared/cloudflared
+```
+
+### Every watch party
+
+**1. Start the server**
+
+```sh
+cd ~/dev/nobars            # project folder
+sh scripts/live.sh
+```
+
+Wait until `Situs : https://...` (the site address) appears. The host link it saves names this computer (`&server=...`), so the site is not redeployed.
+
+**2. Open the host link**
+
+```sh
+xdg-open "$(cat ~/.config/nobars/link.txt)"
+```
+
+To use a phone, run `cat ~/.config/nobars/link.txt` and send the link to your own phone.
+
+> 🔒 The host link is secret. Anyone who has it can create rooms on your computer.
+
+**3. Type your name and click Buat ruang** (Create room).
+
+**4. Invite friends.** Click **Undang teman** (Invite friends), then **Salin link** (Copy link), and send it. They open it and type their name; the browser remembers it.
+
+**5. Use it**
+
+| Button | What it does |
+|---|---|
+| Globe icon at the bottom | Shared browser |
+| Camera and mic icons | Video call |
+| Photo booth icon | Photo booth |
+| **Kontrol** (Control) badge | Hand control of the browser to someone else |
+
+**6. When you are done**
+
+```sh
+sh scripts/live.sh stop
+```
+
+> Running `live.sh` again invalidates the old host and invitation links. The server computer must stay on and awake.
+
+### Try it alone, without exposing it to the internet
+
+```sh
+npm run dev                # build, then run at http://localhost:3000
+```
+
+Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The local server (port 3000) and the tunnel server (port 3100) are separate. Check what is still running with `pgrep -af "server.mjs|cloudflared"`.
+
 ## 🛠️ Development
 
 ### Code map
@@ -332,6 +362,7 @@ Considered and not used: GitHub Codespaces (its terms forbid use as an applicati
 | `rooms.mjs` | rooms, roles, message validation |
 | `cloudflare/`, `wrangler.toml` | free demo server |
 | `public/admin.*` | admin page of the demo server |
+| `public/server.*` | `/server`, how to download and run the single-file app |
 | `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
@@ -367,6 +398,7 @@ npm run test:effects       # camera backgrounds and face add-ons
 npm run test:booth
 npm run test:decorate      # photo booth: stickers, pen and text on the card
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
+npm run test:server        # /server, the download page
 npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
 npm run test:games        # Main bareng
 npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile

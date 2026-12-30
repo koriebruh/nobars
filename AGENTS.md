@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
+Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
 `npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
 tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
 because the server lacks them or its admin switched them off).
@@ -45,7 +45,9 @@ because the server lacks them or its admin switched them off).
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
-- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel.
+- `selfhost/` single-file Linux app: `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
+  (never put the host key or a host link in its note). `public/server.*` is its download page at `/server`, with
+  the download address (also in both READMEs) and the version and size of the build.
   `build.mjs` patches `server.mjs` by exact text and fails if that text changes.
 
 ## Rules

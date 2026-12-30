@@ -30,6 +30,7 @@
     "test:booth": "node tests/booth.mjs",
     "test:decorate": "node tests/decorate.mjs",
     "test:alone": "node tests/alone.mjs",
+    "test:server": "node tests/server.mjs",
     "test:lobby": "node tests/lobby.mjs",
     "test:kenangan": "node tests/kenangan.mjs",
     "test:demo": "node tests/demo.mjs",
