@@ -52,6 +52,9 @@ body.landing {
   --mint-paper: #1d4442;
   --night-paper: #0f0c1e;
 }
+[data-theme='dark'] .scrap {
+  background: #514a80;
+}
 #lobby > .themeToggle {
   position: absolute;
   top: 16px;
@@ -154,6 +157,8 @@ body.landing {
 }
 .welcome {
   grid-area: welcome;
+  position: relative;
+  z-index: 1; /* words over the blobs */
 }
 #lobby h1 {
   font-size: clamp(40px, 4.7vw, 62px);
@@ -504,6 +509,7 @@ body.landing {
   color: var(--on-sun);
 }
 .couple .party p {
+  color: inherit;
   font-weight: 800;
 }
 .couple .party::before,
@@ -663,6 +669,10 @@ body.landing {
   gap: 32px 72px;
   align-items: center;
   padding-block: 96px 96px;
+}
+.play > div:first-child {
+  position: relative;
+  z-index: 1;
 }
 .play > div > p {
   margin-top: 4px;
@@ -916,6 +926,11 @@ body.landing {
   text-decoration: none;
 }
 
+@media (max-width: 1280px) {
+  .heroArt {
+    margin-right: 0;
+  }
+}
 @media (max-width: 850px) {
   #home > .hero {
     grid-template: 'welcome' 'art' 'enter' / minmax(0, 1fr);
@@ -930,10 +945,11 @@ body.landing {
   }
   .heroArt {
     width: min(400px, 74%);
-    margin: 30px auto 6px;
+    margin: 38px auto 6px;
   }
   .scrap {
-    right: -17%;
+    right: -19%;
+    top: -24%;
     padding: 9px 12px 7px;
     max-width: 122px;
     font-size: 14px;
@@ -1028,8 +1044,12 @@ body.landing {
     overflow: hidden;
   }
   .sample .blob {
-    width: 112%;
-    left: -6%;
+    width: min(112%, 480px);
+    left: 50%;
+    translate: -50% -50%;
+  }
+  .sample .rays {
+    right: max(-6px, 50% - 236px);
   }
 }
 /* phone on its side: the form beside the title, or it is a whole screen down */
