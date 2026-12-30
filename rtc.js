@@ -467,6 +467,8 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       if (t.receiver.track.kind === 'video') t.setCodecPreferences?.(sorted)
   }
 
+  const cut = (id, on) => videoFor(id)?.closest('.tile')?.classList.toggle('cut', on)
+
   function connect(iceServers, isInitiator, id) {
     disconnect(id)
     const p = new RTCPeerConnection({ iceServers })
@@ -474,6 +476,12 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
     const link = { id, pc: p, initiator: isInitiator, flags: {}, lost: false, queue: Promise.resolve() }
     links.set(id, link)
     const current = () => links.get(id) === link
+    // two networks that cannot reach each other: the friend is here, only the call is not
+    link.timer = setTimeout(() => {
+      if (!current() || p.connectionState === 'connected') return
+      cut(id, true)
+      report('call-failed')
+    }, 15000)
     p.onicecandidate = (e) => {
       if (current() && e.candidate) rtc(id, { candidate: e.candidate.toJSON() })
     }
@@ -487,6 +495,7 @@ export function createRTC({ send, localVideo, videoFor, audioFor, screenVideo, o
       if (!current()) return
       clearTimeout(link.timer)
       const state = p.connectionState
+      if (state === 'connected' || state === 'failed') cut(id, state === 'failed')
       if (state === 'connected') {
         if (link.lost) notify('Tersambung kembali.')
         link.lost = false

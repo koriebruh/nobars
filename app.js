@@ -219,6 +219,8 @@ function render() {
   $('#other').hidden = peers.size > 0 // later invites go through the people button
   // a guest in an empty room: whoever made it is probably still in the chat app the link was sent with
   $('#alone').hidden = roles.host !== false
+  // two people who do not see each other can compare it; the link itself stays private
+  $('#roomCode').textContent = 'Kode ruang ' + key.slice(0, 4).toUpperCase()
   $('#people span').textContent = peers.size + 1
   document.body.dataset.count = peers.size + 1 + ($('#other').hidden ? 0 : 1)
   lounge?.()
@@ -1336,7 +1338,7 @@ function connect() {
     retryDelay = Math.min(15000, retryDelay * 1.7)
   }
 }
-setInterval(ping, 12000)
+setInterval(() => (document.hidden ? ping() : checkLine()), 12000)
 connect()
 
 // Touch screens have no hover, so a tap shows the player controls for a moment.

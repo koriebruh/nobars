@@ -184,6 +184,7 @@ function mark() {
 }
 
 // ---- the state of the server
+const happened = { in: 'masuk', back: 'tersambung lagi', out: 'keluar', 'call-failed': 'gagal nyambung kamera/suara', 'call-disconnected': 'kamera/suara putus' }
 function stat(id, used, max, stop) {
   const card = $(`[data-stat=${id}]`),
     meter = card.querySelector('meter')
@@ -196,7 +197,7 @@ function stat(id, used, max, stop) {
 async function refresh() {
   const mine = ++turn
   try {
-    const { config, bounds, usage, quota, rooms } = await call('state')
+    const { config, bounds, usage, quota, rooms, journal = [] } = await call('state')
     if (mine !== turn) return
     $('#error').textContent = $('#alert').textContent = ''
     $('#updated').textContent = 'Diperbarui pukul ' + new Date().toLocaleTimeString('id-ID')
@@ -217,6 +218,10 @@ async function refresh() {
         (id in usage ? ` ${now[id] || 'Hari ini'}: ${number(usage[id])} dari ${number(config[id])}.` : '')
     }
     // drawn again only when something changed, so a button does not vanish under a finger or the focus
+    $('#journal ol').replaceChildren(
+      ...[...journal].reverse().map(({ at, code, what, here, device }) =>
+        el('li', `${new Date(at).toLocaleTimeString('id-ID')} · ${code} · ${device || 'lainnya'} ${happened[what] || what} · ${here} orang di ruang`)),
+    )
     if (shownRooms !== JSON.stringify(rooms)) {
       shownRooms = JSON.stringify(rooms)
       $('#rooms').replaceChildren(...rooms.map(roomCard))
