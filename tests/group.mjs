@@ -67,6 +67,19 @@ try {
   assert.equal(await a.locator('.gameSeats li').count(), 4)
   await a.screenshot({ path: shots + '/group-game.png' })
   await people[2].screenshot({ path: shots + '/group-game-phone.png' })
+  // nobody has to scroll to find out that there are more answers
+  const covered = []
+  for (const [p, width, height] of [[a, 844, 390], [a, 1366, 600], [a, 1366, 768], [people[2], 360, 640], [people[2], 844, 390], [people[2], 390, 844]]) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(300)
+    await p.screenshot({ path: `${shots}/group-ask-${p === a ? 'own-' : ''}${width}x${height}.png` })
+    const hidden = await p.evaluate(() => {
+      const edge = document.querySelector('.gameBody > .gameActions').getBoundingClientRect().top
+      return [...document.querySelectorAll('.gameOption')].filter((o) => o.getBoundingClientRect().bottom > edge + 1).length
+    })
+    if (hidden) covered.push(`${p === a ? 'own ' : ''}${width}x${height}: ${hidden}`)
+  }
+  assert.deepEqual(covered, [], 'answers behind the bar below')
   for (const [i, p] of people.entries()) await p.click(`#games [data-key="pick-${i % 2}"]`)
   for (const p of people) await p.waitForFunction(() => document.querySelectorAll('.gameOption .gameWho').length === 4)
   await a.waitForTimeout(500)

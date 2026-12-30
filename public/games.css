@@ -1070,7 +1070,7 @@ body.gaming.cinema #gameTabs {
     background: var(--soft);
   }
   #gameTabs button {
-    min-height: 40px;
+    min-height: 44px;
     gap: 6px;
     border-radius: 12px;
     color: var(--muted);
@@ -1640,6 +1640,35 @@ body.gaming.cinema #gameTabs {
   }
   .gameOptions.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* all four answers in sight before one is picked */
+  .gameBody:has(> .gameOptions.four) {
+    gap: 5px;
+    margin-top: 4px;
+    padding-block: 0;
+  }
+  .gameBody:has(> .gameOptions.four) > .gameAbout {
+    min-height: 40px;
+    padding: 1px 10px;
+  }
+  .gameBody:has(> .gameOptions.four) > .gameAbout .gameFace {
+    width: 30px;
+    height: 30px;
+    border-width: 2px;
+  }
+  .gameBody:has(> .gameOptions.four) .gameAsk {
+    font-size: 15px !important;
+    line-height: 1.15;
+  }
+  .gameOptions.four {
+    gap: 5px;
+  }
+  .gameOptions.four .gameOption {
+    min-height: 44px;
+    padding: 2px 6px;
+  }
+  .gameBody:has(> .gameOptions.four) > .gameActions {
+    padding-block: 2px;
   }
   body.gaming #toast {
     left: 27%;
