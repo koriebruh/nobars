@@ -33,6 +33,7 @@ has(run('--help'), 0, /\.\\nobars --status/)
 has(run('--setup-browser'), 1, /belum ada di versi Windows/)
 has(run('--status', { PORT: '33oo' }), 2, /PORT harus angka/)
 has(run('--status'), 1, /TIDAK berjalan di port 3200\.\r?\nJalankan: \.\\nobars\r?\n.*\$env:PORT=3300; \.\\nobars --status/)
+has(run('--status', { PORT: '3300' }), 1, /Jalankan: \$env:PORT=3300; \.\\nobars\r?\n.*\$env:PORT=3200; \.\\nobars --status/)
 has(run('--stop'), 0, /memang tidak berjalan/)
 console.log('ok version, help, and nothing running')
 

@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path'
 export const windows = process.platform === 'win32'
 // What to type to start the app, in the terminal people have there.
 export const command = (port = 3200) =>
-  (port === 3200 ? '' : windows ? `$env:PORT=${port}; ` : `PORT=${port} `) + (windows ? '.\\nobars' : './nobars')
+  // PowerShell keeps a PORT that was set before, so there the usual one has to be said as well
+  (port === 3200 && !(windows && process.env.PORT) ? '' : windows ? `$env:PORT=${port}; ` : `PORT=${port} `) + (windows ? '.\\nobars' : './nobars')
 
 const fileOf = (port) => join(homedir(), '.cache', 'nobars', `status-${port}.json`)
 
@@ -58,7 +59,7 @@ export function writeStatus(port, version) {
   const file = fileOf(port),
     part = `${file}.${process.pid}`,
     note = { pid: process.pid, born: born(process.pid), version, since: Date.now(), ready: false }
-  let written, closed
+  let written, closed, warned
   function update(change = {}) {
     Object.assign(note, change)
     note.origin = justOrigin(note.origin)
@@ -71,8 +72,9 @@ export function writeStatus(port, version) {
       writeFileSync(part, text, { mode: 0o600, flag: 'wx' })
       renameSync(part, file)
     } catch (error) {
-      closed = true // the app itself does not need it
-      console.error(`Peringatan: ${command()} --status tidak akan mengenali Nobar's ini (${error.code || error.message}).`)
+      written = '' // the app itself does not need it; the next update tries again (a virus scanner can hold the file)
+      if (!warned) console.error(`Peringatan: ${command()} --status tidak akan mengenali Nobar's ini (${error.code || error.message}).`)
+      warned = true
     }
   }
   update()

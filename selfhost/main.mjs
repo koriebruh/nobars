@@ -24,9 +24,13 @@ Halaman web lain untuk link teman: NOBAR_WEB_ORIGIN=https://... (kosongkan untuk
 
 // Opened with a double click, the window closes together with the app: hold it until the reason is read.
 let hold = false
+let tunnel, note
 function quit(message, code = 1) {
   console.error(message)
   if (hold && process.stdin.isTTY) {
+    // nothing works while this waits, so nobody may be led here any more
+    tunnel?.stop()
+    note?.remove()
     console.error('\nTekan Enter untuk menutup.')
     try {
       readSync(0, Buffer.alloc(1))
@@ -90,7 +94,7 @@ await once(server, 'listening').catch((error) =>
   ),
 )
 console.log(`Nobar's ${NOBAR_VERSION}`)
-const note = writeStatus(port, NOBAR_VERSION)
+note = writeStatus(port, NOBAR_VERSION)
 process.on('exit', note.remove)
 
 // The shared Firefox runs in its container or not at all.
@@ -103,7 +107,6 @@ delete process.env.NOBAR_PUBLIC_ORIGIN
 delete process.env.NOBAR_HOST_KEY
 
 let link = `http://localhost:${port}`
-let tunnel
 if (!local) {
   const bin = await getCloudflared()
   console.log('Membuka tunnel Cloudflare...')
