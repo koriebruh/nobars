@@ -458,7 +458,7 @@ test('a server on somebody\'s own computer costs one message for all its viewers
 })
 
 test('neither a server nor a visitor can flood the object the demo rooms live in', async () => {
-  const { pack, unpack, BINARY, MARK, TEXT } = await import('../pipe.mjs')
+  const { pack, unpack, BINARY, CLOSE, MARK, OPEN, TEXT } = await import('../pipe.mjs')
   const { createHash } = await import('node:crypto')
   const { object } = await hub()
   const open = async (n) => {
@@ -518,13 +518,24 @@ test('neither a server nor a visitor can flood the object the demo rooms live in
 
   // a server that talks but does not read is cut, however its visitors take turns
   const deaf = await open(6)
+  let refused = 0
+  const came = [],
+    left = []
+  deaf.server.send = (data) => {
+    for (const { kind, ids } of unpack(data)) if (kind === OPEN) came.push(...ids)
+      else if (kind === CLOSE) left.push(...ids)
+  }
   for (let n = 0; n < 200 && !deaf.server.code; n++) {
+    if (n === 100) object.pipes.get(deaf.name).mark.at -= 21_000 // later
     const visitor = await deaf.visit('10.3.0.' + n)
     for (let m = 0; m < 14; m++) visitor.hearRaw('y'.repeat(60_000))
+    refused += visitor.code === 4008
     visitor.dispatchEvent(new Event('close'))
     deaf.say(new ArrayBuffer(0))
   }
   assert.equal(deaf.server.code, 1001)
+  assert.equal(left.length, came.length, 'a ghost stays at the server')
+  assert.ok(refused > 90 && object.unread < 25e6, 'who speaks to a server that does not read is turned away')
   // one that reads is not
   const good = await open(7)
   good.server.send = (data) => {
@@ -539,9 +550,15 @@ test('neither a server nor a visitor can flood the object the demo rooms live in
     visitor.dispatchEvent(new Event('close'))
   }
   assert.equal(good.server.code, undefined)
-  assert.ok(good.count() < 400_000)
-  // what everybody together left unread is bounded, and is let go in the end
-  assert.ok(object.unread > 0 && object.unread < 45e6)
+  assert.ok(good.count() < 700_000)
+  // one address that opens servers again and again does not get more room
+  const held = object.unread
+  for (let n = 0; n < 5; n++) {
+    const again = await open(8)
+    for (let m = 0; m < 12; m++) await again.visit(`10.5.${n}.${m}`)
+    for (let m = 0; m < 15; m++) again.say(pack([{ kind: BINARY, ids: Array.from({ length: 12 }, (_, k) => k + 1), data: new Uint8Array(100_000) }]).buffer)
+  }
+  assert.ok(object.unread - held > 7e6 && object.unread - held <= 8e6)
 
   // a server that vanished without a word is not a place to wait in
   object.pipes.get(name).seen -= 100_000

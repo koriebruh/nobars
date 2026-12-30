@@ -41,13 +41,14 @@ const pipes = {
   perAddress: 2,
   messagesPerDay: 500_000,
   messagesPerAddress: 350_000, // of the server, with all its visitors
-  messagesPerVisitor: 100_000, // of one address, so a visitor cannot use up the day of the server
+  messagesPerVisitor: 200_000, // of one address, so a visitor cannot use up the day of the server
   // An object has 128 MB. Workers do not say what is still queued, so both sides confirm what they read (`mark`).
   unread: 2e6, // bytes for one visitor; the server itself holds back at 400,000
-  unreadTogether: 8e6, // for all visitors of one server
+  unreadTogether: 8e6, // for one address with servers and all their visitors, those who left too
   unreadEverywhere: 40e6, // for everybody
+  answer: 20000, // ms a server has to confirm
   forget: 30000, // ms until the bytes of somebody who left are surely gone
-  mark: 300_000, // bytes until the next question
+  mark: 600_000, // bytes until the next question
   text: 64000, // bytes of one message of a visitor
   // in ten seconds: messages and bytes
   visitor: [600, 1e6],
@@ -198,6 +199,7 @@ export class Hub {
     this.off = {}
     this.pipes = new Map() // name: the connection of a server and its visitors
     this.unread = 0 // bytes sent through pipes and not confirmed
+    this.owing = new Map() // the same per address of the server
     this.closed = new Map() // rooms the admin closed: the invite link must not reopen them at once
     ctx.blockConcurrencyWhile(() => this.load())
   }
@@ -280,28 +282,32 @@ export class Hub {
   // What a server sends to one of its visitors. Every so often the page has to repeat a word it can only
   // know by reading that far, so a page that does not read is cut however much it says.
   deliver(pipe, socket, content) {
-    if (!this.owe(socket, content, pipe)) return socket.close(1001)
+    if (!this.owe(socket, content, pipe.ip)) return socket.close(1001)
     socket.send(content)
     if (socket.mark || socket.unread < pipes.mark) return
     socket.mark = { word: JSON.stringify({ type: 'mark', n: randomBytes(8).toString('hex') }), size: socket.unread }
     socket.send(socket.mark.word)
   }
-  // Adds what is about to be sent to what `reader` has not confirmed. False when that is too much.
-  owe(reader, content, group) {
-    const size = Buffer.byteLength(content) + 100
+  // Counts what is about to be sent as not confirmed. False, and not counted, when that is too much.
+  owe(reader, content, ip) {
+    const size = Buffer.byteLength(content) + 100,
+      owing = (this.owing.get(ip) || 0) + size
+    if (reader.unread + size > pipes.unread || owing > pipes.unreadTogether || this.unread + size > pipes.unreadEverywhere) return false
     reader.unread += size
-    if (group) group.sent += size
     this.unread += size
-    return reader.unread <= pipes.unread && !(group?.sent > pipes.unreadTogether) && this.unread <= pipes.unreadEverywhere
+    this.owing.set(ip, owing)
+    return true
   }
-  paid(reader, size, group) {
+  paid(reader, size, ip) {
     reader.unread -= size
-    if (group) group.sent -= size
     this.unread -= size
+    const owing = this.owing.get(ip) - size
+    if (owing) this.owing.set(ip, owing)
+    else this.owing.delete(ip)
   }
   // What was sent to somebody who left can still be waiting here.
-  forget(reader, group) {
-    if (reader.unread) setTimeout(() => this.paid(reader, reader.unread, group), pipes.forget)
+  forget(reader, ip) {
+    if (reader.unread) setTimeout(() => this.paid(reader, reader.unread, ip), pipes.forget)
   }
   // false when somebody says more than an honest page or server would
   calm(speaker, size, [messages, bytes]) {
@@ -313,7 +319,7 @@ export class Hub {
   // What a visitor says to the server. False when it is not to be passed on.
   hears(pipe, socket, text) {
     if (text === socket.mark?.word) {
-      this.paid(socket, socket.mark.size, pipe)
+      this.paid(socket, socket.mark.size, pipe.ip)
       socket.mark = null
       return false
     }
@@ -348,18 +354,23 @@ export class Hub {
     const pipe = {
       ip,
       seen: Date.now(),
-      sent: 0, // bytes its visitors have not confirmed
-      unread: 0, // bytes it has not confirmed itself
+      unread: 0, // bytes it has not confirmed
       visitors: new Map(),
       next: 0,
       tell: (kind, id, data = '') => {
         if (this.pipes.get(name) !== pipe) return // closed, and accounted for
         const message = pack([{ kind, ids: [id], data }])
-        if (!this.owe(pipe, message)) return pipe.drop()
+        // that somebody came or left is always told: it is small, and the server would keep a ghost
+        if (!this.owe(pipe, message, ip) && kind === TEXT) {
+          // the server stopped reading, or visitors say more than it can take: then who speaks now goes
+          if (Date.now() - pipe.mark?.at > pipes.answer) pipe.drop()
+          else pipe.visitors.get(id)?.close(4008)
+          return
+        }
         try {
           server.send(message)
           if (pipe.mark || pipe.unread < pipes.mark) return
-          pipe.mark = { word: randomBytes(8).toString('hex'), size: pipe.unread }
+          pipe.mark = { word: randomBytes(8).toString('hex'), size: pipe.unread, at: Date.now() }
           server.send(pack([{ kind: MARK, ids: [0], data: pipe.mark.word }]))
         } catch {
           pipe.drop()
@@ -368,7 +379,7 @@ export class Hub {
       drop: (code = 1001) => {
         if (this.pipes.get(name) !== pipe) return
         this.pipes.delete(name)
-        this.forget(pipe)
+        this.forget(pipe, ip)
         for (const socket of [...pipe.visitors.values()]) socket.close(1001)
         try {
           server.close(code)
@@ -386,7 +397,7 @@ export class Hub {
         for (const { kind, ids, data: content } of unpack(new Uint8Array(data))) {
           if (kind === MARK) {
             if (content !== pipe.mark?.word) continue
-            this.paid(pipe, pipe.mark.size)
+            this.paid(pipe, pipe.mark.size, ip)
             pipe.mark = null
             continue
           }
@@ -475,7 +486,7 @@ export class Hub {
       Object.assign(socket, { unread: 0, mark: null })
       socket.on('message', (text) => this.hears(pipe, socket, text) && pipe.tell(TEXT, id, text))
       socket.on('close', () => {
-        this.forget(socket, pipe)
+        this.forget(socket, pipe.ip)
         if (pipe.visitors.delete(id)) pipe.tell(CLOSE, id)
       })
       pipe.tell(OPEN, id)
