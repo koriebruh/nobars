@@ -375,9 +375,28 @@ body.landing {
   min-height: 56px;
   font-size: 19px;
 }
+#ownServer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-top: 5px;
+  color: inherit;
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+#ownServer svg {
+  width: 20px;
+  height: 20px;
+}
+#ownServer:focus-visible {
+  outline: 3px solid var(--focus);
+  border-radius: 14px;
+}
 #joinRoom {
   display: block;
-  margin-top: 20px;
+  margin-top: 5px;
 }
 #joinRoom div {
   display: flex;
@@ -424,7 +443,7 @@ body.landing {
 }
 /* with a date planned the page makes way for it, so it is seen without scrolling */
 :is([data-plans] #home, #home:has(#plans:not([hidden]))) .hero {
-  padding-block: 18px 8px;
+  padding-block: 8px;
   row-gap: 18px;
 }
 #lobby :is([data-plans] #home, #home:has(#plans:not([hidden]))) h1 {
