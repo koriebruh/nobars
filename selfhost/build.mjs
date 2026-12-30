@@ -1,4 +1,4 @@
-// Builds dist/nobars, one Linux x86_64 executable. Uses public/ as it is: run `npm run build` first.
+// Builds dist/nobars and dist/nobars.exe, one executable for Linux and one for Windows, both x86_64. Uses public/ as it is: run `npm run build` first.
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -95,23 +95,47 @@ const run = (command, ...args) => execFileSync(command, args, { stdio: 'inherit'
 run(process.execPath, '--experimental-sea-config', tmp + '/sea.json')
 copyFileSync(process.execPath, tmp + '/nobars')
 run('strip', tmp + '/nobars')
-run(
-  'npx',
-  '--yes',
-  'postject@1.0.0-alpha.6',
-  tmp + '/nobars',
-  'NODE_SEA_BLOB',
-  tmp + '/sea.blob',
-  '--sentinel-fuse',
-  'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
-)
-chmodSync(tmp + '/nobars', 0o755)
-renameSync(tmp + '/nobars', 'dist/nobars')
+// The app for Windows is made here too: the same version of Node.js for Windows, with the same contents.
+const node = `https://nodejs.org/dist/${process.version}/`
+const get = async (path) => {
+  const res = await fetch(node + path, { signal: AbortSignal.timeout(300000) })
+  if (!res.ok) throw Error(`${node + path}: HTTP ${res.status}`)
+  return Buffer.from(await res.arrayBuffer())
+}
+const [exe, sums] = await Promise.all([get('win-x64/node.exe'), get('SHASUMS256.txt')])
+const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+if (!sums.toString().includes(sha256(exe) + '  win-x64/node.exe\n')) throw Error('node.exe does not match its checksum')
+writeFileSync(tmp + '/nobars.exe', unsigned(exe))
+for (const name of ['nobars', 'nobars.exe']) {
+  run(
+    'npx',
+    '--yes',
+    'postject@1.0.0-alpha.6',
+    `${tmp}/${name}`,
+    'NODE_SEA_BLOB',
+    tmp + '/sea.blob',
+    '--sentinel-fuse',
+    'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
+  )
+  chmodSync(`${tmp}/${name}`, 0o755)
+  renameSync(`${tmp}/${name}`, 'dist/' + name)
+}
 rmSync(tmp, { recursive: true })
+
+// Takes the signature of Node.js off: with our contents in it, it would be a broken one.
+// It is the last thing in the file, and entry 4 of the data directories says where.
+function unsigned(file) {
+  const entry = file.readUInt32LE(0x3c) + 24 + 112 + 4 * 8
+  const [start, size] = [file.readUInt32LE(entry), file.readUInt32LE(entry + 4)]
+  if (!size || start + size !== file.length) throw Error('node.exe is not signed the way it used to be')
+  file.fill(0, entry, entry + 8)
+  return file.subarray(0, start)
+}
 // What the download page (public/server.html) hands out, without the name of whoever built it
-const packed = 'nobars-linux-x64.tar.gz'
-run('tar', '--owner=0', '--group=0', '--numeric-owner', '-C', 'dist', '-czf', 'dist/' + packed, 'nobars')
-const sum = createHash('sha256').update(readFileSync('dist/' + packed)).digest('hex')
-writeFileSync('dist/SHA256SUMS.txt', `${sum}  ${packed}\n`)
+const packed = ['nobars-linux-x64.tar.gz', 'nobars-windows-x64.zip']
+run('tar', '--owner=0', '--group=0', '--numeric-owner', '-C', 'dist', '-czf', 'dist/' + packed[0], 'nobars')
+rmSync('dist/' + packed[1], { force: true })
+run('zip', '-jqX', 'dist/' + packed[1], 'dist/nobars.exe')
+writeFileSync('dist/SHA256SUMS.txt', packed.map((name) => `${sha256(readFileSync('dist/' + name))}  ${name}\n`).join(''))
 const size = (name) => `${name} ${(statSync(name).size / 1e6).toFixed(0)} MB`
-console.log(`${version}: ${size('dist/nobars')}, ${size('dist/' + packed)}`)
+console.log(`${version}: ${['nobars', 'nobars.exe', ...packed].map((name) => size('dist/' + name)).join(', ')}`)
