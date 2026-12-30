@@ -4,11 +4,11 @@ import { createPad, paint } from './sketchpad'
 import { sheet, colors, widths } from './sketch'
 
 const about = {
-  pilih: { title: 'This or That', art: 'heart', text: 'Jangan bilang dulu. Pilihan kita sama nggak, ya?' },
-  kenal: { title: 'Seberapa kenal kamu', art: 'star', text: 'Aku jawab, kamu tebak. Terus gantian.' },
-  berani: { title: 'Truth or Dare', art: 'ticket', text: 'Jujur atau tantangan? Mau ganti kartu juga boleh.' },
-  cerita: { title: 'Deep talk', art: 'icon-chat', text: 'Satu kartu, gantian cerita. Mau mulai dari yang receh?' },
-  gambar: { title: 'Tebak gambar', art: 'sparkles', text: 'Aku gambar, kamu tebak. Cuma punya 75 detik!' },
+  pilih: { title: 'This or That', art: 'game-pilih', text: 'Jangan bilang dulu. Pilihan kita sama nggak, ya?' },
+  kenal: { title: 'Seberapa kenal kamu', art: 'game-kenal', text: 'Aku jawab, kamu tebak. Terus gantian.' },
+  berani: { title: 'Truth or Dare', art: 'game-berani', text: 'Jujur atau tantangan? Mau ganti kartu juga boleh.' },
+  cerita: { title: 'Deep talk', art: 'game-cerita', text: 'Satu kartu, gantian cerita. Mau mulai dari yang receh?' },
+  gambar: { title: 'Tebak gambar', art: 'game-gambar', text: 'Aku gambar, kamu tebak. Cuma punya 75 detik!' },
 }
 const modeNames = { pasangan: 'Pasangan', teman: 'Teman' }
 // where the panel takes the place of the chat; the same words as in games.css
@@ -466,14 +466,19 @@ export function createGames({ send, icon, notify, myName, people, lacks, chat })
     const hero = new Image()
     hero.src = 'home/hero.webp'
     const [ctx] = await Promise.all([background(canvas), hero.decode().catch(() => {})])
-    line(ctx, about[g.game].title, 180, '54px CherryBomb', '#7152fc')
-    if (hero.naturalWidth) ctx.drawImage(hero, 170, 225, 740, (740 * hero.naturalHeight) / hero.naturalWidth)
-    line(ctx, 'Skor kita', 830, '64px CherryBomb', '#31194e')
-    line(ctx, headline(), 950, '118px CherryBomb', '#e8457c')
-    line(ctx, comment(), 1015, '600 36px Grandstander', '#5b4778')
-    line(ctx, g.players.map((p) => (p.uid === g.me ? myName() : nameOf(p))).join(' & '), 1090, '700 44px Grandstander', '#31194e')
-    if (g.same?.length) line(ctx, 'Sama-sama pilih: ' + g.same.join('  ·  '), 1165, '600 32px Grandstander', '#5b4778')
-    line(ctx, "Nobar's", 1245, '44px CherryBomb', '#7152fc')
+    // the answers they shared get a line each, and the rest moves up for them
+    const same = g.same || [],
+      wide = same.length ? 640 : 740,
+      down = same.length ? 0 : 75
+    line(ctx, about[g.game].title, 165 + down / 3, '54px CherryBomb', '#7152fc')
+    if (hero.naturalWidth) ctx.drawImage(hero, (1080 - wide) / 2, 200 + down / 3, wide, (wide * hero.naturalHeight) / hero.naturalWidth)
+    line(ctx, 'Skor kita', 705 + 1.6 * down, '58px CherryBomb', '#31194e')
+    line(ctx, headline(), 815 + 1.8 * down, '112px CherryBomb', '#e8457c')
+    line(ctx, comment(), 875 + 1.8 * down, '600 36px Grandstander', '#5b4778')
+    line(ctx, g.players.map((p) => (p.uid === g.me ? myName() : nameOf(p))).join(' & '), 945 + 1.8 * down, '700 46px Grandstander', '#31194e')
+    if (same.length) line(ctx, 'Sama-sama pilih:', 1015, '700 32px Grandstander', '#7152fc')
+    for (const [i, text] of same.entries()) line(ctx, text, 1064 + 48 * i, '600 36px Grandstander', '#31194e')
+    line(ctx, "Nobar's", 1255, '44px CherryBomb', '#7152fc')
   }
   function goodbye() {
     return [

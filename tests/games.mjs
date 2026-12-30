@@ -60,6 +60,29 @@ async function tidy(page, name) {
     }
     const chat = document.querySelector('aside'),
       box = document.querySelector('#message').getBoundingClientRect()
+    // an empty chat says its lines whole or not at all
+    for (const line of document.querySelectorAll('#welcome :is(strong, p)')) {
+      const r = line.getBoundingClientRect(),
+        m = document.querySelector('#messages').getBoundingClientRect()
+      if (r.height && chat.checkVisibility() && (r.top < m.top - 1 || r.bottom > m.bottom + 1)) out.push('cut off: ' + line.textContent)
+    }
+    // nobody's avatar is behind a button
+    if (document.body.classList.contains('gaming'))
+      for (const face of document.querySelectorAll('.tile :is(.avatar, .peerIcon)')) {
+        const r = face.getBoundingClientRect()
+        if (!face.checkVisibility() || !r.width) continue
+        if (r.width < 24) out.push('a face of ' + Math.round(r.width))
+        for (const [x, y] of [[0.5, 0.35], [0.25, 0.5], [0.75, 0.5]]) {
+          const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)
+          if (top?.closest('.tile button, .tag') && face.closest('.tile').contains(top)) out.push('a face behind ' + (top.closest('button, .tag').className || top.id))
+        }
+      }
+    // the button to go on is in sight without scrolling
+    const panel = document.querySelector('#games').getBoundingClientRect()
+    for (const b of document.querySelectorAll('#games .gameBody:not(.result) > .gameActions button')) {
+      const r = b.getBoundingClientRect()
+      if (r.height && r.bottom > panel.bottom + 1) out.push('below the fold: ' + b.textContent)
+    }
     if (chat.checkVisibility() && (box.height < 10 || box.bottom > chat.getBoundingClientRect().bottom + 1)) out.push('no room to type in the chat')
     return out
   })
@@ -101,7 +124,30 @@ try {
   await a.waitForSelector(key('pick-0'))
   await tidy(a, 'pilih')
   await tidy(b, 'phone-pilih')
+  // on the phone the game has the place of the chat, and a message leaves a mark
+  const marked = (selector) => b.evaluate((s) => getComputedStyle(document.querySelector(s), '::after').content !== 'none', selector)
+  assert.ok(await b.locator('aside').isHidden(), 'the chat takes room from the game')
+  await a.fill('#message', 'ayo')
+  await a.press('#message', 'Enter')
+  await b.waitForSelector('#chat.unread', { state: 'attached' })
+  assert.ok(await marked('#gameTabs .chat'), 'an unread message without a mark')
+  await b.click('#gameTabs .chat')
+  await b.locator('.msg', { hasText: 'ayo' }).waitFor()
+  assert.ok((await b.locator('#games').isHidden()) && (await b.locator('#message').isVisible()))
+  assert.ok(!(await marked('#gameTabs .chat')), 'read, but still marked')
+  await tidy(b, 'phone-chat')
+  // it is this person's move: marked on the other half
+  assert.ok(await marked('#gameTabs button:first-child'))
+  await b.click('#dockMore')
+  assert.ok(await b.locator('#settings').isVisible())
+  await tidy(b, 'phone-more')
+  await b.click('#dockMore')
+  await b.click('#gameTabs button:first-child')
+  await b.waitForSelector(key('pick-0'))
+  step('a phone switches between game and chat')
+
   // by keyboard, and a double click
+  assert.equal(await a.locator('.gameMini').count(), 2)
   await a.focus(key('pick-0'))
   await a.keyboard.press('Enter')
   await a.keyboard.press('Enter')
@@ -114,6 +160,7 @@ try {
   await b.dblclick(key('pick-0'))
   await text(b, 'Sama!')
   assert.match(await a.textContent('#gameNews'), /Sama/)
+  for (const p of [a, b]) assert.deepEqual((await p.locator('.gameOption.hit .gameWho').allTextContents()).sort(), p === a ? ['Bima', 'Kamu'] : ['Kamu', 'Rani'])
   await tidy(b, 'phone-pilih-revealed')
   step('choices stay secret until both have answered')
 
@@ -285,6 +332,7 @@ try {
   await b.keyboard.press('Escape')
   await b.waitForSelector('#games', { state: 'hidden' })
   assert.equal(await b.evaluate(() => document.activeElement.id), 'gameOpen')
+  assert.ok(await b.locator('#message').isVisible(), 'the chat did not come back')
   await a.click(key('pick-0'))
   await b.waitForSelector('#gameOpen.unread')
   await b.click('#gameOpen')
