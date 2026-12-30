@@ -79,6 +79,18 @@ try {
     return [small, next.bottom <= panel.bottom + 1, document.documentElement.scrollWidth <= innerWidth + 1]
   })
   assert.deepEqual(squeezed, [0, true, true], 'four people on a phone')
+  // on every phone, upright or on its side, all four faces are there, whole and beside each other
+  for (const [width, height] of [[360, 640], [390, 664], [844, 390], [390, 844]]) {
+    await people[2].setViewportSize({ width, height })
+    await people[2].waitForTimeout(300)
+    await people[2].screenshot({ path: `${shots}/group-game-${width}x${height}.png` })
+    const wrong = await people[2].evaluate(() => {
+      const faces = [...document.querySelectorAll('.tile')].filter((t) => t.checkVisibility()).map((t) => t.getBoundingClientRect())
+      const over = faces.some((r, i) => faces.some((q, j) => i < j && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1))
+      return [faces.length === 4 || faces.length + ' faces', !over || 'overlap', faces.every((r) => r.width < 3 * r.height && r.height > 55 && r.right <= innerWidth) || 'a strip'].filter((x) => x !== true)
+    })
+    assert.deepEqual(wrong, [], width + 'x' + height)
+  }
   for (const p of people) await p.click('#games [data-key="minimise"]')
   await people[2].waitForSelector('#message', { state: 'visible' })
   console.log('four people play together')
