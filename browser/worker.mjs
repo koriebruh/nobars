@@ -47,7 +47,9 @@ const browser = await firefox.launch({
     'browser.translations.enable': false,
     'media.autoplay.default': 0,
     'media.autoplay.blocking_policy': 0,
+    // these two would go around the proxy
     'media.peerconnection.enabled': false,
+    'network.webtransport.enabled': false,
     'media.videocontrols.picture-in-picture.video-toggle.enabled': false,
     'dom.webnotifications.enabled': false,
     'dom.ipc.processCount': 2,

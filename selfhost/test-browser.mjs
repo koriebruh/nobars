@@ -75,7 +75,10 @@ export async function testBrowser(bin, env, home, port) {
 
       const gone = once(app, 'exit')
       if (how === 'crash') app.kill('SIGKILL')
-      else assert.equal(spawnSync(bin, ['--stop'], { env }).status, 0)
+      else {
+        const { status, stdout } = spawnSync(bin, ['--stop'], { env, encoding: 'utf8' })
+        assert.equal(status, 0, stdout)
+      }
       await gone
       let left
       for (const end = Date.now() + 10000; (left = running(bin, home)).length && Date.now() < end; ) await wait(200)

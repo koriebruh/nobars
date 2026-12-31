@@ -1,6 +1,7 @@
 // The shared Firefox itself: its picture, its sound, what its pages may not do, and that it ends.
 // Starts everything it needs. Needs ffmpeg (to look at the stream) and Linux or macOS (`ps`).
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createSocket } from 'node:dgram'
 import { once } from 'node:events'
 import { createServer, connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
@@ -136,7 +137,8 @@ function checkSound(got, tone) {
 async function open(url, ms) {
   if (info.active) room.browser.command({ action: 'navigate', url })
   else assert.ok(openBrowser(room, url, send), 'the shared browser does not start')
-  await until(url, () => info.url === url && !info.loading, ms)
+  // a page may add to its address at once
+  await until(url, () => info.url.startsWith(url) && !info.loading, ms)
 }
 const click = (x, y) => {
   for (const phase of ['down', 'up']) room.browser.command({ action: 'pointer', phase, x, y })
@@ -187,6 +189,12 @@ for (const address of ['127.0.0.1', '::1', own].filter(Boolean)) {
   if (!(await Promise.race([once(door, 'listening'), once(door, 'error')])).length) {
     const { port } = door.address()
     await once(connect(port, address), 'close')
+    // WebTransport comes over UDP
+    const hatch = createSocket(address.includes(':') ? 'udp6' : 'udp4').on('message', () => visits++)
+    hatch.bind(port, address)
+    await once(hatch, 'listening')
+    hatch.send('knock', port, address)
+    doors.push(hatch)
     hosts.push((address.includes(':') ? `[${address}]` : address) + ':' + port)
     if (address === '127.0.0.1') hosts.push('localhost:' + port)
     doors.push(door)

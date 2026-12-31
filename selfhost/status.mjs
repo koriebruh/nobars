@@ -27,7 +27,9 @@ function born(pid) {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
     const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
-    return boot + ':' + stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    // Z: it has ended, and only waits for its parent to notice
+    return fields[0] === 'Z' ? undefined : boot + ':' + fields[19]
   } catch {}
 }
 

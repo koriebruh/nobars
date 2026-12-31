@@ -63,6 +63,9 @@
         frame.src = `${scheme}://${host}/frame`
         document.body.append(frame)
       }
+      try {
+        new WebTransport(`https://${host}/transport`).closed.catch(() => {})
+      } catch {}
       for (const scheme of ['ws', 'wss'])
         try {
           new WebSocket(`${scheme}://${host}/socket`)
