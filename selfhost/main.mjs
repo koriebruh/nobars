@@ -1,24 +1,24 @@
 // Entry point of the single-file app: server.mjs, its web files and a Cloudflare quick tunnel.
-import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { fchmodSync, fstatSync, mkdtempSync, readSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
-import { getRawAsset } from 'node:sea'
+import { fchmodSync, fstatSync, readSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute } from 'node:path'
+import { install } from '../browser/firefox.mjs'
 import { openTunnel } from './cloudflared.mjs'
 import { server } from './shim.mjs'
-import { browserImage, command, status, stop, windows, writeStatus } from './status.mjs'
+import { command, status, stop, windows, writeStatus } from './status.mjs'
 
 const help = `Nobar's ${NOBAR_VERSION}: ruang nonton bareng dari komputermu sendiri.
 
   ${command()}             jalankan dan buat link internet lewat Cloudflare
   ${command()} --local     hanya untuk komputer ini, tanpa internet
-${windows ? '' : `  ${command()} --setup-browser  siapkan browser bersama (perlu Docker, sekali, ulangi setelah memperbarui)\n`}  ${command()} --status    cek sudah jalan atau belum
+  ${command()} --status    cek sudah jalan atau belum
   ${command()} --stop      matikan, juga yang jalan di latar belakang
   ${command()} --version   tampilkan versi
   ${command()} --help      tampilkan bantuan ini
 
+Saat pertama jalan, Firefox untuk browser bersama diunduh sendiri. Tanpa itu: NOBAR_BROWSER=off
 Matikan dengan Ctrl+C atau ${command()} --stop. Port bawaan 3200, ganti dengan: ${command(3300)}
 Halaman web lain untuk link teman: NOBAR_WEB_ORIGIN=https://... (kosongkan untuk mematikan)`
 
@@ -42,7 +42,7 @@ function quit(message, code = 1) {
 process.on('uncaughtException', (error) => quit("Nobar's berhenti: " + (error?.message || error)))
 
 const args = process.argv.slice(2)
-const unknown = args.find((arg) => !['--local', '--setup-browser', '--status', '--stop', '--version', '--help', '-h'].includes(arg))
+const unknown = args.find((arg) => !['--local', '--status', '--stop', '--version', '--help', '-h'].includes(arg))
 if (unknown) quit(`Pilihan tidak dikenal: ${unknown}\n\n${help}`, 2)
 if (args.includes('--help') || args.includes('-h')) {
   console.log(help)
@@ -68,20 +68,6 @@ if (args.includes('--stop')) {
   process.exit(stopped ? 0 : 1)
 }
 
-if (args.includes('--setup-browser') && windows) quit('Browser bersama belum ada di versi Windows. Fitur lain tetap jalan.')
-// The image is built here from the files inside this app, so no source code is needed.
-if (args.includes('--setup-browser')) {
-  const dir = mkdtempSync(join(tmpdir(), 'nobars-browser-'))
-  for (const name of ['Dockerfile', 'worker.mjs', 'tabs.mjs', 'filter.mjs', 'start.sh'])
-    writeFileSync(join(dir, name), Buffer.from(getRawAsset('browser/' + name)))
-  const built = spawnSync('docker', ['build', '-t', 'nobar-gecko:local', dir], { stdio: 'inherit' })
-  rmSync(dir, { recursive: true, force: true })
-  if (built.error?.code === 'ENOENT') quit('Docker belum terpasang.')
-  if (built.status !== 0) quit('Image browser gagal dibuat. Pastikan Docker aktif dan internet tersambung.')
-  console.log('Browser bersama siap. Jalankan ' + command())
-  process.exit()
-}
-
 const local = args.includes('--local')
 hold = windows
 // Taken before the tunnel opens, so the tunnel can never lead to somebody else's program.
@@ -97,9 +83,15 @@ console.log(`Nobar's ${NOBAR_VERSION}`)
 note = writeStatus(port, NOBAR_VERSION)
 process.on('exit', note.remove)
 
-// The shared Firefox runs in its container or not at all.
-const image = browserImage()
-const browser = image === 'ready'
+let browser = process.env.NOBAR_BROWSER !== 'off',
+  problem = ''
+if (browser)
+  try {
+    await install(console.log)
+  } catch (error) {
+    browser = false
+    problem = error.message + ' '
+  }
 process.env.NOBAR_BROWSER = browser ? 'enabled' : 'off'
 const web = process.env.NOBAR_WEB_ORIGIN ?? 'https://nobars.vercel.app'
 delete process.env.NOBAR_WEB_ORIGIN
@@ -136,22 +128,14 @@ if (!local) {
 // the port is given up some seconds before the process ends, so the note goes first
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, note.remove)
 const { rooms } = await import('../server.mjs')
-delete process.env.NOBAR_HOST_KEY // so that docker does not inherit it
+delete process.env.NOBAR_HOST_KEY // so that the shared browser does not inherit it
 const count = () =>
   note.update({ rooms: rooms.size, people: [...rooms.values()].reduce((sum, room) => sum + room.members.size, 0) })
 note.update({ ready: true, browser, origin: tunnel?.piped ? '' : tunnel?.origin })
 count()
 setInterval(count, 5000).unref()
 
-console.log(
-  browser
-    ? 'Browser bersama: AKTIF (Firefox di Docker).'
-    : windows
-      ? 'Browser bersama: belum ada di versi Windows. Fitur lain tetap jalan.'
-    : image === 'none'
-      ? 'Browser bersama: MATI, karena Docker tidak terpasang. Fitur lain tetap jalan.'
-      : 'Browser bersama: MATI, karena Docker tidak aktif atau image nobar-gecko:local belum ada. Fitur lain tetap jalan.',
-)
+console.log(browser ? 'Browser bersama: AKTIF.' : `Browser bersama: MATI. ${problem}Fitur lain tetap jalan.`)
 if (tunnel && !tunnel.connected)
   console.log('Peringatan: tunnel belum tersambung. Bila link tidak terbuka, jaringanmu mungkin memblokir port 7844.')
 if (local) console.log(`\nBuka di komputer ini:\n\n  ${link}\n`)

@@ -1,18 +1,25 @@
+import { fileURLToPath } from 'node:url'
+
+const files = {
+  '/tabs': 'tabs.html',
+  '/capture': 'capture.html',
+  '/still': 'still.html',
+  '/late': 'late.html',
+  '/evil': 'evil.html',
+  '/sample.webm': 'sample.webm',
+}
+// More than one site, because Firefox moves a tab to another process when it goes from one site to another.
 export async function fixture(page) {
-  // Only the private test image includes this deliberate failure trigger.
+  // a deliberate failure, to test that the room recovers
   page.on('console', (message) => {
     if (page.url() === 'https://nobar.test/second' && message.text() === 'TEST_WORKER_EXIT')
       process.exit(12)
   })
-  await page.route('https://nobar.test/**', (r) => {
-    const video = r.request().url().endsWith('sample.webm')
+  await page.route(/^https:\/\/(nobar|other|frame)\.test\//, (r) => {
+    const file = files[new URL(r.request().url()).pathname] || 'index.html'
     return r.fulfill({
-      path: r.request().url().endsWith('/tabs')
-        ? '/fixture/tabs.html'
-        : video
-          ? '/fixture/sample.webm'
-          : '/fixture/index.html',
-      contentType: video ? 'video/webm' : 'text/html',
+      path: fileURLToPath(new URL(file, import.meta.url)),
+      contentType: file.endsWith('.webm') ? 'video/webm' : 'text/html',
     })
   })
 }

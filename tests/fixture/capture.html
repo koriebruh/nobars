@@ -1,0 +1,86 @@
+<!doctype html>
+<title>Capture</title>
+<style>
+  * { margin: 0 }
+  canvas { display: block }
+  iframe { position: absolute; top: 100px; left: 100px; width: 90px; height: 40px }
+</style>
+<canvas width="1280" height="720"></canvas>
+<script>
+  // Moves and sounds without end. Clicks make it, and a frame of another site in it, try
+  // everything a page may not do; the answers go into the address, which the room gets to see.
+  const query = new URLSearchParams(location.search),
+    framed = window !== top
+  if (!framed) {
+    const paper = document.querySelector('canvas').getContext('2d')
+    let n = 0
+    ;(function draw() {
+      paper.fillStyle = '#' + query.get('color')
+      paper.fillRect(0, 0, 1280, 720)
+      paper.fillStyle = '#fff'
+      paper.fillRect((n++ * 12) % 1000 + 100, 200, 100, 300)
+      requestAnimationFrame(draw)
+    })()
+    const audio = new AudioContext(),
+      tone = audio.createOscillator()
+    tone.frequency.value = query.get('tone')
+    tone.connect(audio.destination)
+    tone.start()
+    const frame = document.createElement('iframe')
+    frame.allow = 'camera; microphone; display-capture; autoplay'
+    frame.src = 'https://frame.test/capture'
+    document.body.append(frame)
+  }
+  const record = (what) => navigator.mediaDevices.getUserMedia(what)
+  const asks = {
+    display: () => navigator.mediaDevices.getDisplayMedia({ video: true }),
+    screen: () => record({ video: { mediaSource: 'screen' } }),
+    window: () => record({ video: { mediaSource: 'window' } }),
+    tab: () => record({ video: { mediaSource: 'browser' } }),
+    tabWithSound: () => record({ video: { mediaSource: 'browser' }, audio: { mediaSource: 'audioCapture' } }),
+    microphone: () => record({ audio: true }),
+    camera: () => record({ video: true }),
+    ...(framed && { sound: () => record({ audio: { mediaSource: 'audioCapture' } }) }),
+  }
+  const ask = async () =>
+    Object.fromEntries(
+      await Promise.all(
+        Object.entries(asks).map(async ([name, get]) => [
+          name,
+          await Promise.race([
+            get().then(() => 'ALLOWED', (e) => e.name),
+            new Promise((done) => setTimeout(done, 5000, 'no answer')),
+          ]),
+        ]),
+      ),
+    )
+  function escape() {
+    for (const host of query.get('hosts').split(',')) {
+      for (const scheme of ['http', 'https']) {
+        fetch(`${scheme}://${host}/fetch`, { mode: 'no-cors' }).catch(() => {})
+        new Image().src = `${scheme}://${host}/image`
+        const frame = document.createElement('iframe')
+        frame.src = `${scheme}://${host}/frame`
+        document.body.append(frame)
+      }
+      for (const scheme of ['ws', 'wss'])
+        try {
+          new WebSocket(`${scheme}://${host}/socket`)
+        } catch {}
+    }
+  }
+  // Firefox only considers a screen after a click in the same document, so both get one: the frame first
+  if (framed) onclick = async () => parent.postMessage(await ask(), '*')
+  else {
+    const answer = new Promise((done) => (onmessage = ({ data }) => done(data)))
+    onclick = async () => {
+      const own = await ask(),
+        frame = await answer
+      escape()
+      setTimeout(() => {
+        query.set('answers', JSON.stringify({ own, frame }))
+        history.replaceState(null, '', '?' + query)
+      }, 2500)
+    }
+  }
+</script>

@@ -1,5 +1,5 @@
 // Volume and mute of everything people watch: shared browser, YouTube, video file, shared screen.
-// Needs the server on port 3000, but no Docker and no network: the page is fed a made-up session.
+// Needs the server on port 3000, but no shared browser and no network: the page is fed a made-up session.
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { named } from './named.mjs'

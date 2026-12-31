@@ -1,4 +1,4 @@
-// Checks the built app without a tunnel or Docker: npm run selfhost && node selfhost/test.mjs
+// Checks the built app without a tunnel: npm run selfhost && node selfhost/test.mjs
 // The internet part of --status is checked against a stand-in for the tunnel on this computer.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -12,13 +12,14 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
 import { writeStatus } from './status.mjs'
+import { testBrowser } from './test-browser.mjs'
 
 const root = new URL('..', import.meta.url)
 const bin = fileURLToPath(new URL('dist/nobars', root))
-const base = 'http://localhost:3200'
+const base = 'http://localhost:3240'
 // a home of its own: the status note of an app that really runs here is not touched
 const home = mkdtempSync(join(tmpdir(), 'nobars-test-'))
-const env = { PATH: '/nonexistent', HOME: home }
+const env = { PATH: '/nonexistent', HOME: home, PORT: '3240', NOBAR_BROWSER: 'off' }
 const noteFile = (port) => join(home, '.cache/nobars', `status-${port}.json`)
 const check = async (port, what = '--status') => {
   const child = spawn(bin, [what], { env: { ...env, ...(port && { PORT: String(port) }) } })
@@ -40,7 +41,7 @@ const app = spawn(bin, ['--local'], { cwd: '/', env, stdio: ['ignore', 'pipe', '
 const exited = once(app, 'exit')
 try {
   const out = await started(app)
-  assert.match(out, /http:\/\/localhost:3200\n/)
+  assert.match(out, /http:\/\/localhost:3240\n/)
   assert.match(out, /Browser bersama: MATI/)
   assert.doesNotMatch(out, /[a-f0-9]{64}/)
 
@@ -70,7 +71,7 @@ try {
   assert.equal(missing.status, 404)
   assert.equal(await missing.text(), readFileSync(new URL('public/404.html', root), 'utf8'))
 
-  const socket = new WebSocket('ws://localhost:3200/room', { origin: base })
+  const socket = new WebSocket('ws://localhost:3240/room', { origin: base })
   await once(socket, 'open')
   const hex = () => randomBytes(16).toString('hex')
   const inbox = []
@@ -81,22 +82,22 @@ try {
     return inbox.find((m) => m.type === type)
   }
   await until('roles')
-  // no Docker: the shared browser is refused, nothing is started on this computer
+  // switched off: the shared browser is refused, nothing is started on this computer
   socket.send(JSON.stringify({ type: 'browser', action: 'navigate', url: 'https://example.com/' }))
   const answer = await until('browser')
   assert.equal(answer.active, false)
   assert.match(answer.error, /dinonaktifkan/)
-  const stranger = new WebSocket('ws://localhost:3200/room', { origin: 'https://wrong.invalid' })
+  const stranger = new WebSocket('ws://localhost:3240/room', { origin: 'https://wrong.invalid' })
   await once(stranger, 'error')
 
   // ---- --status of the running app
-  const good = readFileSync(noteFile(3200), 'utf8')
-  assert.equal(statSync(noteFile(3200)).mode & 0o777, 0o600)
+  const good = readFileSync(noteFile(3240), 'utf8')
+  assert.equal(statSync(noteFile(3240)).mode & 0o777, 0o600)
   let [code, says] = await check()
   assert.equal(code, 0, says)
-  assert.match(says, /BERJALAN di port 3200, sejak .*20\d\d/)
+  assert.match(says, /BERJALAN di port 3240, sejak .*20\d\d/)
   assert.match(says, /hanya untuk komputer ini/)
-  assert.match(says, /Docker belum terpasang/)
+  assert.match(says, /Browser bersama: mati/)
   // the room made above is counted within some seconds
   for (let i = 0; !says.includes('Ruang: 1, orang di dalamnya: 1'); i++) {
     assert.ok(i < 8, says)
@@ -110,7 +111,7 @@ try {
   await once(fake, 'listening')
   const origin = 'http://127.0.0.1:' + fake.address().port
   const withOrigin = async (origin) => {
-    writeFileSync(noteFile(3200), JSON.stringify({ ...JSON.parse(good), origin }))
+    writeFileSync(noteFile(3240), JSON.stringify({ ...JSON.parse(good), origin }))
     const [code, says] = await check()
     assert.equal(code, 0, 'it still runs')
     return says
@@ -133,17 +134,17 @@ try {
   const changed = (change) => JSON.stringify({ ...JSON.parse(good), ...change })
   const useless = ['', '{', 'null', '[]', '{}', '"x"', good.slice(0, 40)]
   for (const text of [...useless, changed({ born: '1' }), changed({ pid: 4194999 }), changed({ pid: '../1' })]) {
-    writeFileSync(noteFile(3200), text)
+    writeFileSync(noteFile(3240), text)
     ;[code, says] = await check()
     assert.equal(code, 1, text)
-    assert.match(says, /Port 3200 dipakai program lain/, text)
+    assert.match(says, /Port 3240 dipakai program lain/, text)
   }
-  writeFileSync(noteFile(3200), changed({ version: '\x1b[31mx', since: -5, rooms: 'a' }))
+  writeFileSync(noteFile(3240), changed({ version: '\x1b[31mx', since: -5, rooms: 'a' }))
   ;[code, says] = await check()
   assert.equal(code, 0)
   assert.ok(!says.includes('\x1b'), 'nothing in the note reaches the terminal unchecked')
   // hangs: the process is there but does not answer
-  writeFileSync(noteFile(3200), good)
+  writeFileSync(noteFile(3240), good)
   app.kill('SIGSTOP')
   ;[code, says] = await check()
   app.kill('SIGCONT')
@@ -151,103 +152,103 @@ try {
   assert.match(says, /tidak menjawab/)
 
   // ---- --status of ports without the app
-  ;[code, says] = await check(32441)
+  ;[code, says] = await check(3241)
   assert.equal(code, 1)
-  assert.match(says, /TIDAK berjalan di port 32441\.\nJalankan: PORT=32441 \.\/nobars/)
-  const silent = createServer(() => {}).listen(32441, '127.0.0.1')
+  assert.match(says, /TIDAK berjalan di port 3241\.\nJalankan: PORT=3241 \.\/nobars/)
+  const silent = createServer(() => {}).listen(3241, '127.0.0.1')
   await once(silent, 'listening')
-  ;[code, says] = await check(32441)
+  ;[code, says] = await check(3241)
   assert.equal(code, 1)
-  assert.match(says, /Port 32441 dipakai program lain/)
+  assert.match(says, /Port 3241 dipakai program lain/)
   silent.close()
   for (const HOME of ['', 'sini']) assert.equal(spawnSync(bin, ['--stop'], { env: { ...env, HOME } }).status, 2, 'HOME=' + HOME)
   for (const PORT of ['99999', '-1', '3.5', '33oo', '0']) assert.equal(spawnSync(bin, ['--status'], { env: { ...env, PORT } }).status, 2, PORT)
   assert.match(execFileSync(bin, ['--help'], { env, encoding: 'utf8' }), /--status/)
 
   // ---- another one on its own port, killed the hard way: its note stays behind and fools nobody
-  const doomed = spawn(bin, ['--local'], { env: { ...env, PORT: '32441' }, stdio: ['ignore', 'pipe', 'inherit'] })
+  const doomed = spawn(bin, ['--local'], { env: { ...env, PORT: '3241' }, stdio: ['ignore', 'pipe', 'inherit'] })
   await started(doomed)
-  assert.equal((await check(32441))[0], 0)
+  assert.equal((await check(3241))[0], 0)
   doomed.kill('SIGKILL')
   await once(doomed, 'exit')
-  assert.ok(statSync(noteFile(32441)))
-  ;[code, says] = await check(32441)
+  assert.ok(statSync(noteFile(3241)))
+  ;[code, says] = await check(3241)
   assert.equal(code, 1)
   assert.match(says, /TIDAK berjalan/)
 
   // ---- --stop: only ever the process that wrote the note
   {
     const running = async (HOME = home) => {
-      const child = spawn(bin, ['--local'], { env: { ...env, HOME, PORT: '32441' }, stdio: ['ignore', 'pipe', 'inherit'] })
+      const child = spawn(bin, ['--local'], { env: { ...env, HOME, PORT: '3241' }, stdio: ['ignore', 'pipe', 'inherit'] })
       await started(child)
       return child
     }
     let target = await running()
     let gone = once(target, 'exit')
-    assert.deepEqual(await check(32441, '--stop'), [0, "Nobar's di port 32441 sudah dimatikan.\n"])
+    assert.deepEqual(await check(3241, '--stop'), [0, "Nobar's di port 3241 sudah dimatikan.\n"])
     assert.deepEqual(await gone, [0, null])
-    assert.equal((await check(32441))[0], 1)
-    assert.deepEqual(await check(32441, '--stop'), [0, "Nobar's memang tidak berjalan di port 32441.\n"])
+    assert.equal((await check(3241))[0], 1)
+    assert.deepEqual(await check(3241, '--stop'), [0, "Nobar's memang tidak berjalan di port 3241.\n"])
     // a stale note whose pid now belongs to somebody else's process
     const bystander = spawn('/bin/sleep', ['60'])
     let died = false
     bystander.on('exit', () => (died = true))
     for (const born of [JSON.parse(good).born, '1', '', JSON.parse(good).born.split(':')[0] + ':1']) {
-      writeFileSync(noteFile(32441), changed({ pid: bystander.pid, born }))
-      assert.match((await check(32441, '--stop'))[1], /memang tidak berjalan/)
+      writeFileSync(noteFile(3241), changed({ pid: bystander.pid, born }))
+      assert.match((await check(3241, '--stop'))[1], /memang tidak berjalan/)
     }
     for (const pid of [0, -1, 1, '1', null, 1.5]) {
-      writeFileSync(noteFile(32441), changed({ pid }))
-      assert.match((await check(32441, '--stop'))[1], /memang tidak berjalan/)
+      writeFileSync(noteFile(3241), changed({ pid }))
+      assert.match((await check(3241, '--stop'))[1], /memang tidak berjalan/)
     }
     // the start of our own process, but from an earlier boot
     target = await running()
-    const real = readFileSync(noteFile(32441), 'utf8')
+    const real = readFileSync(noteFile(3241), 'utf8')
     const earlier = JSON.parse(real).born.replace(/^[^:]+/, '00000000-0000-0000-0000-000000000000')
-    writeFileSync(noteFile(32441), JSON.stringify({ ...JSON.parse(real), born: earlier }))
-    let [code, says] = await check(32441, '--stop')
+    writeFileSync(noteFile(3241), JSON.stringify({ ...JSON.parse(real), born: earlier }))
+    let [code, says] = await check(3241, '--stop')
     assert.equal(code, 1)
     assert.match(says, /dipakai program lain.*\nTidak ada yang dimatikan/)
     // the port belongs to a program without a note
-    rmSync(noteFile(32441))
-    assert.equal((await check(32441, '--stop'))[0], 1)
+    rmSync(noteFile(3241))
+    assert.equal((await check(3241, '--stop'))[0], 1)
     assert.ok(target.exitCode === null && target.signalCode === null, 'left alone')
     // twice at the same moment, and one that hangs
-    writeFileSync(noteFile(32441), real)
+    writeFileSync(noteFile(3241), real)
     target.kill('SIGSTOP')
-    ;[code, says] = await check(32441, '--stop')
+    ;[code, says] = await check(3241, '--stop')
     assert.equal(code, 1)
     assert.ok(says.includes('kill -9 ' + target.pid))
     gone = once(target, 'exit')
     target.kill('SIGCONT')
     await gone
     target = await running()
-    for (const [code] of await Promise.all([check(32441, '--stop'), check(32441, '--stop')])) assert.equal(code, 0)
+    for (const [code] of await Promise.all([check(3241, '--stop'), check(3241, '--stop')])) assert.equal(code, 0)
     assert.ok(!died, 'the bystander was never touched')
     bystander.kill()
-    writeFileSync(noteFile(32441), changed({ born: '1' }))
+    writeFileSync(noteFile(3241), changed({ born: '1' }))
   }
 
   // ---- the writer itself, given a whole host link: only the origin is kept
   process.env.HOME = home
-  const own = writeStatus(32442, '1.0.0')
-  assert.match((await check(32442))[1], /sedang disiapkan/)
+  const own = writeStatus(3242, '1.0.0')
+  assert.match((await check(3242))[1], /sedang disiapkan/)
   own.update({ ready: true, origin: `https://red-fox.trycloudflare.com/#host=${'cd'.repeat(32)}` })
-  assert.equal(JSON.parse(readFileSync(noteFile(32442), 'utf8')).origin, 'https://red-fox.trycloudflare.com')
-  assert.doesNotMatch(readFileSync(noteFile(32442), 'utf8'), /[a-f0-9]{64}|host=/)
+  assert.equal(JSON.parse(readFileSync(noteFile(3242), 'utf8')).origin, 'https://red-fox.trycloudflare.com')
+  assert.doesNotMatch(readFileSync(noteFile(3242), 'utf8'), /[a-f0-9]{64}|host=/)
   own.remove()
   own.update({ rooms: 9 })
-  assert.throws(() => statSync(noteFile(32442)), 'removed, and not written again')
+  assert.throws(() => statSync(noteFile(3242)), 'removed, and not written again')
   // the next app on the port has a note of its own, which the old one leaves alone
-  writeFileSync(noteFile(32442), good)
+  writeFileSync(noteFile(3242), good)
   own.remove()
-  assert.equal(readFileSync(noteFile(32442), 'utf8'), good)
-  rmSync(noteFile(32442))
+  assert.equal(readFileSync(noteFile(3242), 'utf8'), good)
+  rmSync(noteFile(3242))
   // nowhere to write: a warning, and the app goes on
   const blocked = join(home, 'blocked')
   mkdirSync(blocked)
   writeFileSync(join(blocked, '.cache'), '')
-  const stubborn = spawn(bin, ['--local'], { env: { ...env, HOME: blocked, PORT: '32441' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const stubborn = spawn(bin, ['--local'], { env: { ...env, HOME: blocked, PORT: '3241' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const warning = stubborn.stderr.setEncoding('utf8').toArray()
   await started(stubborn)
   stubborn.kill('SIGTERM')
@@ -271,12 +272,15 @@ try {
   const second = spawn(bin, ['--local'], { env, stdio: ['ignore', 'ignore', 'pipe'] })
   const complaint = second.stderr.setEncoding('utf8').toArray()
   assert.equal((await once(second, 'exit'))[0], 1)
-  assert.match((await complaint).join(''), /Port 3200 sedang dipakai/)
+  assert.match((await complaint).join(''), /Port 3240 sedang dipakai/)
 
   app.kill('SIGINT')
   assert.deepEqual(await exited, [0, null])
-  assert.deepEqual(readdirSync(join(home, '.cache/nobars')), ['status-32441.json'], 'the note is gone')
+  assert.deepEqual(readdirSync(join(home, '.cache/nobars')), ['status-3241.json'], 'the note is gone')
   assert.equal((await check())[0], 1)
+  // the sound of a page needs the sound server of this computer; nothing is heard
+  const sound = Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(XDG_RUNTIME_DIR|PULSE_.*)$/.test(name)))
+  await testBrowser(bin, { ...env, ...sound, NOBAR_BROWSER: '' }, home, 3243)
   console.log('ok')
 } finally {
   app.kill('SIGKILL')

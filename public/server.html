@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Unduh Nobar's untuk Linux dan jalankan ruang nonton bareng dari komputermu sendiri, lengkap dengan browser bersama." />
+    <meta name="description" content="Unduh Nobar's untuk Windows atau Linux dan jalankan ruang nonton bareng dari komputermu sendiri, lengkap dengan browser bersama." />
     <title>Server sendiri — Nobar's</title>
     <link rel="preload" href="/text.woff2" as="font" type="font/woff2" crossorigin />
     <script src="/theme.js"></script>
@@ -31,7 +31,7 @@
         <div>
           <h1>Server Nobar's di komputermu sendiri</h1>
           <svg class="squiggle" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><use href="#c-squiggle" /></svg>
-          <p>Buat Windows dan Linux, gratis, satu berkas saja. <strong>Nggak perlu Node.js, nggak perlu kode sumber.</strong> Temanmu cukup buka link.</p>
+          <p>Buat Windows dan Linux, gratis, satu berkas saja. <strong>Nggak perlu pasang apa-apa lagi.</strong> Temanmu juga nggak, cukup buka link.</p>
           <p class="small">Cuma mau ikut nonton? Nggak perlu unduh apa-apa, buka saja link dari temanmu. macOS belum ada versinya.</p>
         </div>
         <div class="art" aria-hidden="true">
@@ -52,29 +52,27 @@
         <ol class="steps">
           <!-- the addresses of the downloads are here twice, and in README.md: tests/server.mjs keeps them the same -->
           <li><h2>Unduh</h2>
-            <div class="onWindows"><a class="primary" id="downloadWindows" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip">Unduh untuk Windows</a><p class="small">Versi 1.3.1, unduhan 46 MB. Klik kanan berkasnya, pilih Extract All, lalu buka foldernya. Atau lewat PowerShell:</p><div class="cmd"><pre><code>curl.exe -fLO https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip; tar -xf nobars-windows-x64.zip</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div>
-            <div class="onLinux"><a class="primary" id="downloadLinux" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz">Unduh untuk Linux</a><p class="small">Versi 1.3.1, unduhan 52 MB. Ekstrak, lalu buka terminal di folder itu. Atau langsung lewat terminal:</p><div class="cmd"><pre><code>curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></li>
+            <div class="onWindows"><a class="primary" id="downloadWindows" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip">Unduh untuk Windows</a><p class="small">Versi 1.4.0, unduhan 46 MB. Klik kanan berkasnya, pilih Extract All, lalu buka foldernya.</p></div>
+            <div class="onLinux"><a class="primary" id="downloadLinux" href="https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz">Unduh untuk Linux</a><p class="small">Versi 1.4.0, unduhan 52 MB. Ekstrak, lalu buka terminal di folder itu. Atau langsung lewat terminal:</p><div class="cmd"><pre><code>curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-linux-x64.tar.gz | tar xz</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></li>
           <li><h2>Jalankan</h2>
-            <div class="onWindows"><p>Klik dua kali <strong>nobars</strong>. Atau lewat PowerShell: klik kanan di folder itu, pilih Open in Terminal (Windows 10: tahan Shift, klik kanan, Open PowerShell window here), lalu:</p><div class="cmd"><pre><code>.\nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Muncul peringatan “Windows protected your PC”? Klik More info, lalu Run anyway. Itu muncul karena aplikasinya belum punya sertifikat berbayar.</p></div>
+            <div class="onWindows"><p>Klik dua kali <strong>nobars</strong>.</p><p class="small">Muncul peringatan “Windows protected your PC”? Klik More info, lalu Run anyway. Itu muncul karena aplikasinya belum punya sertifikat berbayar.</p></div>
             <div class="onLinux"><div class="cmd"><pre><code>./nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div>
-            <p class="small">Muncul link host. <strong>Itu rahasia, buat kamu saja:</strong> yang punya bisa membuat ruang di komputermu. Buka, klik Buat ruang, lalu kirim ke teman link dari tombol Undang teman.</p></li>
-          <li><h2>Cek lagi aktif atau nggak</h2>
-            <div class="onWindows"><div class="cmd"><pre><code>.\nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div>
-            <div class="onLinux"><div class="cmd"><pre><code>./nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div>
-            <p class="small">Buka terminal lain di folder yang sama.</p></li>
+            <p class="small">Pertama kali jalan, aplikasinya mengunduh Firefox buat browser bersama, sekitar 100 MB. Tunggu beberapa menit. Berikutnya nggak perlu lagi.</p></li>
+          <li><h2>Ajak teman</h2>
+            <p>Muncul link host di jendelanya. Salin, buka di browser, lalu klik Buat ruang. Setelah itu klik Undang teman dan kirim link-nya.</p>
+            <p class="small"><strong>Link host itu rahasia, buat kamu saja:</strong> yang punya bisa membuat ruang di komputermu. Yang dikirim ke teman cuma link dari tombol Undang teman.</p></li>
           <li><h2>Matikan</h2>
-            <div class="onWindows"><div class="cmd"><pre><code>.\nobars --stop</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Bisa juga tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di jendelanya, atau tutup jendelanya.</p></div>
-            <div class="onLinux"><div class="cmd"><pre><code>./nobars --stop</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p class="small">Bisa juga tekan <kbd>Ctrl</kbd>+<kbd>C</kbd> di terminalnya. Yang jalan di latar belakang ikut mati dengan perintah ini.</p></div></li>
+            <p>Selesai nonton? Tutup saja jendelanya.</p></li>
         </ol>
       </section>
 
       <section class="torn">
         <h2>Mau tahu lebih?</h2>
-        <details><summary>Apa bedanya dengan server gratis di situs ini?</summary><div><ul class="needs"><li><strong>Browser bersama:</strong> buka situs bareng di satu Firefox. Server gratis nggak punya ini. Baru ada di Linux, dan perlu Docker.</li><li><strong>Cari YouTube</strong> langsung dari ruang, nggak perlu tempel link.</li><li>Photo booth, main bareng, kamera, chat, dan berbagi layar tetap ada.</li></ul></div></details>
-        <details><summary>Komputerku bisa nggak?</summary><div><ul class="needs"><li><strong>Linux 64-bit (x86_64)</strong>, misalnya Ubuntu, Fedora, Debian, atau Mint. Alpine belum bisa.</li><li><strong>Windows 10 atau 11, 64-bit.</strong> Komputer ber-chip ARM belum dites.</li><li><strong>Sekitar 170 MB di disk,</strong> sudah termasuk cloudflared yang diunduh otomatis sekali saja.</li><li><strong>Tetap nyala</strong> dan tersambung internet selama kalian nonton.</li></ul></div></details>
-        <details class="onLinux"><summary>Contoh isi terminalnya</summary><div><figure class="term"><figcaption>Setelah ./nobars</figcaption><pre tabindex="0">Nobar's 1.3.1
+        <details><summary>Apa bedanya dengan server gratis di situs ini?</summary><div><ul class="needs"><li><strong>Browser bersama:</strong> buka situs bareng di satu Firefox. Server gratis nggak punya ini.</li><li><strong>Cari YouTube</strong> langsung dari ruang, nggak perlu tempel link.</li><li>Photo booth, main bareng, kamera, chat, dan berbagi layar tetap ada.</li></ul></div></details>
+        <details><summary>Komputerku bisa nggak?</summary><div><ul class="needs"><li><strong>Linux 64-bit (x86_64)</strong>, misalnya Ubuntu, Fedora, Debian, atau Mint. Alpine belum bisa.</li><li><strong>Windows 10 atau 11, 64-bit.</strong> Komputer ber-chip ARM belum dites.</li><li><strong>Sekitar 500 MB di disk,</strong> sudah termasuk Firefox dan cloudflared yang diunduh otomatis sekali saja.</li><li><strong>Tetap nyala</strong> dan tersambung internet selama kalian nonton.</li></ul></div></details>
+        <details><summary>Contoh isi jendelanya</summary><div><figure class="term"><figcaption>Setelah Nobar's jalan</figcaption><pre tabindex="0">Nobar's 1.4.0
 Membuka tunnel Cloudflare...
-Browser bersama: AKTIF (Firefox di Docker).
+Browser bersama: AKTIF.
 
 Link host, RAHASIA, buka sendiri:
 
@@ -84,26 +82,22 @@ Atau lewat https://nobars.vercel.app (pilih salah satu, sama rahasianya):
 
   https://nobars.vercel.app/#host=KUNCI-RAHASIA&amp;server=nama-tunnel-kamu
 
-Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.
-Matikan dengan Ctrl+C.</pre></figure><p>Tertulis <strong>Browser bersama: MATI</strong>? Itu normal, tinggal ditambah kalau mau. Pertama kali jalan juga ada baris soal mengunduh cloudflared.</p><figure class="term"><figcaption>./nobars --status, waktu jalan</figcaption><pre tabindex="0">Nobar's 1.3.1 BERJALAN di port 3200, sejak 30 Desember 2026 pukul 20.39.
-Alamat internet: bisa dibuka (https://nama-tunnel-kamu.trycloudflare.com)
-Browser bersama: siap
-Ruang: 1, orang di dalamnya: 2</pre></figure><figure class="term"><figcaption>./nobars --status, waktu nggak jalan</figcaption><pre tabindex="0">Nobar's TIDAK berjalan di port 3200.
-Jalankan: ./nobars
-Kalau kamu memakai port lain, cek dengan: PORT=3300 ./nobars --status</pre></figure></div></details>
+Untuk teman: buat ruang, klik Undang, lalu kirim link yang tersalin.</pre></figure></div></details>
+        <details><summary>Browser bersama aman nggak?</summary><div><ul class="needs"><li>Firefox-nya terpisah dari browser yang kamu pakai sehari-hari, dan mulai dari kosong setiap kali dibuka.</li><li>Situs di dalamnya nggak bisa memakai kamera, mikrofon, atau layarmu, dan nggak bisa membuka alamat di jaringan rumahmu.</li><li>Pengamannya adalah pengaman bawaan Firefox. Buka situs yang kalian percaya saja.</li><li>Semua orang di ruang melihat isinya, jadi jangan masuk ke akun pribadi di sana.</li></ul></div></details>
+        <details class="onWindows"><summary>Lewat PowerShell</summary><div><p>Unduh dan ekstrak:</p><div class="cmd"><pre><code>curl.exe -fLO https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip; tar -xf nobars-windows-x64.zip</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Jalankan:</p><div class="cmd"><pre><code>.\nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Cek masih jalan atau nggak, dari jendela lain di folder yang sama:</p><div class="cmd"><pre><code>.\nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Matikan:</p><div class="cmd"><pre><code>.\nobars --stop</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
+        <details class="onLinux"><summary>Cek dan matikan lewat terminal</summary><div><p>Dari terminal lain di folder yang sama. Cek masih jalan atau nggak:</p><div class="cmd"><pre><code>./nobars --status</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Matikan, termasuk yang jalan di latar belakang:</p><div class="cmd"><pre><code>./nobars --stop</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
         <details class="onLinux"><summary>Tetap jalan walau terminal ditutup</summary><div><p>Jalankan dari folder yang sama dengan ini. <code>nohup</code> nggak cukup.</p><div class="cmd"><pre><code>systemd-run --user --collect --unit=nobars "$PWD/nobars"</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Lihat link host-nya, pakai yang paling bawah. <strong>Isi catatan ini sama rahasianya.</strong></p><div class="cmd"><pre><code>journalctl --user -u nobars -o cat -n 20</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Mau port lain? Tambahkan <code>--setenv=PORT=3300</code> setelah <code>--user</code>.</p><p>Matikan dengan <code>./nobars --stop</code>. Di kebanyakan komputer, ini tetap mati kalau kamu logout.</p></div></details>
-        <details class="onLinux"><summary>Tambah browser bersama</summary><div><p>Pasang Docker dulu, pastikan perintah <code>docker</code> bisa dipakai tanpa <code>sudo</code>, lalu jalankan sekali. Butuh beberapa menit dan sekitar 2 GB di disk.</p><div class="cmd"><pre><code>./nobars --setup-browser</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div><p>Setelah itu matikan dan jalankan lagi Nobar's. Ulangi juga setelah ganti ke versi baru.</p></div></details>
         <details class="onWindows"><summary>Diblokir Windows atau antivirus</summary><div><p>Pastikan kamu mengunduhnya dari tombol di halaman ini. Kalau More info dan Run anyway nggak muncul, Smart App Control di Windows 11 mungkin menolaknya. Jangan matikan pelindungnya cuma buat ini: minta teman lain yang jadi server, atau pakai server gratis.</p></div></details>
         <details class="onWindows"><summary>Biar tetap jalan</summary><div><p>Jendelanya boleh dikecilkan, tapi jangan ditutup. Atur juga supaya komputernya nggak tidur selama kalian nonton.</p></div></details>
         <details class="onWindows"><summary>Port 3200 sedang dipakai</summary><div><p>Mungkin Nobar's sudah jalan, cek dengan <code>.\nobars --status</code>. Kalau dipakai program lain, ganti port-nya di PowerShell:</p><div class="cmd"><pre><code>$env:PORT=3300; .\nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
         <details class="onLinux"><summary>Port 3200 sedang dipakai</summary><div><p>Mungkin Nobar's sudah jalan, cek dengan <code>./nobars --status</code>. Kalau dipakai program lain, ganti port-nya:</p><div class="cmd"><pre><code>PORT=3300 ./nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
         <details><summary>Link-nya nggak bisa dibuka</summary><div><p>Tunggu sebentar lalu coba lagi. Kalau Cloudflare lagi gangguan, aplikasinya pindah sendiri ke server Nobar's, jadi link-nya berakhiran <code>.nobar</code>. Itu normal. Jaringan kantor dan kampus sering memblokir port 7844 yang dipakai tunnel, coba pakai internet lain.</p></div></details>
         <details><summary>Tiba-tiba mati sendiri</summary><div><p>Link internet gratisnya kadang putus, dan Nobar's ikut berhenti. Jalankan lagi, lalu kirim undangan yang baru.</p></div></details>
-        <details class="onLinux"><summary>Browser bersama: MATI</summary><div><p>Pastikan Docker aktif dan <code>docker ps</code> jalan tanpa <code>sudo</code>, ulangi <code>./nobars --setup-browser</code>, lalu jalankan ulang.</p></div></details>
+        <details><summary>Browser bersama: MATI</summary><div><p>Biasanya karena Firefox-nya gagal diunduh. Cek internet dan sisa ruang disk, matikan Nobar's, lalu jalankan lagi. Unduhannya dicoba ulang sendiri. Fitur lain tetap jalan.</p></div></details>
         <details><summary>Kamera atau berbagi layar nggak nyambung</summary><div><p>Beberapa jaringan, terutama data seluler, menghalangi sambungan langsung antar kalian. Coba salah satu pindah ke Wi-Fi.</p></div></details>
         <details class="onLinux"><summary>Permission denied</summary><div><p>Izinkan berkasnya dijalankan, lalu coba lagi:</p><div class="cmd"><pre><code>chmod +x nobars</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
-        <details class="onWindows"><summary>Mau hapus</summary><div><p>Hapus berkas <code>nobars</code> dan folder <code>.cache\nobars</code> di folder penggunamu.</p></div></details>
-        <details class="onLinux"><summary>Mau hapus</summary><div><p>Hapus berkas <code>nobars</code> dan folder <code>~/.cache/nobars</code>. Pernah pasang browser bersama? Hapus juga image-nya:</p><div class="cmd"><pre><code>docker rmi nobar-gecko:local</code></pre><button type="button" class="copy secondary" aria-live="polite" hidden>Salin</button></div></div></details>
+        <details class="onWindows"><summary>Mau hapus</summary><div><p>Matikan dulu, lalu hapus berkas <code>nobars</code> dan folder <code>.cache\nobars</code> di folder penggunamu. Firefox-nya ada di folder itu juga.</p></div></details>
+        <details class="onLinux"><summary>Mau hapus</summary><div><p>Matikan dulu, lalu hapus berkas <code>nobars</code> dan folder <code>~/.cache/nobars</code>. Firefox-nya ada di folder itu juga.</p></div></details>
         <p><a href="/">Kembali ke beranda</a></p>
       </section>
     </main>

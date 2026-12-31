@@ -1,9 +1,8 @@
 import { firefox } from 'playwright'
-import { execFileSync } from 'node:child_process'
-import assert from 'node:assert/strict'
 import { named } from './named.mjs'
+const base = process.env.BASE_URL || 'http://localhost:3014'
 const start = Date.now()
-const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
+const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.volume_scale': '0.0' } })
 try {
   const a = await named(await browser.newPage())
   const b = await named(await browser.newPage())
@@ -20,7 +19,7 @@ try {
     })
     p.on('pageerror', (e) => console.error(e))
     p.on('console', (m) => /decoder/.test(m.text()) && console.log('CONSOLE', m.text()))
-    await p.goto(p === a ? 'http://localhost:3014' : a.url())
+    await p.goto(p === a ? base : a.url())
     if (await p.locator('#createRoom:visible').count()) await p.click('#createRoom')
     await p.waitForSelector('.connected', { state: 'attached' })
   }
@@ -53,17 +52,6 @@ try {
   await b.waitForTimeout(1800)
   await b.screenshot({ path: '/tmp/nobar-interact.png' })
   console.log('address', await a.inputValue('#address'))
-  const id = execFileSync('docker', ['ps', '--filter', 'ancestor=nobar-gecko:test', '-q'], {
-    encoding: 'utf8',
-  }).trim()
-  if (id)
-    console.log(
-      execFileSync(
-        'docker',
-        ['stats', '--no-stream', '--format', '{{.MemUsage}} {{.CPUPerc}} {{.PIDs}}', id],
-        { encoding: 'utf8' },
-      ),
-    )
   await a.waitForFunction(() => document.querySelector('#address').value.includes('hello&speed=1.5'))
   await a.waitForFunction(() => window.peak > 0.05)
   console.log('Input, speed, audio passed', Date.now() - start)

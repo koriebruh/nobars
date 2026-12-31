@@ -1,6 +1,6 @@
 # Nobar's
 
-Watch-together rooms for up to 4 people: shared Firefox (in Docker), direct YouTube/file player,
+Watch-together rooms for up to 4 people: shared Firefox (headless, on the server computer), direct YouTube/file player,
 screen share, WebRTC camera and mic, chat, camera backgrounds and a photo booth. User-facing text
 is Indonesian; code and comments are English. `README.md` is the human guide.
 
@@ -8,7 +8,7 @@ is Indonesian; code and comments are English. `README.md` is the human guide.
 
 ```sh
 npm ci
-npm run browser        # build the Firefox image (nobar-gecko:local)
+npm run browser        # install the Firefox of the shared browser (about 100 MB, once)
 npm run build          # bundles app.js and public/vision/*
 node server.mjs        # http://localhost:3000, localhost only unless public mode
 npm test               # unit and protocol tests, then test.mjs, which needs the server on port 3000
@@ -16,10 +16,9 @@ npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
 Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
-`npm run test:pipe` tests the way in through the Worker (starts its own `wrangler dev`).
-`npm run test:playback` builds its fixture and starts its own server (needs Docker). `npm run test:demo`
-tests the Cloudflare server and needs nothing running; so does `npm run test:locked` (controls crossed out
-because the server lacks them or its admin switched them off).
+These need nothing running: `test:playback` (the shared browser, with its own server), `test:demo` (the Cloudflare server),
+`test:locked` (controls crossed out because the server lacks them or its admin switched them off) and `test:pipe`
+(the way in through the Worker, with its own `wrangler dev`).
 
 ## Map
 
@@ -28,7 +27,10 @@ because the server lacks them or its admin switched them off).
   without the shared browser, with `public/admin.*` as its admin page at `/admin`
   (`redirects` and `rewrites` in `vercel.json`, which `server.mjs` follows too). Its settings and their bounds are
   `numbers` and `switches` in the worker: a new one also needs an input with that id in `admin.html`. `browser/` shared Firefox
-  (`session.mjs` lifecycle, `relay.mjs` network limits, `worker.mjs` in the container, `client.js` UI).
+  through playwright-core: `session.mjs` lifecycle, `worker.mjs` drives it in a process of its own,
+  `capture.js` in Firefox's privileged code takes and encodes the picture (the sound is taken in the page), `firefox.mjs` installs
+  it and copies `capture.js` into its start script (run `npm run browser` after changing that file), `relay.mjs` its proxy (public HTTPS only), `client.js` UI. There is no container: Firefox's sandbox, a fresh
+  profile, the relay and the refusal of microphone, camera and screen are what holds a page back. Do not weaken any of them.
 - `api/room.js` Vercel function, the second way into a room for visitors whose internet blocks the room server's address
   (`connect()` in `app.js` switches to it). It only passes messages on; `RELAY_KEY`, the same in Vercel and the Worker, keeps
   the limits per visitor. The free plan ends a connection after 5 minutes.
@@ -49,7 +51,8 @@ because the server lacks them or its admin switched them off).
   one WebP with transparent holes over the photos and its `-thumb.webp`.
   The server reads `layout.json` at startup, so restart after adding a theme. The Cloudflare demo bundles
   it, so deploy the Worker and the frontend too.
-- `selfhost/` single-file app for Linux and Windows (tried on both by `.github/workflows/app.yml`): `server.mjs`, `public/` and a Cloudflare quick tunnel. `status.mjs` is `./nobars --status` and `--stop`
+- `selfhost/` single-file app for Linux and Windows (tried on both by `.github/workflows/app.yml`): `server.mjs`, `public/` and a Cloudflare quick tunnel; it downloads
+  Firefox and cloudflared into `~/.cache/nobars`. `status.mjs` is `./nobars --status` and `--stop`
   (never put the host key or a host link in its note). `public/server.*` is its download page at `/server`, with
   the download address (also in both READMEs) and the version and size of the build.
   `cloudflared.mjs` opens the internet link; when Cloudflare gives it no address, `pipe.mjs` goes through the Worker
