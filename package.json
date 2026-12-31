@@ -35,6 +35,7 @@
     "test:lobby": "node tests/lobby.mjs",
     "test:kenangan": "node tests/kenangan.mjs",
     "test:demo": "node tests/demo.mjs",
+    "test:feedback": "node tests/feedback.mjs",
     "test:pipe": "node tests/pipe.mjs",
     "test:locked": "node tests/locked.mjs"
   },

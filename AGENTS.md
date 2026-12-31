@@ -16,7 +16,7 @@ npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
 Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
-These need nothing running: `test:playback` (the shared browser, with its own server), `test:demo` (the Cloudflare server),
+These need nothing running: `test:playback` (the shared browser, with its own server), `test:demo` (the Cloudflare server), `test:feedback`,
 `test:locked` (controls crossed out because the server lacks them or its admin switched them off) and `test:pipe`
 (the way in through the Worker, with its own `wrangler dev`).
 
@@ -40,6 +40,7 @@ These need nothing running: `test:playback` (the shared browser, with its own se
   `sayang.js` floating chat reactions and "Kirim sayang", `kenangan.js` album of booth cards (IndexedDB), `jadian.js` day
   counter, `kencan.js` date ideas, all three on the visitor's device only,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
+- `feedback.js` "Kasih masukan": the dialog and the check of what it sends, also used by the Worker (`POST /feedback`); the list is on the admin page.
 - `scripts/strips.mjs` makes the photo strips of the home page (`public/home/strip-*`, `foto-*`) from pictures and booth frames; run it
   by hand (needs ImageMagick) and commit the result.
 - `games.js` + `public/games.css` "Main bareng" panel, `referee.mjs` its rules and message validation on the server, `questions.js`
