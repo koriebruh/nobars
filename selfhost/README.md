@@ -17,6 +17,15 @@ On Windows, unpack [nobars-windows-x64.zip](https://github.com/koriebruh/nobars/
 
 The site explains the same in Indonesian at `/server`.
 
+| For the computer that runs it | Minimum | Better |
+|---|---|---|
+| Processor | 4 cores | 6 cores or more |
+| Memory | 8 GB | 16 GB |
+| Internet upload | 5 Mbps | 20 Mbps |
+| Disk | 1 GB free | 2 GB free |
+
+The shared browser is what needs this. With a 720p film it used about 2.5 cores and 1 GB on a Core i7-12700H, and sent about 2 Mbps to each friend (5 at most, and less on a slow line). It also needs a sound device; without one the picture has no sound.
+
 The first run downloads two things into `~/.cache/nobars` (`.cache\nobars` in your user folder on Windows) and takes a few minutes:
 
 - Firefox for the shared browser, about 100 MB
