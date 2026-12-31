@@ -13,16 +13,16 @@
   border-radius: 20px;
   background: var(--card);
 }
-#games[data-game='kenal'] {
+#games[data-game='know'] {
   --game: #ff6f9f;
 }
-#games[data-game='berani'] {
+#games[data-game='dare'] {
   --game: #ff9f5a;
 }
-#games[data-game='cerita'] {
+#games[data-game='story'] {
   --game: #4fc9a5;
 }
-#games[data-game='gambar'] {
+#games[data-game='draw'] {
   --game: #4aa3f5;
 }
 #gameNews {
@@ -497,20 +497,20 @@ body:has(#chat.unread) #gameTabs .chat::after {
     0 4px 0 -1px var(--card),
     0 5px 0 0 color-mix(in srgb, var(--game-card) 60%, var(--line));
 }
-.gamePaper.jujur,
-.gameDeck.jujur {
+.gamePaper.truth,
+.gameDeck.truth {
   --game-card: #ff7fae;
   --tint: #ff7fae;
 }
-.gamePaper.tantangan,
-.gameDeck.tantangan {
+.gamePaper.challenge,
+.gameDeck.challenge {
   --game-card: #ffb648;
   --tint: #ffb648;
 }
-.gamePaper.hangat {
+.gamePaper.warm {
   --game-card: #f2a324;
 }
-.gamePaper.dalam {
+.gamePaper.deep {
   --game-card: #a78bff;
 }
 .gamePaper small {
@@ -596,7 +596,7 @@ body:has(#chat.unread) #gameTabs .chat::after {
   height: 40px;
 }
 /* deep talk is quiet */
-.cerita .gamePaper {
+.story .gamePaper {
   min-height: 170px;
   padding: 28px 34px;
 }
@@ -647,12 +647,12 @@ body:has(#chat.unread) #gameTabs .chat::after {
 /* the card turns over: its back is an extra layer, gone from the moment the card stands on its side */
 @media (prefers-reduced-motion: no-preference) {
   .fresh .pair .gameOption:not(.gameDeck, .hit, .taken, .rest),
-  .fresh .gamePaper.drawn:not(.ringan, .hangat, .dalam),
+  .fresh .gamePaper.drawn:not(.light, .warm, .deep),
   .fresh .gameAbout:has(~ .gameOptions .gameOption[aria-pressed='false']):not(:has(~ .gameOptions :is(.hit, .taken))) {
     animation: gameTurn 0.25s linear backwards;
   }
   .fresh .pair .gameOption:not(.gameDeck, .hit, .taken, .rest)::after,
-  .fresh .gamePaper.drawn:not(.ringan, .hangat, .dalam)::after,
+  .fresh .gamePaper.drawn:not(.light, .warm, .deep)::after,
   .fresh .gameAbout:has(~ .gameOptions .gameOption[aria-pressed='false']):not(:has(~ .gameOptions :is(.hit, .taken)))::after {
     content: '';
     position: absolute;
@@ -666,7 +666,7 @@ body:has(#chat.unread) #gameTabs .chat::after {
   .fresh .pair .gameOption:nth-child(2)::after {
     animation-delay: 0.09s;
   }
-  .fresh :is(.gameDeck, .gameCard, .four .gameOption:not(.hit, .taken, .rest), .three .gameOption, .cerita .gamePaper, .gameFan),
+  .fresh :is(.gameDeck, .gameCard, .four .gameOption:not(.hit, .taken, .rest), .three .gameOption, .story .gamePaper, .gameFan),
   .fresh .result > *,
   #games.slim.fresh {
     animation: gameLift 0.22s ease-out backwards;
@@ -1140,7 +1140,7 @@ body.gaming.cinema #gameTabs {
   }
 
   /* a face, a name and three dots, which hold the rest */
-  body.gaming main .tile:not(.stage) :is(.pin, #access, .looksOpen, .sayangButton:not(.asked), #offNote),
+  body.gaming main .tile:not(.stage) :is(.pin, #access, .looksOpen, .affectionButton:not(.asked), #offNote),
   body.gaming main .tile:not(.stage) .tag svg:last-child:not(:first-child) {
     display: none;
   }
@@ -1170,7 +1170,7 @@ body.gaming.cinema #gameTabs {
     position: absolute;
     inset: -4px -4px -12px -12px;
   }
-  body.gaming main .tile:not(.stage) .sayangButton {
+  body.gaming main .tile:not(.stage) .affectionButton {
     left: 4px;
     top: 4px;
   }
@@ -1465,7 +1465,7 @@ body.gaming.cinema #gameTabs {
     width: 42px;
     height: 42px;
   }
-  .cerita .gamePaper {
+  .story .gamePaper {
     padding: 22px;
   }
   #games .gameAsk {
@@ -1532,7 +1532,7 @@ body.gaming.cinema #gameTabs {
     grid-row: 1;
   }
   /* a pinned face is as small as the others here, and stays clear of its name */
-  body.gaming main .tile.stage .sayangButton:not(.asked) {
+  body.gaming main .tile.stage .affectionButton:not(.asked) {
     display: none;
   }
   body.gaming main .tile.stage :is(.avatar, .peerIcon) {

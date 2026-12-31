@@ -1,7 +1,15 @@
-import { day, mountJadian } from './jadian.js'
-import { dateIdeas } from './kencan.js'
+import { day, mountAnniversary } from './anniversary.js'
+import { dateIdeas } from './dates.js'
 
 const DAY = 86400000
+// the names these had up to 1.3
+try {
+  for (const [old, now] of [['nobarJadian', 'nobarAnniversary'], ['nobarJadianKartu', 'nobarAnniversaryCard'], ['nobarKenangan', 'nobarMemories']])
+    if (localStorage[old] !== undefined) {
+      localStorage[now] ??= localStorage[old]
+      localStorage.removeItem(old)
+    }
+} catch {} // storage is blocked, or this is not a browser
 // a scheduled room stays in its maker's list, and guests keep trying to get in, this long after the start
 export const keepFor = DAY / 2
 export const randomId = () =>
@@ -405,11 +413,11 @@ export async function enterRoom(ui) {
 
 // One made-up card for each game, a look at what is played inside the room: what it asks, and the back.
 const samples = {
-  pilih: ['This or That', 'Popcorn asin atau popcorn manis?', 'Dua-duanya pilih manis. Sehati!'],
-  kenal: ['Seberapa kenal kamu', 'Camilan apa yang selalu dia beli?', 'Keripik pedas. Tebakanmu bener!'],
-  berani: ['Truth or Dare', 'Truth: kapan terakhir kamu ketawa sampai nangis?', 'Dare: tirukan ketawa temanmu 10 detik.'],
-  cerita: ['Deep talk', 'Hal kecil apa yang bikin harimu langsung enak?', 'Di sini nggak ada skor. Gantian cerita aja.'],
-  gambar: ['Tebak gambar', 'Ini gambar apa, hayo?', 'Payung! Ketebak dalam 12 detik.'],
+  choose: ['This or That', 'Popcorn asin atau popcorn manis?', 'Dua-duanya pilih manis. Sehati!'],
+  know: ['Seberapa kenal kamu', 'Camilan apa yang selalu dia beli?', 'Keripik pedas. Tebakanmu bener!'],
+  dare: ['Truth or Dare', 'Truth: kapan terakhir kamu ketawa sampai nangis?', 'Dare: tirukan ketawa temanmu 10 detik.'],
+  story: ['Deep talk', 'Hal kecil apa yang bikin harimu langsung enak?', 'Di sini nggak ada skor. Gantian cerita aja.'],
+  draw: ['Tebak gambar', 'Ini gambar apa, hayo?', 'Payung! Ketebak dalam 12 detik.'],
 }
 function mountGames(box) {
   const card = box.querySelector('.sample button'),
@@ -427,7 +435,7 @@ function mountGames(box) {
     const line = (tag, text) => Object.assign(document.createElement(tag), { textContent: text })
     face.replaceChildren(line('small', 'Contoh · ' + name), line('strong', question ? front : back), line('small', question ? 'Pencet buat balik kartunya' : 'Pencet buat balik lagi'))
     // the drawing to guess, or the picture of the game
-    if (id === 'gambar' && question) face.children[0].insertAdjacentHTML('afterend', '<svg aria-hidden="true"><use href="#c-umbrella" /></svg>')
+    if (id === 'draw' && question) face.children[0].insertAdjacentHTML('afterend', '<svg aria-hidden="true"><use href="#c-umbrella" /></svg>')
     else face.children[0].after(box.querySelector(`[data-game=${id}] img`).cloneNode())
     face.classList.toggle('answer', !question)
     faces.forEach((f) => f.setAttribute('aria-hidden', f !== face))
@@ -436,7 +444,7 @@ function mountGames(box) {
   }
   for (const b of games) b.onclick = () => b.dataset.game !== game && show(b.dataset.game, true)
   card.onclick = () => show(game, !asking)
-  show('pilih', true, true)
+  show('choose', true, true)
 }
 // the photos on the rope swing once, when they come into sight
 function swing(box) {
@@ -461,14 +469,14 @@ function home(ui, { broken, server, creatorKey }) {
   name.oninput = () => name.setCustomValidity('')
   field.oninput = () => field.setCustomValidity('')
   const named = () => name.value.trim() === savedName() && !!savedName() || takeName(name)
-  mountJadian($('#jadian'), ui)
+  mountAnniversary($('#anniversary'), ui)
   mountGames($('.play'))
   swing($('.strips'))
   $('#albumOpen').onclick = ui.album.open
   $('#ideaOpen').onclick = () => dateIdeas(ui)
   $('#feedbackOpen').onclick = ui.feedback
   // somebody came for this from a page of their own server (feedback.js)
-  if (location.search.startsWith('?masukan=')) ui.feedback()
+  if (location.search.startsWith('?feedback=')) ui.feedback()
   $('#joinRoom').onsubmit = (e) => {
     e.preventDefault()
     const link = parseLink(field.value.trim().split('#').pop())

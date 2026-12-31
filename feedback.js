@@ -2,10 +2,10 @@
 // server (cloudflare/worker.js) repeats. The admin page shows the names below.
 import { randomId } from './lobby.js'
 
-export const kinds = { rusak: 'Ada yang rusak', kurang: 'Kurang apa', suka: 'Suka banget' }
-export const topics = { booth: 'Photobooth', main: 'Main bareng', nonton: 'Nonton', kamera: 'Kamera & suara', lain: 'Lainnya' }
-// `sendiri`: came from a page that somebody's own server sent
-export const pages = { beranda: 'beranda', ruang: 'ruang', sendiri: 'server sendiri' }
+export const kinds = { broken: 'Ada yang rusak', missing: 'Kurang apa', love: 'Suka banget' }
+export const topics = { booth: 'Photobooth', play: 'Main bareng', watch: 'Nonton', camera: 'Kamera & suara', other: 'Lainnya' }
+// `own`: came from a page that somebody's own server sent
+export const pages = { home: 'beranda', room: 'ruang', own: 'server sendiri' }
 export const longest = { text: 1000, name: 24 }
 const site = 'https://nobars.vercel.app'
 
@@ -64,17 +64,17 @@ export function createFeedback({ modal, notify, version }) {
     if (!NOBAR_OPEN) {
       modal(
         'Kasih masukan',
-        `<p>Halaman ini datang dari server sendiri, jadi masukannya ditulis di situs Nobar's. Kode ruangmu nggak ikut.</p><a class="secondary" href="${site}/?masukan=${version}" target="_blank" rel="noopener noreferrer">Buka situs Nobar's</a>`,
+        `<p>Halaman ini datang dari server sendiri, jadi masukannya ditulis di situs Nobar's. Kode ruangmu nggak ikut.</p><a class="secondary" href="${site}/?feedback=${version}" target="_blank" rel="noopener noreferrer">Buka situs Nobar's</a>`,
       )
       return
     }
-    const own = /^\?masukan=([\d.]{5,14})$/.exec(location.search)?.[1]
-    const from = own ? { page: 'sendiri', version: own } : { page: document.body.classList.contains('landing') ? 'beranda' : 'ruang', version }
+    const own = /^\?feedback=([\d.]{5,14})$/.exec(location.search)?.[1]
+    const from = own ? { page: 'own', version: own } : { page: document.body.classList.contains('landing') ? 'home' : 'room', version }
     modal(
       'Kasih masukan',
       `<form id="feedbackForm">
 <fieldset><legend>Ada cerita apa?</legend>${Object.entries(kinds)
-        .map(([value, label]) => `<label><input type="radio" name="kind" value="${value}" required><img src="home/masukan-${value}.webp" alt="" width="160" height="160">${label}</label>`)
+        .map(([value, label]) => `<label><input type="radio" name="kind" value="${value}" required><img src="home/feedback-${value}.webp" alt="" width="160" height="160">${label}</label>`)
         .join('')}</fieldset>
 <label>Soal apa?<select name="topic" required><option value="">Pilih dulu</option>${options(topics)}</select></label>
 <label>Ceritain, ya<textarea name="text" required rows="4" maxlength="${longest.text}" placeholder="Apa yang terjadi, atau apa yang kamu mau?"></textarea></label>

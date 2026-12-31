@@ -6,9 +6,9 @@ const kinds = {
   heart: ['❤️', 'Hati', (who) => who + ' kirim hati buat kamu'],
   hug: ['🤗', 'Peluk', (who) => who + ' peluk kamu dari jauh'],
   kiss: ['😘', 'Cium', (who) => who + ' kirim cium buat kamu'],
-  kangen: ['🥺', 'Kangen', (who) => who + ' kangen kamu'],
+  missyou: ['🥺', 'Kangen', (who) => who + ' kangen kamu'],
 }
-const crossing = { heart: '💗', hug: '✨', kiss: '💋', kangen: '💌', both: '❤️' }
+const crossing = { heart: '💗', hug: '✨', kiss: '💋', missyou: '💌', both: '❤️' }
 
 const HOLD_AFTER = 350, // a shorter press is a tap
   HOLD_MAX = 10000, // the server forgets a hold a little later
@@ -40,10 +40,10 @@ function freeStrip(root, left, right) {
 }
 
 // `may` says why nothing can be sent now, and returns false then.
-export function createSayang({ send, may, icon, notify, openMenu }) {
-  const layer = make('div', 'sayang'),
+export function createAffection({ send, may, icon, notify, openMenu }) {
+  const layer = make('div', 'affection'),
     // always there, so that a screen reader notices the words
-    spoken = make('p', 'sayangSpoken')
+    spoken = make('p', 'affectionSpoken')
   layer.ariaHidden = 'true'
   spoken.setAttribute('role', 'status')
   document.body.append(spoken)
@@ -110,7 +110,7 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     // no room for it without covering something
     if (!place()) return notify(text)
     layer.dataset.what = what
-    const middle = make('div', 'sayangMiddle'),
+    const middle = make('div', 'affectionMiddle'),
       symbol = what === 'both' ? '💖' : kinds[what][0]
     middle.append(make('span', '', symbol))
     if (what === 'hug' || what === 'both') middle.append(make('span', '', symbol))
@@ -129,12 +129,12 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     if (!may()) return
     if (performance.now() - last < PAUSE) return notify('Pelan-pelan, yang tadi masih di jalan.')
     last = performance.now()
-    send({ type: 'sayang', to: id, what })
+    send({ type: 'affection', to: id, what })
     notify(kinds[what][1] + ' terkirim ke ' + who + ' ' + kinds[what][0])
   }
   // the four to choose from, for a menu
   function row(id, who, done) {
-    const box = make('div', 'sayangRow')
+    const box = make('div', 'affectionRow')
     for (const [what, [symbol, label]] of Object.entries(kinds)) {
       const b = make('button', '')
       b.type = 'button'
@@ -154,7 +154,7 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
     held = null
     timers.forEach(clearTimeout)
     button.classList.remove('holding')
-    if (sent) send({ type: 'sayang', to: id, what: 'release' })
+    if (sent) send({ type: 'affection', to: id, what: 'release' })
     return sent
   }
   function press(id, button) {
@@ -165,7 +165,7 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
       last = performance.now()
       mine.sent = true
       button.classList.add('holding')
-      send({ type: 'sayang', to: id, what: 'hold' })
+      send({ type: 'affection', to: id, what: 'hold' })
       mine.timers.push(setTimeout(release, HOLD_MAX))
     }
     mine.timers.push(setTimeout(start, Math.max(HOLD_AFTER, last + PAUSE - performance.now())))
@@ -175,7 +175,7 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
   // the heart on a friend's picture: a tap offers the four, holding it is the shared heart
   function addButton(tile) {
     const id = tile.id.slice(5),
-      b = make('button', 'sayangButton')
+      b = make('button', 'affectionButton')
     b.type = 'button'
     b.title = 'Kirim sayang (tahan bareng untuk hati berdua)'
     b.append(icon('heart'))
@@ -230,12 +230,12 @@ export function createSayang({ send, may, icon, notify, openMenu }) {
       release()
       clear()
       document.querySelectorAll('.float').forEach((el) => el.remove())
-      document.querySelectorAll('.sayangButton.asked').forEach((b) => b.classList.remove('asked'))
+      document.querySelectorAll('.affectionButton.asked').forEach((b) => b.classList.remove('asked'))
     },
     // whatever a friend's server sends: the name is only ever set as text
     receive({ what, from, name }) {
       const who = String(name).slice(0, 24),
-        button = document.getElementById('peer-' + from)?.querySelector('.sayangButton')
+        button = document.getElementById('peer-' + from)?.querySelector('.affectionButton')
       if (!button) return
       button.classList.toggle('asked', what === 'hold')
       if (what === 'hold') notify(who + ' lagi nahan hati. Tahan hati di kotaknya juga, yuk!')

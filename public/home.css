@@ -759,16 +759,16 @@ body.landing {
   height: 76px;
 }
 /* the drawings fill their squares differently: the same size to the eye */
-:where(#home) .play [data-game='pilih'] img {
+:where(#home) .play [data-game='choose'] img {
   scale: 1.1;
 }
-:where(#home) .play [data-game='kenal'] img {
+:where(#home) .play [data-game='know'] img {
   scale: 0.94;
 }
-:where(#home) .play [data-game='cerita'] img {
+:where(#home) .play [data-game='story'] img {
   scale: 1.18;
 }
-:where(#home) .play [data-game='gambar'] img {
+:where(#home) .play [data-game='draw'] img {
   scale: 1.04;
 }
 [data-theme='dark'] :where(#home) .play li button {

@@ -1,6 +1,6 @@
-/* Reactions, hugs and hearts (sayang.js). Nothing here takes a click or lies over a control. */
+/* Reactions, hugs and hearts (affection.js). Nothing here takes a click or lies over a control. */
 .float,
-.sayang {
+.affection {
   pointer-events: none;
   user-select: none;
 }
@@ -61,7 +61,7 @@
   }
 }
 
-.sayang {
+.affection {
   position: fixed;
   z-index: 60;
   overflow: hidden;
@@ -70,34 +70,34 @@
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
   align-items: center;
-  animation: sayangFade 3.8s both;
+  animation: affectionFade 3.8s both;
 }
-.sayang i {
+.affection i {
   position: absolute;
   left: var(--x);
   bottom: 0;
   font: calc(15cqh * var(--s)) / 1 sans-serif;
-  animation: sayangRise 2.4s ease-in var(--d) both;
+  animation: affectionRise 2.4s ease-in var(--d) both;
 }
-.sayangMiddle {
+.affectionMiddle {
   display: flex;
   font: 50cqh/1.1 sans-serif;
 }
-.sayangMiddle span {
-  animation: sayangPop 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 4 alternate both;
+.affectionMiddle span {
+  animation: affectionPop 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 4 alternate both;
 }
 /* from both sides into each other */
-.sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span {
-  animation: sayangMeet 1.3s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+.affection:is([data-what='hug'], [data-what='both']) .affectionMiddle span {
+  animation: affectionMeet 1.3s cubic-bezier(0.3, 1.3, 0.5, 1) both;
   --from: -45cqw;
   margin-inline: 0 -0.32em;
 }
-.sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span + span {
+.affection:is([data-what='hug'], [data-what='both']) .affectionMiddle span + span {
   --from: 45cqw;
   margin-inline: -0.32em 0;
 }
 /* what floats by goes behind the words */
-.sayang p {
+.affection p {
   position: relative;
   z-index: 1;
   margin: 0 12px;
@@ -111,23 +111,23 @@
   color: var(--ink);
   font: 400 clamp(16px, 8cqh, 24px) / 1.25 CherryBomb, Grandstander, sans-serif;
 }
-.sayang.slim {
+.affection.slim {
   display: flex;
   justify-content: center;
   gap: 10px;
 }
-.sayang.slim i {
+.affection.slim i {
   font-size: calc(45cqh * var(--s));
 }
-.sayang.slim .sayangMiddle {
+.affection.slim .affectionMiddle {
   font-size: 66cqh;
 }
-.sayang.slim p {
+.affection.slim p {
   margin: 0;
   padding: 2px 12px;
   font-size: 15px;
 }
-@keyframes sayangFade {
+@keyframes affectionFade {
   0%,
   100% {
     opacity: 0;
@@ -137,7 +137,7 @@
     opacity: 1;
   }
 }
-@keyframes sayangRise {
+@keyframes affectionRise {
   0% {
     opacity: 0;
     transform: translateY(20%);
@@ -151,7 +151,7 @@
     transform: translateY(-85cqh) rotate(20deg);
   }
 }
-@keyframes sayangPop {
+@keyframes affectionPop {
   from {
     transform: scale(0.75) rotate(-6deg);
   }
@@ -159,13 +159,13 @@
     transform: scale(1.1) rotate(6deg);
   }
 }
-@keyframes sayangMeet {
+@keyframes affectionMeet {
   from {
     transform: translateX(var(--from));
   }
 }
 
-.sayangButton {
+.affectionButton {
   position: absolute;
   right: 50px;
   bottom: 12px;
@@ -179,31 +179,31 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.sayangButton svg.lucide {
+.affectionButton svg.lucide {
   width: 19px;
   height: 19px;
   pointer-events: none;
 }
-.sayangButton.holding {
+.affectionButton.holding {
   background: #ff5c8a;
   scale: 1.25;
 }
-.sayangButton.asked {
-  animation: sayangAsk 0.7s ease-in-out infinite alternate;
+.affectionButton.asked {
+  animation: affectionAsk 0.7s ease-in-out infinite alternate;
 }
-@keyframes sayangAsk {
+@keyframes affectionAsk {
   to {
     background: #ff5c8a;
     scale: 1.3;
   }
 }
 @media (max-width: 850px) {
-  .sayangButton {
+  .affectionButton {
     right: 42px;
     bottom: 4px;
   }
 }
-.sayangSpoken {
+.affectionSpoken {
   position: fixed;
   width: 1px;
   height: 1px;
@@ -211,7 +211,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.nochat :is(.sayangButton, .sayangRow) {
+.nochat :is(.affectionButton, .affectionRow) {
   display: none;
 }
 /* the name leaves room for two buttons */
@@ -219,7 +219,7 @@
   max-width: calc(100% - 104px);
 }
 @container (max-width: 200px) {
-  .sayangButton {
+  .affectionButton {
     right: 40px;
     bottom: 6px;
     width: 28px;
@@ -229,17 +229,17 @@
     max-width: calc(100% - 82px);
   }
 }
-body:not(.nochat) #deviceMenu .sayangRow {
+body:not(.nochat) #deviceMenu .affectionRow {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
-#deviceMenu .sayangRow button {
+#deviceMenu .affectionRow button {
   padding: 6px 2px;
   text-align: center;
   font-size: 12px;
 }
-.sayangRow span {
+.affectionRow span {
   display: block;
   font: 26px/1.25 sans-serif;
 }
@@ -250,16 +250,16 @@ body:not(.nochat) #deviceMenu .sayangRow {
 
 @media (prefers-reduced-motion: reduce) {
   .float,
-  .sayang,
-  .sayang *,
-  .sayang:is([data-what='hug'], [data-what='both']) .sayangMiddle span,
-  .sayangButton.asked {
+  .affection,
+  .affection *,
+  .affection:is([data-what='hug'], [data-what='both']) .affectionMiddle span,
+  .affectionButton.asked {
     animation: none;
   }
-  .sayang i {
+  .affection i {
     display: none;
   }
-  .sayangButton.asked {
+  .affectionButton.asked {
     background: #ff5c8a;
   }
 }

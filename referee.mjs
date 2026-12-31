@@ -7,20 +7,20 @@ import { batch, limits } from './sketch.js'
 
 // the decks each game draws from
 const kinds = {
-  pilih: ['pilih'],
-  kenal: ['kenal'],
-  berani: ['jujur', 'tantangan'], // the person whose turn it is chooses
-  cerita: ['ringan', 'hangat', 'dalam'], // from light to deep, anybody chooses
-  gambar: ['gambar'], // three words, the person who draws takes one
+  choose: ['choose'],
+  know: ['know'],
+  dare: ['truth', 'challenge'], // the person whose turn it is chooses
+  story: ['light', 'warm', 'deep'], // from light to deep, anybody chooses
+  draw: ['draw'], // three words, the person who draws takes one
 }
-export const modes = ['pasangan', 'teman']
+export const modes = ['couple', 'friends']
 const rounds = (players) => ({ 3: 9, 4: 8 })[players] || 10 // everybody gets as many turns
 
 const here = (room, p) => [...room.members].some((c) => c.token === p.token)
 const playerOf = (room, s) => room.game?.players.find((p) => p.token === s.token)
 const choosing = 20000,
   drawing = 75000
-const secret = (g) => g.game === 'pilih' || g.game === 'kenal'
+const secret = (g) => g.game === 'choose' || g.game === 'know'
 
 // a card nobody in this room has seen yet, until the deck runs out
 function deal(room, deck) {
@@ -28,7 +28,7 @@ function deal(room, deck) {
     piles = (room.piles ||= {}),
     key = deck + mode
   if (!piles[key]?.length) {
-    const cards = [...decks[deck].semua, ...decks[deck][mode]]
+    const cards = [...decks[deck].all, ...decks[deck][mode]]
     for (let i = cards.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[cards[i], cards[j]] = [cards[j], cards[i]]
@@ -56,21 +56,21 @@ function fresh(room, card) {
 function round(room) {
   const g = room.game
   g.round++
-  if (g.game !== 'pilih') pass(room)
-  if (g.game === 'gambar') {
+  if (g.game !== 'choose') pass(room)
+  if (g.game === 'draw') {
     fresh(room, null)
     const words = new Set()
-    while (words.size < 3) words.add(deal(room, 'gambar').text)
+    while (words.size < 3) words.add(deal(room, 'draw').text)
     // never in `card`, which everybody gets
     return void Object.assign(g, { words: [...words], word: '', strokes: [], batches: 0, said: [], tries: new Map(), until: Date.now() + choosing })
   }
   // in truth or dare the person whose turn it is chooses the deck first
-  fresh(room, g.game === 'berani' ? null : deal(room, kinds[g.game][g.level]))
+  fresh(room, g.game === 'dare' ? null : deal(room, kinds[g.game][g.level]))
 }
 function finish(room) {
   const g = room.game
   g.until = 0
-  if (secret(g) || g.game === 'gambar' ? g.score.of : g.cards) g.phase = 'end'
+  if (secret(g) || g.game === 'draw' ? g.score.of : g.cards) g.phase = 'end'
   else room.game = null // nothing was played: no result to show
 }
 // the word is out: everybody guessed it, or the time is up
@@ -137,7 +137,7 @@ function reveal(g) {
   g.step++ // two people pressing "Lanjut dulu" must not skip the result
   g.answer = g.picks.get(g.turn?.token) // also after the person it is about has gone
   const { hit } = g.score
-  if (g.game === 'pilih') {
+  if (g.game === 'choose') {
     const chosen = [...g.picks]
     g.score.of++
     if (new Set(g.picks.values()).size === 1) {
@@ -174,8 +174,8 @@ function settle(room) {
 function begin(room) {
   const g = room.game
   g.phase = 'play'
-  if (secret(g)) g.total = rounds(g.game === 'kenal' ? g.players.length : 0)
-  if (g.game === 'gambar') g.total = { 4: 8, 5: 5 }[g.players.length] || 6
+  if (secret(g)) g.total = rounds(g.game === 'know' ? g.players.length : 0)
+  if (g.game === 'draw') g.total = { 4: 8, 5: 5 }[g.players.length] || 6
   round(room)
 }
 function join(room, s) {
@@ -228,7 +228,7 @@ export function play(room, s, m, chat = true) {
   const g = room.game
   if (m.do === 'start') {
     if (typeof m.game !== 'string' || !Object.hasOwn(kinds, m.game) || !modes.includes(m.mode)) return false
-    if (m.game === 'gambar' && !chat) return false
+    if (m.game === 'draw' && !chat) return false
     if (g && g.phase !== 'end' && g.players.some((p) => here(room, p)))
       // two people had the same idea at the same moment: that is one game
       return g.phase === 'lobby' && g.game === m.game && g.mode === m.mode && join(room, s)
@@ -270,7 +270,7 @@ export function play(room, s, m, chat = true) {
     return true
   }
   if (g.phase !== 'play' || m.step !== g.step) return false
-  if (g.game === 'gambar') {
+  if (g.game === 'draw') {
     const mine = g.turn === me
     if (m.do === 'guess') return chat && guess(room, s, me, m.text)
     if (m.do === 'draw') {
@@ -302,19 +302,19 @@ export function play(room, s, m, chat = true) {
       if (g.revealed || g.picks.has(s.token)) return false
       g.picks.set(s.token, m.choice)
       settle(room)
-    } else if (g.game === 'berani') {
+    } else if (g.game === 'dare') {
       if (g.card || g.turn !== me) return false
-      fresh(room, deal(room, kinds.berani[m.choice]))
+      fresh(room, deal(room, kinds.dare[m.choice]))
     } else {
       if (g.level === m.choice) return false
       g.level = m.choice
-      fresh(room, deal(room, kinds.cerita[m.choice]))
+      fresh(room, deal(room, kinds.story[m.choice]))
     }
     return true
   }
   if (m.do === 'skip') {
     // another card for the same person, as often as they like
-    if (g.turn !== me || !g.card || g.revealed || g.game === 'cerita') return false
+    if (g.turn !== me || !g.card || g.revealed || g.game === 'story') return false
     fresh(room, deal(room, g.card.deck))
     return true
   }
@@ -358,7 +358,7 @@ export function tick(room) {
 // what does not travel with every change: the drawing so far, or all of them at the end
 export function drawings(room) {
   const g = room.game
-  if (g?.game !== 'gambar') return null
+  if (g?.game !== 'draw') return null
   if (g.phase === 'end') return { id: g.id, gallery: g.gallery }
   return g.word ? { id: g.id, step: g.sheet, sketch: g.strokes } : null
 }
@@ -386,7 +386,7 @@ export function view(room, s) {
     me: s.info.uid,
     mine: g.picks.get(s.token),
     left: g.left,
-    ...(game === 'gambar' && phase === 'play' && sketchView(g, s)),
+    ...(game === 'draw' && phase === 'play' && sketchView(g, s)),
     answer: revealed ? g.answer : undefined,
     turn: g.turn && { uid: g.turn.uid, name: g.turn.name },
     same: phase === 'end' ? g.same.slice(0, 3) : undefined,

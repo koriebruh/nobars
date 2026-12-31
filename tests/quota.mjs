@@ -180,16 +180,16 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
 // both people play a whole game; what it costs in messages, besides the pings the page sends anyway
 const games = {
   // start, join, ten times two answers, and one "Lanjut" a round
-  pilih: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  choose: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
   // ten turns: choose, "Udah, lanjut"; every other card is swapped once; then somebody stops
-  berani: {
+  dare: {
     messages: 28,
     turn: (say, n) => (say(n % 2, 'pick', { choice: 1 }), n % 2 && say(1, 'skip'), say(n % 2, 'next')),
     quit: true,
   },
   // ten cards, twice a level deeper
-  cerita: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
-  kenal: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  story: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
+  know: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
 }
 for (const [game, { messages, turn, quit }] of Object.entries(games))
   test(`a game of ${game} costs ${messages} messages and no storage`, async () => {
@@ -207,7 +207,7 @@ for (const [game, { messages, turn, quit }] of Object.entries(games))
     }
     const before = { writes: counted.writes, messages: object.usage.messages }
     const say = (n, what, extra) => people[n].hear({ type: 'game', do: what, id: people[n].game?.id, step: people[n].game?.step, ...extra })
-    say(0, 'start', { game, mode: 'pasangan' })
+    say(0, 'start', { game, mode: 'couple' })
     say(1, 'join')
     for (let n = 0; n < 10; n++) turn(say, n)
     if (quit) say(0, 'quit')
@@ -217,7 +217,7 @@ for (const [game, { messages, turn, quit }] of Object.entries(games))
   })
 
 // draw and guess has a clock, so this one is played on a false one: six drawings without a pause
-test('a game of gambar for two costs less than 1,500 messages and no storage', async (t) => {
+test('a game of draw for two costs less than 1,500 messages and no storage', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.now() })
   const { object, counted } = await hub()
   const people = []
@@ -233,7 +233,7 @@ test('a game of gambar for two costs less than 1,500 messages and no storage', a
   }
   const before = { writes: counted.writes, messages: object.usage.messages }
   const say = (p, what, extra) => p.hear({ type: 'game', do: what, id: p.game?.id, step: p.game?.step, ...extra })
-  say(people[0], 'start', { game: 'gambar', mode: 'pasangan' })
+  say(people[0], 'start', { game: 'draw', mode: 'couple' })
   say(people[1], 'join')
   for (let round = 0; round < 6; round++) {
     const drawer = people.find((p) => p.game.turn.uid === p.game.me),
@@ -247,7 +247,7 @@ test('a game of gambar for two costs less than 1,500 messages and no storage', a
     say(drawer, 'next')
   }
   const cost = object.usage.messages - before.messages
-  console.log('gambar, two people who never pause:', cost)
+  console.log('draw, two people who never pause:', cost)
   assert.equal(people[0].game.score.of, 6)
   assert.ok(cost > 1300 && cost < 1500, String(cost))
   assert.equal(counted.writes, before.writes)
@@ -347,15 +347,15 @@ test('a hug costs one message, a shared heart four, and neither is stored', asyn
     id = (s) => s.got.find((m) => m.type === 'init').id
   const before = { writes: counted.writes, messages: object.usage.messages }
   const cost = () => object.usage.messages - before.messages
-  a.hear({ type: 'sayang', what: 'hug', to: id(b) })
+  a.hear({ type: 'affection', what: 'hug', to: id(b) })
   assert.equal(b.got.at(-1).what, 'hug')
   assert.equal(cost(), 1)
   const now = Date.now
   Date.now = () => now() + 5000
   try {
-    a.hear({ type: 'sayang', what: 'hold', to: id(b) })
-    b.hear({ type: 'sayang', what: 'hold', to: id(a) })
-    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'sayang', what: 'release', to: id(other) })
+    a.hear({ type: 'affection', what: 'hold', to: id(b) })
+    b.hear({ type: 'affection', what: 'hold', to: id(a) })
+    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'affection', what: 'release', to: id(other) })
   } finally {
     Date.now = now
   }
@@ -568,7 +568,7 @@ test('neither a server nor a visitor can flood the object the demo rooms live in
 })
 
 // ---- feedback, through the same door as visitors use
-const story = { kind: 'rusak', topic: 'booth', page: 'beranda', version: '1.3.1', text: 'Fotonya gelap', name: 'Ayu' }
+const story = { kind: 'broken', topic: 'booth', page: 'home', version: '1.3.1', text: 'Fotonya gelap', name: 'Ayu' }
 let stories = 0
 // a copy of its own: above, one has already noticed that the day is used up and lets nobody in for a minute
 const { default: door } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//').toString('base64'))
@@ -601,7 +601,7 @@ test('feedback is checked field by field, and nothing wrong reaches the object',
   const { object, counted, post, say, admin } = await mailbox()
   let n = 0
   const wrong = [
-    { kind: 'lain' }, { kind: ['rusak'] }, { kind: 'constructor' }, { topic: '' }, { topic: 5 }, { page: 'https://x.example/#' + hex(5) },
+    { kind: 'other' }, { kind: ['broken'] }, { kind: 'constructor' }, { topic: '' }, { topic: 5 }, { page: 'https://x.example/#' + hex(5) },
     { version: '1.3' }, { version: '<b>1.2.3' }, { text: '' }, { text: ' \n\u0000\u200b' }, { text: 'a'.repeat(1001) }, { text: { a: 1 } },
     { name: 'a'.repeat(25) }, { name: null }, { id: 'feedback' }, { id: undefined },
   ]

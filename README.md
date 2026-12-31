@@ -396,7 +396,7 @@ Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The 
 | `filters.js` | colour filter recipes |
 | `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
 | `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
-| `sayang.js`, `kenangan.js`, `jadian.js`, `kencan.js` | reactions and hugs, album, day counter, date ideas |
+| `affection.js`, `memories.js`, `anniversary.js`, `dates.js` | reactions and hugs, album, day counter, date ideas |
 | `sync/` | Rust compiled to `public/sync.wasm` |
 | `selfhost/`, `pipe.mjs` | single-file app (`npm run selfhost`), and its second internet link through the demo server |
 | `api/room.js` | Vercel function: the second way into a room when the room server's address is blocked |

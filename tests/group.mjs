@@ -61,7 +61,7 @@ try {
   // the four of them play: every answer comes out with its face and name, on a card everybody can read
   await a.click('#gameOpen')
   await a.waitForTimeout(300)
-  await a.click('#games [data-key="start-kenal"]')
+  await a.click('#games [data-key="start-know"]')
   for (const p of people.slice(1)) await p.click('#games [data-key="join"]')
   for (const p of people) await p.waitForSelector('#games [data-key="pick-0"]')
   assert.equal(await a.locator('.gameSeats li').count(), 4)

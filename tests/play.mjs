@@ -28,7 +28,7 @@ function table(t, tokens = 'bc') {
   const rooms = make()
   return [rooms, ...[...tokens].map((token, i) => enter(rooms, token, !i))]
 }
-function started(t, game, tokens = 'bc', mode = 'teman') {
+function started(t, game, tokens = 'bc', mode = 'friends') {
   const [rooms, ...people] = table(t, tokens)
   people[0].do('start', { game, mode })
   for (const p of people.slice(1)) p.do('join')
@@ -36,22 +36,22 @@ function started(t, game, tokens = 'bc', mode = 'teman') {
   return [rooms, ...people]
 }
 
-const games = { pilih: ['pilih'], kenal: ['kenal'], berani: ['jujur', 'tantangan'], cerita: ['ringan', 'hangat', 'dalam'] }
+const games = { choose: ['choose'], know: ['know'], dare: ['truth', 'challenge'], story: ['light', 'warm', 'deep'] }
 test('every game has 60 or more different cards in each mode, well formed', () => {
-  assert.deepEqual([...Object.values(games).flat(), 'gambar'].sort(), Object.keys(decks).sort())
+  assert.deepEqual([...Object.values(games).flat(), 'draw'].sort(), Object.keys(decks).sort())
   for (const [game, names] of Object.entries(games)) {
     const texts = []
-    for (const mode of ['pasangan', 'teman'])
-      assert.ok(names.reduce((n, d) => n + decks[d].semua.length + decks[d][mode].length, 0) >= 60, game + ' ' + mode)
+    for (const mode of ['couple', 'friends'])
+      assert.ok(names.reduce((n, d) => n + decks[d].all.length + decks[d][mode].length, 0) >= 60, game + ' ' + mode)
     for (const name of names)
-      for (const card of ['semua', 'pasangan', 'teman'].flatMap((mode) => decks[name][mode])) {
+      for (const card of ['all', 'couple', 'friends'].flatMap((mode) => decks[name][mode])) {
         texts.push(card.text || card.options.join())
-        if (game === 'pilih' || game === 'kenal') {
-          assert.equal(card.options.length, game === 'pilih' ? 2 : 4, texts.at(-1))
+        if (game === 'choose' || game === 'know') {
+          assert.equal(card.options.length, game === 'choose' ? 2 : 4, texts.at(-1))
           assert.equal(new Set(card.options).size, card.options.length, texts.at(-1))
         }
-        if (game !== 'pilih') assert.ok(card.text.trim(), name)
-        if (game === 'kenal') assert.match(card.text, /\{\}/)
+        if (game !== 'choose') assert.ok(card.text.trim(), name)
+        if (game === 'know') assert.match(card.text, /\{\}/)
         for (const text of [card.text, ...(card.options || [])]) if (text) assert.ok(text.length <= 130, text)
       }
     assert.equal(new Set(texts).size, texts.length, game + ' has the same card twice')
@@ -59,7 +59,7 @@ test('every game has 60 or more different cards in each mode, well formed', () =
 })
 
 test('this or that: hidden until both have chosen, ten rounds, a score', (t) => {
-  const [, a, b] = started(t, 'pilih')
+  const [, a, b] = started(t, 'choose')
   for (let n = 1; n <= 10; n++) {
     assert.equal(a.game().round, n)
     const from = b.got.length
@@ -83,7 +83,7 @@ test('this or that: hidden until both have chosen, ten rounds, a score', (t) => 
 })
 
 test('the frames before the reveal are the same whatever was chosen', (t) => {
-  const [rooms, a, b] = started(t, 'pilih')
+  const [rooms, a, b] = started(t, 'choose')
   const real = rooms.rooms.get(key).game
   const seen = [0, 1].map((choice) => {
     real.picks.clear()
@@ -94,7 +94,7 @@ test('the frames before the reveal are the same whatever was chosen', (t) => {
 })
 
 test('how well do you know me: roles switch, only the guesser scores, the subject may skip', (t) => {
-  const [, a, b] = started(t, 'kenal')
+  const [, a, b] = started(t, 'know')
   const people = { [a.game().me]: a, [b.game().me]: b }
   const turns = []
   for (let n = 1; n <= 10; n++) {
@@ -125,7 +125,7 @@ test('how well do you know me: roles switch, only the guesser scores, the subjec
 })
 
 test('how well do you know me with three: equal turns, and one whose turn it was may vanish', (t) => {
-  const [rooms, a, b, c] = started(t, 'kenal', 'bcd')
+  const [rooms, a, b, c] = started(t, 'know', 'bcd')
   assert.equal(a.game().total, 9)
   a.leave() // the first question was about them
   b.do('pick', { choice: 0 })
@@ -143,7 +143,7 @@ test('how well do you know me with three: equal turns, and one whose turn it was
 })
 
 test('truth or dare: only the person whose turn it is chooses and swaps, turns go round', (t) => {
-  const [, a, b, c] = started(t, 'berani', 'bcd')
+  const [, a, b, c] = started(t, 'dare', 'bcd')
   const people = Object.fromEntries([a, b, c].map((p) => [p.game().me, p]))
   const order = []
   for (let n = 0; n < 6; n++) {
@@ -158,7 +158,7 @@ test('truth or dare: only the person whose turn it is chooses and swaps, turns g
     assert.equal(a.game().card, null)
     now.do('pick', { choice: n % 2 })
     const { card } = idle.game()
-    assert.equal(card.deck, ['jujur', 'tantangan'][n % 2])
+    assert.equal(card.deck, ['truth', 'challenge'][n % 2])
     idle.do('skip')
     assert.deepEqual(a.game().card, card)
     now.do('skip')
@@ -180,16 +180,16 @@ test('truth or dare: only the person whose turn it is chooses and swaps, turns g
 })
 
 test('deep talk: anybody goes deeper or back, one card at a time, and it ends without a score', (t) => {
-  const [, a, b] = started(t, 'cerita', 'bc', 'pasangan')
-  assert.equal(a.game().card.deck, 'ringan')
+  const [, a, b] = started(t, 'story', 'bc', 'couple')
+  assert.equal(a.game().card.deck, 'light')
   b.do('pick', { choice: 2 })
-  assert.equal(a.game().card.deck, 'dalam')
+  assert.equal(a.game().card.deck, 'deep')
   const { step } = a.game()
   b.do('pick', { choice: 2 }) // already there
   b.do('pick', { choice: 3 })
   assert.equal(a.game().step, step)
   a.do('pick', { choice: 0 })
-  assert.equal(b.game().card.deck, 'ringan')
+  assert.equal(b.game().card.deck, 'light')
   a.do('next')
   b.do('quit')
   assert.equal(a.game().phase, 'end')
@@ -198,13 +198,13 @@ test('deep talk: anybody goes deeper or back, one card at a time, and it ends wi
 })
 
 test('no card comes twice before the deck is empty, also in the next game', (t) => {
-  const [rooms, a, b] = started(t, 'cerita')
+  const [rooms, a, b] = started(t, 'story')
   const seen = []
   for (let n = 0; n < 24; n++) {
     t.mock.timers.setTime(1e12 + 11000 * (n + 1))
     if (n === 12) {
       b.do('quit')
-      a.do('start', { game: 'cerita', mode: 'teman' })
+      a.do('start', { game: 'story', mode: 'friends' })
       b.do('join')
     } else a.do('next')
     seen.push(a.game().card.text)
@@ -216,14 +216,14 @@ test('no card comes twice before the deck is empty, also in the next game', (t) 
 test('malformed, early, late, repeated and foreign messages change nothing', (t) => {
   const [, a, b, c] = table(t, 'bcd')
   for (const bad of [
-    {}, { do: 'start' }, { do: 'start', game: 'pilih' }, { do: 'start', game: 'catur', mode: 'teman' },
-    { do: 'start', game: ['pilih'], mode: 'teman' }, { do: 'start', game: 'pilih', mode: ['teman'] },
-    { do: 'start', game: '__proto__', mode: 'teman' }, { do: 'start', game: 'constructor', mode: 'teman' },
-    { do: 'join' }, { do: 'pick', choice: 0 }, { do: ['start'], game: 'pilih', mode: 'teman' },
+    {}, { do: 'start' }, { do: 'start', game: 'choose' }, { do: 'start', game: 'catur', mode: 'friends' },
+    { do: 'start', game: ['choose'], mode: 'friends' }, { do: 'start', game: 'choose', mode: ['friends'] },
+    { do: 'start', game: '__proto__', mode: 'friends' }, { do: 'start', game: 'constructor', mode: 'friends' },
+    { do: 'join' }, { do: 'pick', choice: 0 }, { do: ['start'], game: 'choose', mode: 'friends' },
   ]) a.say({ type: 'game', ...bad })
   assert.equal(a.game(), null)
   assert.equal(b.count(), 0)
-  a.do('start', { game: 'pilih', mode: 'teman' })
+  a.do('start', { game: 'choose', mode: 'friends' })
   a.do('begin') // alone
   assert.equal(a.game().phase, 'lobby')
   b.do('join')
@@ -259,28 +259,28 @@ test('malformed, early, late, repeated and foreign messages change nothing', (t)
 
 test('two people start at once: one game, and the other gets the invitation or a seat', (t) => {
   const [rooms, a, b, c] = table(t, 'bcd')
-  const start = (p, mode) => p.say({ type: 'game', do: 'start', game: 'pilih', mode })
-  start(a, 'teman')
-  start(a, 'teman') // a double click
-  start(b, 'teman')
+  const start = (p, mode) => p.say({ type: 'game', do: 'start', game: 'choose', mode })
+  start(a, 'friends')
+  start(a, 'friends') // a double click
+  start(b, 'friends')
   assert.equal(a.game().players.length, 2)
-  start(c, 'pasangan')
-  assert.equal(c.game().mode, 'teman')
+  start(c, 'couple')
+  assert.equal(c.game().mode, 'friends')
   assert.equal(c.game().players.length, 2)
   a.do('quit')
   b.do('quit')
   assert.equal(c.game(), null)
   // invitations cannot be fired in a row
-  start(c, 'teman')
+  start(c, 'friends')
   assert.equal(JSON.parse(c.got.at(-1)).wait, true)
   assert.equal(rooms.rooms.get(key).game, null)
   t.mock.timers.setTime(1e12 + 2500)
-  start(c, 'teman')
+  start(c, 'friends')
   assert.equal(b.game().players.length, 1)
 })
 
 test('leaving, coming back and joining late', (t) => {
-  const [rooms, a, b] = started(t, 'pilih')
+  const [rooms, a, b] = started(t, 'choose')
   a.do('pick', { choice: 1 })
   b.leave()
   assert.deepEqual(a.game().players.map((p) => p.away), [false, true])
@@ -309,15 +309,15 @@ test('leaving, coming back and joining late', (t) => {
   assert.equal(a.game().left, a.game().me)
   // nobody of an old game is here: it does not block a new one
   t.mock.timers.setTime(1e12 + 5000)
-  a.do('start', { game: 'pilih', mode: 'teman' })
+  a.do('start', { game: 'choose', mode: 'friends' })
   a.leave()
   t.mock.timers.setTime(1e12 + 8000)
-  again.do('start', { game: 'pilih', mode: 'pasangan' })
-  assert.equal(again.game().mode, 'pasangan')
+  again.do('start', { game: 'choose', mode: 'couple' })
+  assert.equal(again.game().mode, 'couple')
 })
 
 test('two people going on without a third see the result, and one press does not skip it', (t) => {
-  const [, a, b, c] = started(t, 'pilih', 'bcd')
+  const [, a, b, c] = started(t, 'choose', 'bcd')
   a.do('pick', { choice: 0 })
   b.do('pick', { choice: 0 })
   c.leave()
@@ -329,7 +329,7 @@ test('two people going on without a third see the result, and one press does not
 
 test('a reload of somebody undecided does not start the game', (t) => {
   const [rooms, a, b, c] = table(t, 'bcd')
-  a.do('start', { game: 'kenal', mode: 'teman' })
+  a.do('start', { game: 'know', mode: 'friends' })
   b.do('join')
   const again = enter(rooms, 'd') // the same person, a new page
   assert.equal(c.code, 4010)
@@ -339,7 +339,7 @@ test('a reload of somebody undecided does not start the game', (t) => {
 })
 
 test('seats of people who are gone do not keep somebody out', (t) => {
-  const [rooms, a] = started(t, 'pilih')
+  const [rooms, a] = started(t, 'choose')
   for (const token of ['d', 'e', 'f']) {
     const s = enter(rooms, token)
     s.do('join')
@@ -353,7 +353,7 @@ test('seats of people who are gone do not keep somebody out', (t) => {
 })
 
 test('the answer stays when the person it is about stops after the reveal', (t) => {
-  const [, a, b, c] = started(t, 'kenal', 'bcd')
+  const [, a, b, c] = started(t, 'know', 'bcd')
   for (const p of [a, b, c]) p.do('pick', { choice: 1 })
   a.do('quit')
   assert.equal(b.game().answer, 1)
@@ -363,7 +363,7 @@ test('the answer stays when the person it is about stops after the reveal', (t) 
 })
 
 test('somebody the host removes is out of the game too', (t) => {
-  const [, a, b, c] = started(t, 'pilih', 'bcd')
+  const [, a, b, c] = started(t, 'choose', 'bcd')
   a.do('pick', { choice: 0 })
   b.do('pick', { choice: 0 })
   a.say({ type: 'kick', to: JSON.parse(c.got[0]).id })
@@ -378,13 +378,13 @@ test('the game does not wait for the server admin', (t) => {
   const a = enter(rooms, 'b', true)
   const b = enter(rooms, 'c')
   enter(rooms, 'e')
-  a.do('start', { game: 'pilih', mode: 'teman' })
+  a.do('start', { game: 'choose', mode: 'friends' })
   b.do('join')
   assert.equal(a.game().phase, 'play')
 })
 
 test('a flood is answered once and then ignored, and passes', (t) => {
-  const [, a, b] = started(t, 'pilih')
+  const [, a, b] = started(t, 'choose')
   const sent = b.count()
   for (let n = 0; n < 200; n++) a.do('next')
   assert.equal(b.count(), sent)
@@ -398,7 +398,7 @@ test('a flood is answered once and then ignored, and passes', (t) => {
 const line = [0, 1, 1, 10, 10, 200, 200]
 // the person who draws, and the others; the word is chosen
 function sketching(t, tokens = 'bc', choice = 0) {
-  const [rooms, ...people] = started(t, 'gambar', tokens)
+  const [rooms, ...people] = started(t, 'draw', tokens)
   const drawer = people.find((p) => p.game().turn.uid === p.game().me)
   const { words } = drawer.game()
   drawer.do('pick', { choice })
@@ -408,9 +408,9 @@ const kinds = (p) => p.got.map((x) => JSON.parse(x)).filter((m) => m.type === 'g
 
 test('draw and guess: 150 or more words in each mode, all different', () => {
   const bare = (word) => word.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-  const { semua, pasangan, teman } = decks.gambar
-  for (const mode of [pasangan, teman]) assert.ok(semua.length + mode.length >= 150 && mode.length >= 20)
-  const all = [...semua, ...pasangan, ...teman].map(({ text }) => text)
+  const { all: everybody, couple, friends } = decks.draw
+  for (const mode of [couple, friends]) assert.ok(everybody.length + mode.length >= 150 && mode.length >= 20)
+  const all = [...everybody, ...couple, ...friends].map(({ text }) => text)
   assert.equal(new Set(all.map(bare)).size, all.length)
   for (const word of all) assert.ok(/^[a-z -]{3,26}$/.test(word), word)
 })
@@ -447,7 +447,7 @@ test('the word reaches nobody but the person who draws it, whatever is sent', (t
 })
 
 test('before the choice the others only learn who draws, and the clock chooses for a sleeper', (t) => {
-  const [, a, b] = started(t, 'gambar')
+  const [, a, b] = started(t, 'draw')
   const [drawer, other] = a.game().turn.uid === a.game().me ? [a, b] : [b, a]
   assert.equal(drawer.game().words.length, 3)
   assert.equal(new Set(drawer.game().words).size, 3)
@@ -566,7 +566,7 @@ test('a drawing: undo, wipe, bring back, and an end to its size and messages', (
 })
 
 test('six rounds, turns switch, a late page gets the drawing so far and the gallery', (t) => {
-  const [rooms, a, b] = started(t, 'gambar', 'bc', 'pasangan')
+  const [rooms, a, b] = started(t, 'draw', 'bc', 'couple')
   assert.equal(a.game().total, 6)
   const order = []
   for (let n = 1; n <= 6; n++) {
@@ -618,7 +618,7 @@ test('the person who draws drops out: the clock goes on, and a room without anyb
 })
 
 test('somebody who leaves before choosing loses the turn, and stopping ends the drawing', (t) => {
-  const [rooms, a, b, c] = started(t, 'gambar', 'bcd')
+  const [rooms, a, b, c] = started(t, 'draw', 'bcd')
   const people = [a, b, c]
   const first = people.find((p) => p.game().turn.uid === p.game().me)
   first.leave()
@@ -639,10 +639,10 @@ test('without chat there is nothing to guess with', (t) => {
   const rooms = make(undefined, off)
   const a = enter(rooms, 'b', true),
     b = enter(rooms, 'c')
-  a.do('start', { game: 'gambar', mode: 'teman' })
+  a.do('start', { game: 'draw', mode: 'friends' })
   assert.equal(a.game(), null)
   off.noChat = false
-  a.do('start', { game: 'gambar', mode: 'teman' })
+  a.do('start', { game: 'draw', mode: 'friends' })
   b.do('join')
   const [drawer, other] = a.game().turn.uid === a.game().me ? [a, b] : [b, a]
   drawer.do('pick', { choice: 0 })

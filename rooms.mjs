@@ -211,7 +211,7 @@ function newRoom(key, token, at = Date.now(), banned = []) {
 }
 
 // what one person can send another; both holding the heart at the same time makes it a shared one
-const affections = new Set(['heart', 'hug', 'kiss', 'kangen', 'hold', 'release'])
+const affections = new Set(['heart', 'hug', 'kiss', 'missyou', 'hold', 'release'])
 const diagnostics = new Set(['call-failed', 'call-disconnected', 'camera-stalled', 'camera-muted'])
 
 function join(s, key, token, proven) {
@@ -282,7 +282,7 @@ function join(s, key, token, proven) {
     state: room.state,
     id: s.id,
     peers: [...room.members].map((c) => c.info),
-    sayang: true, // an older server does not say, and would never answer
+    affection: true, // an older server does not say, and would never answer
     max: limits.users,
     noBrowser: !room.allowBrowser,
     noSearch: !searchYouTube,
@@ -344,7 +344,7 @@ function join(s, key, token, proven) {
         if (room.said.size > 200) room.said.delete(room.said.values().next().value)
         broadcast({ type, text: m.text.trim().slice(0, 800), name: s.info.name })
       }
-      if (type === 'sayang' && !off.noChat && affections.has(m.what)) {
+      if (type === 'affection' && !off.noChat && affections.has(m.what)) {
         const now = Date.now(),
           target = [...room.members].find((c) => c !== s && c.id === m.to),
           tell = (to, by, what) => send(to, { type, what, from: by.id, name: by.info.name })

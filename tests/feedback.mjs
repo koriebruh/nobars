@@ -120,7 +120,7 @@ try {
   browser = await chromium.launch()
 
   // ---- the server itself
-  const good = { id: 'a'.repeat(32), kind: 'suka', topic: 'main', page: 'beranda', version: '1.0.0', text: 'halo', name: '' }
+  const good = { id: 'a'.repeat(32), kind: 'love', topic: 'main', page: 'home', version: '1.0.0', text: 'halo', name: '' }
   const post = (body, origin = site) => fetch(local + '/feedback', { method: 'POST', headers: origin ? { Origin: origin } : {}, body })
   for (const origin of ['https://evil.example', '']) assert.equal((await post(JSON.stringify(good), origin)).status, 404)
   assert.equal((await fetch(local + '/feedback', { headers: { Origin: site } })).status, 404)
@@ -222,9 +222,9 @@ try {
   const own = await open(site, { app: 'own.js' })
   await press(own, 'Kasih masukan')
   const there = await own.getByRole('link', { name: "Buka situs Nobar's" }).getAttribute('href')
-  assert.match(there, /^https:\/\/nobars\.vercel\.app\/\?masukan=\d+\.\d+\.\d+$/)
+  assert.match(there, /^https:\/\/nobars\.vercel\.app\/\?feedback=\d+\.\d+\.\d+$/)
   await own.context().close()
-  const guest = await open(site + '/?masukan=1.0.7')
+  const guest = await open(site + '/?feedback=1.0.7')
   assert.match(await guest.locator('#feedbackForm').innerText(), /halaman \(server sendiri\).*versi 1\.0\.7\./)
   await fill(guest, { topic: 'Nonton', text: 'Dari server sendiri' })
   // what a machine does

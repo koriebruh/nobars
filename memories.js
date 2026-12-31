@@ -18,6 +18,7 @@ function database() {
     const no = (e) => fail(problem(NO_ALBUM, e?.target?.error || e))
     setTimeout(no, 8000, 'timeout') // some browsers never answer
     try {
+      // the name it has had since the first album: another one would lose the cards people saved
       const open = indexedDB.open('nobar-kenangan', 1)
       open.onupgradeneeded = () => {
         for (const store of ['cards', 'small']) open.result.createObjectStore(store, { keyPath: 'id' })
@@ -90,12 +91,12 @@ const make = (tag, props, ...inside) => {
   el.append(...inside)
   return el
 }
-const auto = () => localStorage.nobarKenangan === '1'
+const auto = () => localStorage.nobarMemories === '1'
 function autoSwitch(notify, changed) {
   const box = make('input', { type: 'checkbox', checked: auto() })
   box.onchange = () => {
     try {
-      localStorage.nobarKenangan = box.checked ? '1' : '0'
+      localStorage.nobarMemories = box.checked ? '1' : '0'
       changed?.()
     } catch {
       box.checked = auto()

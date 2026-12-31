@@ -236,10 +236,10 @@
   border-radius: 50%;
   background: currentColor;
 }
-.decoRow button[data-font='bulat'] {
+.decoRow button[data-font='round'] {
   font: 400 17px CherryBomb;
 }
-.decoRow button[data-font='santai'] {
+.decoRow button[data-font='casual'] {
   font: 800 16px Grandstander;
 }
 .decoRow:has(> .decoColour) {

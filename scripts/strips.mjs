@@ -32,12 +32,12 @@ const shots = {
 // Every hole shows a face, and what hangs side by side or follows below is another pose. The photos hang
 // between cinta and laut, singa and taman, roti and pesta; on a phone between cinta and pesta only.
 const strips = {
-  'cinta-4': ['look', 'popcorn', 'wave', 'squeeze'],
-  'laut-4': ['oops', 'laugh', 'glasses', 'shock'],
-  'singa-4': ['cat', 'heart', 'popcorn', 'wave'],
-  'roti-3': ['popcorn', 'cat', 'laugh'],
-  'taman-3': ['shock', 'squeeze', 'bunny'],
-  'pesta-4': ['wave', 'oops', 'squeeze', 'shock'],
+  'firstlove-4': ['look', 'popcorn', 'wave', 'squeeze'],
+  'sea-4': ['oops', 'laugh', 'glasses', 'shock'],
+  'lion-4': ['cat', 'heart', 'popcorn', 'wave'],
+  'bakery-3': ['popcorn', 'cat', 'laugh'],
+  'playground-3': ['shock', 'squeeze', 'bunny'],
+  'birthday-4': ['wave', 'oops', 'squeeze', 'shock'],
 }
 const photos = ['cat', 'heart', 'friends']
 

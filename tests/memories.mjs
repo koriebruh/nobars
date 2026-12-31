@@ -1,11 +1,11 @@
 // Reactions that float, "Kirim sayang", the album, "Hari jadian" and "Ide kencan". Server on port 3000
-// (BASE_URL). One part only: node tests/kenangan.mjs room | home | album | booth
+// (BASE_URL). One part only: node tests/memories.mjs room | home | album | booth
 import { chromium, devices } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { named } from './named.mjs'
-import { cardDate, day, describe, together } from '../jadian.js'
-import { ideas } from '../kencan.js'
+import { cardDate, day, describe, together } from '../anniversary.js'
+import { ideas } from '../dates.js'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const shots = process.env.SHOTS
@@ -51,9 +51,9 @@ delete process.env.TZ
 assert.equal(describe(together('2025-12-29', '2026-12-29')), 'Hari ke-366 · Selamat 1 tahun!')
 assert.equal(describe({ day: 32, months: 1 }), 'Hari ke-32 · Selamat 1 bulan!')
 assert.equal(describe({ ahead: 5 }), '5 hari lagi')
-globalThis.localStorage = { nobarJadian: day(new Date()), nobarJadianKartu: '1' }
+globalThis.localStorage = { nobarAnniversary: day(new Date()), nobarAnniversaryCard: '1' }
 assert.equal(cardDate(), 'Hari ke-1')
-globalThis.localStorage = { nobarJadian: '2999-01-01', nobarJadianKartu: '1' }
+globalThis.localStorage = { nobarAnniversary: '2999-01-01', nobarAnniversaryCard: '1' }
 assert.match(cardDate(), new RegExp(String(new Date().getFullYear())), 'a day to come leaves the date on the card')
 assert.ok(ideas.length >= 60 && new Set(ideas).size === ideas.length)
 assert.ok(ideas.every((idea) => idea.length < 200))
@@ -104,26 +104,26 @@ async function enter(url, options) {
   await page.waitForSelector('#status.connected', { state: 'attached' })
   return page
 }
-const sent = (page, what) => page.evaluate((what) => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'sayang' && m.what === what).length, what)
+const sent = (page, what) => page.evaluate((what) => window.sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'affection' && m.what === what).length, what)
 const says = (page, text) => page.locator('#toast', { hasText: text }).waitFor()
-const heart = (page, n = 0) => page.locator('.peer .sayangButton').nth(n)
+const heart = (page, n = 0) => page.locator('.peer .affectionButton').nth(n)
 async function give(page, label) {
   await sleep(1350) // the pause between two
   await heart(page).click()
-  await page.locator('#deviceMenu .sayangRow').getByRole('button', { name: label }).click()
+  await page.locator('#deviceMenu .affectionRow').getByRole('button', { name: label }).click()
 }
 async function hold(page) {
   const box = await heart(page).boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
 }
-const gone = (page) => until(async () => !(await page.locator('.sayang, .float').count()), 'everything is taken away again')
+const gone = (page) => until(async () => !(await page.locator('.affection, .float').count()), 'everything is taken away again')
 // everything that can be pressed is still on top, and still where a click lands
 const uncovered = (page) =>
   page.evaluate(async () => {
     // what just moved is drawn first
     for (let n = 0; n < 2; n++) await new Promise(requestAnimationFrame)
-    const layer = document.querySelector('.sayang')?.getBoundingClientRect(),
+    const layer = document.querySelector('.affection')?.getBoundingClientRect(),
       bad = []
     for (const el of document.querySelectorAll('button, input, select, a')) {
       const r = el.getBoundingClientRect()
@@ -182,15 +182,15 @@ async function room() {
   await a.evaluate(() => document.querySelector('#player').requestFullscreen())
   await a.waitForSelector('#player #exitFull')
   await give(b, 'Peluk')
-  await a.locator('#player > .sayang').waitFor()
+  await a.locator('#player > .affection').waitFor()
   assert.deepEqual(await a.evaluate(() => [...document.querySelectorAll('#player button, #player input')].filter((el) => {
-    const r = el.getBoundingClientRect(), l = document.querySelector('.sayang').getBoundingClientRect()
+    const r = el.getBoundingClientRect(), l = document.querySelector('.affection').getBoundingClientRect()
     return r.width && el.checkVisibility({ visibilityProperty: true }) && r.bottom > l.top + 1 && r.top < l.bottom - 1
   }).map((el) => el.id)), [])
   await sleep(1200)
   if (shots) await a.screenshot({ path: shots + '/hug-fullscreen.png' })
   await a.evaluate(() => document.exitFullscreen())
-  await a.waitForSelector('body > .sayang')
+  await a.waitForSelector('body > .affection')
   await sleep(200)
   assert.deepEqual(await uncovered(a), [], 'it finds a new place when the page changes')
   await gone(a)
@@ -200,25 +200,25 @@ async function room() {
   const before = await a.evaluate(() => window.buzzed.length)
   for (const [label, text] of [['Hati', 'kirim hati'], ['Peluk', 'peluk kamu'], ['Cium', 'kirim cium'], ['Kangen', 'kangen kamu']]) {
     await give(b, label)
-    await a.locator('.sayang p', { hasText: 'Teman 2 ' + text }).waitFor()
+    await a.locator('.affection p', { hasText: 'Teman 2 ' + text }).waitFor()
     await says(b, label + ' terkirim ke Teman 1')
     assert.deepEqual(await uncovered(a), [])
-    assert.equal(await b.locator('.sayang').count(), 0, 'it plays for the friend only')
+    assert.equal(await b.locator('.affection').count(), 0, 'it plays for the friend only')
     if (shots) await sleep(1100), await a.screenshot({ path: `${shots}/${label}-desktop.png` })
   }
   assert.equal(await a.evaluate(() => window.buzzed.length), before + 4)
   await give(a, 'Kangen')
-  await b.locator('.sayang p').waitFor()
+  await b.locator('.affection p').waitFor()
   assert.deepEqual(await uncovered(b), [])
   await sleep(1100)
-  if (shots) await b.screenshot({ path: shots + '/kangen-phone.png' })
+  if (shots) await b.screenshot({ path: shots + '/missyou-phone.png' })
   // the menu of the picture has them too, and a second one right away is held back
   await b.locator('.peer .expand').click()
   if (shots) await b.screenshot({ path: shots + '/menu-phone.png' })
-  await b.locator('#deviceMenu .sayangRow').getByRole('button', { name: 'Cium' }).click()
+  await b.locator('#deviceMenu .affectionRow').getByRole('button', { name: 'Cium' }).click()
   const kisses = await sent(b, 'kiss')
   await heart(b).click()
-  await b.locator('#deviceMenu .sayangRow').getByRole('button', { name: 'Cium' }).click()
+  await b.locator('#deviceMenu .affectionRow').getByRole('button', { name: 'Cium' }).click()
   await says(b, 'Pelan-pelan')
   assert.equal(await sent(b, 'kiss'), kisses)
   for (const page of [a, b]) await gone(page)
@@ -228,11 +228,11 @@ async function room() {
   await sleep(1350)
   await hold(a)
   await says(b, 'Teman 1 lagi nahan hati')
-  await b.locator('.sayangButton.asked').waitFor()
-  await a.locator('.sayangButton.holding').waitFor()
+  await b.locator('.affectionButton.asked').waitFor()
+  await a.locator('.affectionButton.holding').waitFor()
   await sleep(1000)
   await hold(b)
-  for (const page of [a, b]) await page.locator('.sayang[data-what=both]').waitFor()
+  for (const page of [a, b]) await page.locator('.affection[data-what=both]').waitFor()
   await sleep(1400)
   if (shots) for (const [page, name] of [[a, 'both-desktop'], [b, 'both-phone']]) await page.screenshot({ path: `${shots}/${name}.png` })
   for (const page of [a, b]) await page.mouse.up()
@@ -243,34 +243,34 @@ async function room() {
   await sleep(1350)
   await heart(a).focus()
   await a.keyboard.down('Enter')
-  await b.locator('.sayangButton.asked').waitFor()
+  await b.locator('.affectionButton.asked').waitFor()
   await a.keyboard.up('Enter')
-  await b.locator('.sayangButton:not(.asked)').waitFor()
+  await b.locator('.affectionButton:not(.asked)').waitFor()
   await hold(b)
-  await a.locator('.sayangButton.asked').waitFor()
-  assert.equal(await a.locator('.sayang').count(), 0)
+  await a.locator('.affectionButton.asked').waitFor()
+  assert.equal(await a.locator('.affection').count(), 0)
   await b.mouse.up()
   await heart(a).focus()
   await a.keyboard.press('Enter')
-  await a.locator('#deviceMenu:popover-open .sayangRow').waitFor()
+  await a.locator('#deviceMenu:popover-open .affectionRow').waitFor()
   await a.keyboard.press('Escape')
   // the window loses the pointer: the hold must not go on for ever
   await sleep(1350)
   await hold(a)
-  await b.locator('.sayangButton.asked').waitFor()
+  await b.locator('.affectionButton.asked').waitFor()
   await a.evaluate(() => dispatchEvent(new Event('blur')))
-  await b.locator('.sayangButton:not(.asked)').waitFor()
+  await b.locator('.affectionButton:not(.asked)').waitFor()
   await a.mouse.up()
   step('both holding the heart shows one on both screens; letting go, losing focus and the keyboard work')
 
   // ---- what a page may be told, and what it may send
   const from = await a.evaluate(() => document.querySelector('.peer').id.slice(5))
   for (const m of [{ what: 'hug' }, { what: 'hug', from: 'x' }, { what: 'nope', from }, { what: '__proto__', from }, { from }])
-    await a.evaluate((m) => window.hear({ type: 'sayang', name: 'x', ...m }), m)
-  assert.equal(await a.locator('.sayang').count(), 0)
-  await a.evaluate((from) => window.hear({ type: 'sayang', what: 'hug', from, name: '<img src=x onerror=report("markup")>' + 'x'.repeat(5000) }), from)
-  await a.locator('.sayang p').waitFor()
-  assert.equal(await a.locator('.sayang img').count(), 0)
+    await a.evaluate((m) => window.hear({ type: 'affection', name: 'x', ...m }), m)
+  assert.equal(await a.locator('.affection').count(), 0)
+  await a.evaluate((from) => window.hear({ type: 'affection', what: 'hug', from, name: '<img src=x onerror=report("markup")>' + 'x'.repeat(5000) }), from)
+  await a.locator('.affection p').waitFor()
+  assert.equal(await a.locator('.affection img').count(), 0)
   await gone(a)
   const to = await b.evaluate(() => document.querySelector('.peer').id.slice(5))
   await sleep(1100)
@@ -289,12 +289,12 @@ async function room() {
   await inside('#looks')
   await b.keyboard.press('Escape')
   await b.evaluate((to) => {
-    for (let n = 0; n < 20; n++) window.sock.send(JSON.stringify({ type: 'sayang', what: n ? 'kiss' : 'hug', to }))
-    for (const m of [{}, { to: 1 }, { to, what: ['hug'] }, { to, what: 'both' }]) window.sock.send(JSON.stringify({ type: 'sayang', ...m }))
+    for (let n = 0; n < 20; n++) window.sock.send(JSON.stringify({ type: 'affection', what: n ? 'kiss' : 'hug', to }))
+    for (const m of [{}, { to: 1 }, { to, what: ['hug'] }, { to, what: 'both' }]) window.sock.send(JSON.stringify({ type: 'affection', ...m }))
   }, to)
-  await a.locator('.sayang[data-what=hug]').waitFor()
+  await a.locator('.affection[data-what=hug]').waitFor()
   await sleep(500)
-  assert.equal(await a.locator('.sayang').getAttribute('data-what'), 'hug', 'the flood behind it was dropped')
+  assert.equal(await a.locator('.affection').getAttribute('data-what'), 'hug', 'the flood behind it was dropped')
   assert.ok(await b.locator('#status.connected').count(), 'nobody is thrown out for it')
   await gone(a)
   step('malformed messages and a flood change nothing')
@@ -308,14 +308,14 @@ async function room() {
   await a.evaluate(() => window.hear({ type: 'features' }))
   await b.context().close()
   await a.waitForSelector('.peer', { state: 'detached' })
-  const old = await enter(link, { edit: { sayang: null }, reducedMotion: 'reduce' })
+  const old = await enter(link, { edit: { affection: null }, reducedMotion: 'reduce' })
   await old.waitForSelector('.peer')
   await heart(old).click()
   await says(old, 'versi lama')
   assert.equal(await old.locator('#deviceMenu:popover-open').count(), 0)
   await give(a, 'Peluk')
-  await old.locator('.sayang p').waitFor()
-  assert.equal(await old.evaluate(() => document.getAnimations().filter((x) => x.effect.target?.closest?.('.sayang, .float')).length), 0)
+  await old.locator('.affection p').waitFor()
+  assert.equal(await old.evaluate(() => document.getAnimations().filter((x) => x.effect.target?.closest?.('.affection, .float')).length), 0)
   assert.deepEqual(await old.evaluate(() => window.buzzed), [])
   await a.locator('#reactions button').first().click()
   await old.locator('.float').first().waitFor()
@@ -328,38 +328,38 @@ async function room() {
 const title = (page) => page.locator('dialog > h2').innerText()
 async function home() {
   // half past eleven at night in Jakarta, the evening before an anniversary
-  const store = { nobarJadian: '2024-12-30' }
+  const store = { nobarAnniversary: '2024-12-30' }
   const page = await open(base, { store, now: new Date('2026-12-29T16:30:00Z'), timezoneId: 'Asia/Jakarta', locale: 'id-ID' })
-  const line = page.locator('#jadian p')
+  const line = page.locator('#anniversary p')
   assert.equal(await line.innerText(), 'Hari ke-730')
-  assert.equal(await page.locator('#jadian.party').count(), 0)
+  assert.equal(await page.locator('#anniversary.party').count(), 0)
   await page.clock.fastForward(31 * 60000)
-  await page.locator('#jadian.party p', { hasText: 'Hari ke-731 · Selamat 2 tahun!' }).waitFor()
+  await page.locator('#anniversary.party p', { hasText: 'Hari ke-731 · Selamat 2 tahun!' }).waitFor()
   await page.locator('.couple').scrollIntoViewIfNeeded()
   if (shots) await page.screenshot({ path: shots + '/home-party.png' })
-  await page.click('#jadian button')
-  assert.equal(await page.inputValue('#jadianForm [name=date]'), '2024-12-30')
-  await page.fill('#jadianForm [name=date]', '2027-01-04')
-  await page.locator('.jadianNow', { hasText: '5 hari lagi' }).waitFor()
-  await page.check('#jadianForm [name=card]')
-  if (shots) await page.screenshot({ path: shots + '/jadian.png' })
-  await page.click('#jadianForm .primary')
+  await page.click('#anniversary button')
+  assert.equal(await page.inputValue('#anniversaryForm [name=date]'), '2024-12-30')
+  await page.fill('#anniversaryForm [name=date]', '2027-01-04')
+  await page.locator('.anniversaryNow', { hasText: '5 hari lagi' }).waitFor()
+  await page.check('#anniversaryForm [name=card]')
+  if (shots) await page.screenshot({ path: shots + '/anniversary.png' })
+  await page.click('#anniversaryForm .primary')
   assert.equal(await line.innerText(), '5 hari lagi')
   await page.reload()
   assert.equal(await line.innerText(), '5 hari lagi')
-  assert.deepEqual(await page.evaluate(() => [localStorage.nobarJadian, localStorage.nobarJadianKartu]), ['2027-01-04', '1'])
-  await page.click('#jadian button')
+  assert.deepEqual(await page.evaluate(() => [localStorage.nobarAnniversary, localStorage.nobarAnniversaryCard]), ['2027-01-04', '1'])
+  await page.click('#anniversary button')
   // storage that is full
   await page.evaluate(() => (Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }))
-  await page.click('#jadianForm .secondary')
+  await page.click('#anniversaryForm .secondary')
   assert.equal(await line.innerText(), 'Pasang tanggal jadian kalian')
-  assert.equal(await page.evaluate(() => localStorage.nobarJadian), undefined)
+  assert.equal(await page.evaluate(() => localStorage.nobarAnniversary), undefined)
   await page.context().close()
   for (const junk of ['x', '2026-02-30', '<b>1</b>']) {
-    const page = await open(base, { store: { nobarJadian: junk } })
-    assert.equal(await page.locator('#jadian p').innerText(), 'Pasang tanggal jadian kalian')
-    await page.click('#jadian button')
-    assert.equal(await page.inputValue('#jadianForm [name=date]'), '')
+    const page = await open(base, { store: { nobarAnniversary: junk } })
+    assert.equal(await page.locator('#anniversary p').innerText(), 'Pasang tanggal jadian kalian')
+    await page.click('#anniversary button')
+    assert.equal(await page.inputValue('#anniversaryForm [name=date]'), '')
     await page.context().close()
   }
   step('Hari jadian turns at midnight, celebrates, counts down, and survives junk')
@@ -397,15 +397,15 @@ async function home() {
   await sleep(300) // the resize event comes later, and would put the hug right
   // the video starts right after the hug did: the controls come to where it is
   await a.evaluate((from) => {
-    window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' })
+    window.hear({ type: 'affection', what: 'hug', from, name: 'Bima' })
     window.sock.send(JSON.stringify({ type: 'state', src: 'demo', pos: 0, play: false }))
   }, friend)
   await a.waitForSelector('#player.demo')
-  await a.locator('.sayang').waitFor()
+  await a.locator('.affection').waitFor()
   assert.deepEqual(await uncovered(a), [], 'the hug stays where the controls are now')
   await gone(a)
-  await a.evaluate((from) => window.hear({ type: 'sayang', what: 'hug', from, name: 'Bima' }), friend)
-  await a.locator('.sayang').waitFor()
+  await a.evaluate((from) => window.hear({ type: 'affection', what: 'hug', from, name: 'Bima' }), friend)
+  await a.locator('.affection').waitFor()
   assert.deepEqual(await uncovered(a), [])
   await sleep(1200)
   if (shots) await a.screenshot({ path: shots + '/hug-sideways.png' })
@@ -508,7 +508,7 @@ async function album() {
       real.call(this, text, ...rest)
     }
   }
-  const page = await open(base, { before: written, store: { nobarJadian: day(today), nobarJadianKartu: '1', nobarBooth: 'love', nobarBoothCount: '3' } })
+  const page = await open(base, { before: written, store: { nobarAnniversary: day(today), nobarAnniversaryCard: '1', nobarBooth: 'love', nobarBoothCount: '3' } })
   await page.click('#albumOpen')
   await page.getByText('Belum ada kartu').waitFor()
   await page.click('#close')
@@ -598,7 +598,7 @@ async function album() {
     )
   await put(149.99e6)
   await page.click('#close')
-  await page.evaluate(() => (localStorage.nobarKenangan = '0'))
+  await page.evaluate(() => (localStorage.nobarMemories = '0'))
   await page.click('#boothRoom')
   await page.waitForSelector('#booth:not([hidden])')
   await page.evaluate(() => document.querySelector('#cam').click())

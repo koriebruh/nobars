@@ -189,7 +189,7 @@ async function changeFeedback(body, done) {
 function feedbackCard(one) {
   const card = el('li', '', 'card said'),
     head = el('div', '', 'saidHead'),
-    picture = Object.assign(el('img'), { src: `/home/masukan-${one.kind}.webp`, alt: '', width: 40, height: 40 }),
+    picture = Object.assign(el('img'), { src: `/home/feedback-${one.kind}.webp`, alt: '', width: 40, height: 40 }),
     title = el('h3', feedback.kinds[one.kind]),
     time = el('time', new Date(one.at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
     from = el('small', 'Dari '),

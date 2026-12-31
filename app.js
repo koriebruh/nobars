@@ -2,10 +2,10 @@ import { directSource } from './media'
 import { enterRoom, planNamed, planTitle, proofOf, randomId, roomLink, pipeOf } from './lobby'
 import { createVolume, heard } from './volume'
 import icons from './icons'
-import { createSayang, reactions } from './sayang'
+import { createAffection, reactions } from './affection'
 import { photoBooth } from './booth'
-import { createAlbum } from './kenangan'
-import { dateIdeas } from './kencan'
+import { createAlbum } from './memories'
+import { dateIdeas } from './dates'
 import { createFeedback } from './feedback'
 import { version } from './package.json'
 import { createRTC } from './rtc'
@@ -187,7 +187,7 @@ function addPeer(p) {
   wireMenu(tile)
   $('#other').before(tile)
   addPin(tile)
-  sayang.addButton(tile)
+  affection.addButton(tile)
   mountDevices.route(voice)
 }
 function removePeer(id) {
@@ -309,7 +309,7 @@ function chat(open) {
     $('#chat').classList.remove('unread')
     $('#messages').scrollTop = 1e8
   }
-  sayang.moved()
+  affection.moved()
 }
 $('#chat').onclick = () => {
   const closed = document.body.classList.contains('closed')
@@ -342,7 +342,7 @@ function message(text, mine, from) {
   if (box.childElementCount > 250) box.firstChild.remove()
   box.scrollTop = box.scrollHeight
   if (!mine && document.body.classList.contains('closed')) $('#chat').classList.add('unread')
-  if (reactions.includes(text.trim())) sayang.float(text.trim(), mine ? name : from || 'Teman')
+  if (reactions.includes(text.trim())) affection.float(text.trim(), mine ? name : from || 'Teman')
 }
 let unsure = []
 function post(text) {
@@ -397,13 +397,13 @@ const mountDevices = setupDevices({
     looks.open()
   },
 })
-const sayang = createSayang({
+const affection = createAffection({
   send,
   icon,
   notify,
   may() {
     if (locked('chat')) return false
-    const why = lacks('sayang') ? 'Server ruang ini masih versi lama, jadi belum bisa kirim sayang.' : ws?.readyState !== 1 && 'Menunggu koneksi…'
+    const why = lacks('affection') ? 'Server ruang ini masih versi lama, jadi belum bisa kirim sayang.' : ws?.readyState !== 1 && 'Menunggu koneksi…'
     if (why) notify(why)
     return !why
   },
@@ -412,7 +412,7 @@ const sayang = createSayang({
       r = button.getBoundingClientRect()
     deviceMenu.replaceChildren(
       Object.assign(document.createElement('strong'), { textContent: 'Kirim sayang ke ' + who }),
-      sayang.row(tile.id.slice(5), who, () => deviceMenu.hidePopover()),
+      affection.row(tile.id.slice(5), who, () => deviceMenu.hidePopover()),
       Object.assign(document.createElement('p'), { textContent: 'Tahan tombol hatinya bareng-bareng, nanti hati kalian ketemu.' }),
     )
     showMenu(r.left - 180, r.bottom + 4)
@@ -1140,7 +1140,7 @@ function features({ noChat, noBooth, noShare }) {
   $('#boothOpen').title = noBooth === true ? 'Photo booth tidak tersedia' : 'Photo booth'
   if (noBooth === true) booth.close()
   games.features()
-  if (noChat === true) sayang.quiet()
+  if (noChat === true) affection.quiet()
   // an explanation still on screen is wrong once the feature is back
   const why = content.querySelector('[data-lacks]')
   if (why && !lacks(why.dataset.lacks)) dialog.close()
@@ -1236,7 +1236,7 @@ function connect() {
           $('#searchForm button').title = 'Putar'
         }
         features(m)
-        document.body.classList.toggle('nosayang', m.sayang !== true)
+        document.body.classList.toggle('noaffection', m.affection !== true)
         document.body.classList.toggle('nogames', m.games !== true)
         document.body.classList.toggle('nodrawing', m.drawing !== true)
         games.reset()
@@ -1336,8 +1336,8 @@ function connect() {
       case 'chat':
         message(m.text, false, m.name)
         break
-      case 'sayang':
-        sayang.receive(m)
+      case 'affection':
+        affection.receive(m)
         break
     }
     if (m.title) {
@@ -1514,7 +1514,7 @@ function tileMenu(tile, x, y) {
     who = self ? name : tile.querySelector('.tag span').textContent
   deviceMenu.replaceChildren(Object.assign(document.createElement('strong'), { textContent: who }))
   if (!self) {
-    deviceMenu.append(sayang.row(id, who, () => deviceMenu.hidePopover()))
+    deviceMenu.append(affection.row(id, who, () => deviceMenu.hidePopover()))
     const uid = tile.dataset.uid,
       sound = heard(uid)
     const label = Object.assign(document.createElement('label'), { className: 'volumeLabel' }),

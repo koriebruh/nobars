@@ -2,7 +2,7 @@
 // video it already has, so no photo is ever uploaded.
 import { GIFEncoder, quantize, applyPalette } from 'gifenc'
 import { scenes } from './scenes.js'
-import { cardDate } from './jadian.js'
+import { cardDate } from './anniversary.js'
 import { remember } from './storage.js'
 
 const counts = [3, 4, 6]

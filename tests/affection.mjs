@@ -17,11 +17,11 @@ function setup(t) {
     s.say({ type: 'auth', room: room.repeat(32), token: token.repeat(32), create })
     s.id = got.find((m) => m.type === 'init').id
     s.say({ type: 'profile', name: 'Orang ' + token })
-    s.heard = () => got.filter((m) => m.type === 'sayang').map((m) => m.what)
+    s.heard = () => got.filter((m) => m.type === 'affection').map((m) => m.what)
     s.got = got
     return s
   }
-  const give = (from, to, what) => from.say({ type: 'sayang', to: to.id, what })
+  const give = (from, to, what) => from.say({ type: 'affection', to: to.id, what })
   return { off, join, give, later: (ms = 1000) => t.mock.timers.tick(ms) }
 }
 
@@ -30,13 +30,13 @@ test('a hug reaches one friend, under the name the server knows', (t) => {
   const a = join('b', true),
     b = join('c'),
     c = join('d')
-  assert.equal(a.got[0].sayang, true, 'pages are told that this server can do it')
-  for (const what of ['heart', 'hug', 'kiss', 'kangen']) {
-    a.say({ type: 'sayang', to: b.id, what, name: 'Palsu', from: c.id, extra: 'x' })
+  assert.equal(a.got[0].affection, true, 'pages are told that this server can do it')
+  for (const what of ['heart', 'hug', 'kiss', 'missyou']) {
+    a.say({ type: 'affection', to: b.id, what, name: 'Palsu', from: c.id, extra: 'x' })
     later()
   }
-  assert.deepEqual(b.heard(), ['heart', 'hug', 'kiss', 'kangen'])
-  assert.deepEqual(b.got.at(-1), { type: 'sayang', what: 'kangen', from: a.id, name: 'Orang b' })
+  assert.deepEqual(b.heard(), ['heart', 'hug', 'kiss', 'missyou'])
+  assert.deepEqual(b.got.at(-1), { type: 'affection', what: 'missyou', from: a.id, name: 'Orang b' })
   assert.deepEqual([a.heard(), c.heard()], [[], []])
 })
 
@@ -46,12 +46,12 @@ test('malformed ones go nowhere and break nothing', (t) => {
     b = join('c'),
     elsewhere = join('d', true, 'e')
   for (const what of [undefined, null, '', 'both', 'HUG', ['hug'], { what: 'hug' }, 1, '__proto__', 'x'.repeat(9999)]) {
-    a.say({ type: 'sayang', to: b.id, what })
+    a.say({ type: 'affection', to: b.id, what })
     later()
   }
   for (const to of [undefined, null, '', a.id, elsewhere.id, 'x', [b.id], { id: b.id }, 0, true])
     for (const what of ['hug', 'hold', 'release']) {
-      a.say({ type: 'sayang', to, what })
+      a.say({ type: 'affection', to, what })
       later()
     }
   for (const s of [a, b, elsewhere]) assert.deepEqual(s.heard(), [])
@@ -104,7 +104,7 @@ test('two who hold at the same time share the heart, once', (t) => {
   assert.equal(b.heard().at(-1), 'hold', 'a hold that was never let go runs out')
   a.leave()
   assert.ok(!b.heard().slice(2).includes('both'))
-  b.say({ type: 'sayang', to: a.id, what: 'hug' })
+  b.say({ type: 'affection', to: a.id, what: 'hug' })
 })
 
 test('nothing while the admin has the chat off', (t) => {

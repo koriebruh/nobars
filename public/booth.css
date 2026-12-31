@@ -478,11 +478,11 @@
 .boothSwatch i[data-back='night'] {
   background: url(night.webp) left / auto 100%;
 }
-.boothSwatch i[data-back='tirai-merah'] {
-  background: url(tirai-merah.webp) center / cover;
+.boothSwatch i[data-back='curtain-red'] {
+  background: url(curtain-red.webp) center / cover;
 }
-.boothSwatch i[data-back='tirai-biru'] {
-  background: url(tirai-biru.webp) center / cover;
+.boothSwatch i[data-back='curtain-blue'] {
+  background: url(curtain-blue.webp) center / cover;
 }
 .boothSwatch i[data-back='studio'] {
   background: url(studio.webp) center / cover;
@@ -493,8 +493,8 @@
 .boothSwatch i[data-back='tinsel'] {
   background: url(tinsel.webp) center / cover;
 }
-.boothSwatch i[data-back='ubin'] {
-  background: url(ubin.webp) center / cover;
+.boothSwatch i[data-back='tiles'] {
+  background: url(tiles.webp) center / cover;
 }
 .boothScenes svg {
   width: 62%;

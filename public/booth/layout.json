@@ -28,7 +28,7 @@
       }
     ]
   },
-  "beruang-3": {
+  "teddy-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -57,7 +57,7 @@
       }
     ]
   },
-  "surat-3": {
+  "airmail-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -86,7 +86,7 @@
       }
     ]
   },
-  "cari-3": {
+  "search-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -451,7 +451,7 @@
       }
     ]
   },
-  "benang-4": {
+  "thread-4": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -487,7 +487,7 @@
       }
     ]
   },
-  "koran-3": {
+  "newspaper-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -1131,7 +1131,7 @@
       }
     ]
   },
-  "pasar-3": {
+  "market-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -1189,7 +1189,7 @@
       }
     ]
   },
-  "jajan-3": {
+  "snacks-3": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -1218,7 +1218,7 @@
       }
     ]
   },
-  "kapur-3": {
+  "chalk-3": {
     "width": 900,
     "height": 2445,
     "art": true,
@@ -1247,7 +1247,7 @@
       }
     ]
   },
-  "kelas-3": {
+  "classroom-3": {
     "width": 900,
     "height": 2480,
     "art": true,
@@ -1276,7 +1276,7 @@
       }
     ]
   },
-  "dongeng-4": {
+  "fairytale-4": {
     "width": 900,
     "height": 3024,
     "art": true,
@@ -1312,7 +1312,7 @@
       }
     ]
   },
-  "pesta-4": {
+  "birthday-4": {
     "width": 900,
     "height": 3148,
     "art": true,
@@ -1348,7 +1348,7 @@
       }
     ]
   },
-  "oren-4": {
+  "ginger-4": {
     "width": 1024,
     "height": 1536,
     "art": true,
@@ -1384,7 +1384,7 @@
       }
     ]
   },
-  "cinta-4": {
+  "firstlove-4": {
     "width": 900,
     "height": 2714,
     "art": true,
@@ -1456,7 +1456,7 @@
       }
     ]
   },
-  "roti-3": {
+  "bakery-3": {
     "width": 900,
     "height": 2507,
     "art": true,
@@ -1485,7 +1485,7 @@
       }
     ]
   },
-  "nutrisi-3": {
+  "nutrition-3": {
     "width": 900,
     "height": 2480,
     "art": true,
@@ -1514,7 +1514,7 @@
       }
     ]
   },
-  "naga-4": {
+  "dragon-4": {
     "width": 900,
     "height": 3078,
     "art": true,
@@ -1550,7 +1550,7 @@
       }
     ]
   },
-  "singa-4": {
+  "lion-4": {
     "width": 900,
     "height": 3024,
     "art": true,
@@ -1586,7 +1586,7 @@
       }
     ]
   },
-  "taman-3": {
+  "playground-3": {
     "width": 900,
     "height": 2480,
     "art": true,
@@ -1615,7 +1615,7 @@
       }
     ]
   },
-  "rumah-3": {
+  "home-3": {
     "width": 900,
     "height": 2453,
     "art": true,
@@ -1644,7 +1644,7 @@
       }
     ]
   },
-  "laut-4": {
+  "sea-4": {
     "width": 900,
     "height": 3024,
     "art": true,
@@ -1716,7 +1716,7 @@
       }
     ]
   },
-  "bintang-4": {
+  "starry-4": {
     "width": 1024,
     "height": 1536,
     "art": true,

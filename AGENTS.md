@@ -15,7 +15,7 @@ npm test               # unit and protocol tests, then test.mjs, which needs the
 npm run selfhost       # single-file app dist/nobars (run `npm run build` first)
 ```
 
-Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,kenangan}`.
+Browser tests need the server on port 3000: `npm run test:{alone,e2e,effects,booth,decorate,lobby,server,games,group,layout,share,devices,youtube,browser,crossbrowser,people,sound,mobile,memories}`.
 These need nothing running: `test:capture` and `test:playback` (the shared browser), `test:demo` (the Cloudflare server), `test:feedback`,
 `test:locked` (controls crossed out because the server lacks them or its admin switched them off) and `test:pipe`
 (the way in through the Worker, with its own `wrangler dev`).
@@ -37,8 +37,8 @@ These need nothing running: `test:capture` and `test:playback` (the shared brows
 - `lobby.js` + `public/home.css` home page: name, links (`#<key>&at=&server=`), scheduled rooms (kept in the host's
   localStorage only). `app.js` room UI, `rtc.js` calls, `devices.js` device menus, `looks.js` picker for filters, add-ons and backgrounds, `volume.js` per-friend volume, `booth.js` photo booth
   (`scenes.js` shared backgrounds and the list of face add-ons, also the server's allowlist), `effects.js` + `effects-worker.js` camera backgrounds, `filters.js` colour filters,
-  `sayang.js` floating chat reactions and "Kirim sayang", `kenangan.js` album of booth cards (IndexedDB), `jadian.js` day
-  counter, `kencan.js` date ideas, all three on the visitor's device only,
+  `affection.js` floating chat reactions and "Kirim sayang", `memories.js` album of booth cards (IndexedDB), `anniversary.js` day
+  counter, `dates.js` date ideas, all three on the visitor's device only,
   `stickers.js` + `face-worker.js` face add-ons (`public/vision/sticker-<id>.webp`, 1000 x 1120, and `-thumb.webp` for the picker). `sync/` Rust to `public/sync.wasm`.
 - `feedback.js` "Kasih masukan": the dialog and the check of what it sends, also used by the Worker (`POST /feedback`); the list is on the admin page.
 - `scripts/strips.mjs` makes the photo strips of the home page (`public/home/strip-*`, `foto-*`) from pictures and booth frames; run it
@@ -68,6 +68,8 @@ These need nothing running: `test:capture` and `test:playback` (the shared brows
   Keep it that way for new message types.
 - The demo server must stay under Cloudflare's free daily quotas (`tests/quota.mjs`): count the requests
   and storage writes of anything you add there.
+- Everything in the repository is named in English: files, folders, branches, ids, CSS classes, message types, storage keys.
+  Indonesian is only for the text people read on the screen. (`nobar-kenangan`, the album's database, keeps its name: people have cards in it.)
 - Keep it light: no framework, few dependencies, no Chromium for the shared browser.
 - Test what you change in a real browser before reporting it done. Run tests headless, with
   `env -u WAYLAND_DISPLAY`, so no window or screen picker opens on the owner's desktop.
