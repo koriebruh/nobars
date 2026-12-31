@@ -32,13 +32,13 @@ export function deviceOf(agent) {
 }
 
 // Without control characters and marks that turn the direction of the text around. A key of a room or a
-// host, as in a pasted link, never goes along.
+// host, as in a pasted link, never goes along, nor the part of it that fits in a field.
 const clean = (text) =>
   text
     .replace(/\r\n?/g, '\n')
     .replace(/\t/g, ' ')
     .replace(/[^\P{Cc}\n]|[\u202a-\u202e\u2066-\u2069]/gu, '')
-    .replace(/[a-f0-9]{32,}/gi, '[kode dihapus]')
+    .replace(/[a-f0-9]{16,}/gi, '[kode dihapus]')
     .trim()
 // The feedback in `sent` with only the fields we know, or null when something is wrong with it.
 export function readFeedback(sent) {
@@ -74,7 +74,7 @@ export function createFeedback({ modal, notify, version }) {
       'Kasih masukan',
       `<form id="feedbackForm">
 <fieldset><legend>Ada cerita apa?</legend>${Object.entries(kinds)
-        .map(([value, label]) => `<label><input type="radio" name="kind" value="${value}" required><img src="home/masukan-${value}.webp" alt="" width="192" height="192">${label}</label>`)
+        .map(([value, label]) => `<label><input type="radio" name="kind" value="${value}" required><img src="home/masukan-${value}.webp" alt="" width="160" height="160">${label}</label>`)
         .join('')}</fieldset>
 <label>Soal apa?<select name="topic" required><option value="">Pilih dulu</option>${options(topics)}</select></label>
 <label>Ceritain, ya<textarea name="text" required rows="4" maxlength="${longest.text}" placeholder="Apa yang terjadi, atau apa yang kamu mau?"></textarea></label>

@@ -620,6 +620,9 @@ test('feedback is checked field by field, and nothing wrong reaches the object',
   const [one] = (await admin('feedback')).items
   assert.equal(one.text, 'Baris satu\nbaris dua  https://site.example/#[kode dihapus]&host=[kode dihapus]')
   assert.equal(one.name, 'A yu')
+  // the fields cut what is pasted: a part of a key does not go along either
+  assert.equal((await say('10.1.0.101', { text: 'x '.repeat(484) + hex(9).slice(0, 31), name: hex(9).slice(0, 24) })).status, 200)
+  assert.ok(!/[a-f0-9]{16}/.test(JSON.stringify((await admin('feedback')).items.map(({ text, name }) => [text, name]))))
   assert.equal(one.device, 'Chrome di Android')
   assert.equal(one.done, false)
   assert.ok(one.at > 5)
