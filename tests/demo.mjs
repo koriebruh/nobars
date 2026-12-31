@@ -1,4 +1,4 @@
-// The hosted site (nobars.vercel.app) with the free demo server, both run locally: the frontend is
+// The hosted site (nobars.jamalkya.lol) with the free demo server, both run locally: the frontend is
 // served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787 (DEMO_PORT).
 // Needs nothing else running. Not covered: Cloudflare's own network and connect-src for the socket,
 // which Playwright replaces before the page's policy is asked.
@@ -13,7 +13,7 @@ import { extname, join } from 'node:path'
 import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
-const site = 'https://nobars.vercel.app'
+const site = 'https://nobars.jamalkya.lol'
 const port = process.env.DEMO_PORT || '8787'
 const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'
@@ -137,7 +137,7 @@ async function context({ blocked, ...options } = {}) {
     })
     await route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() })
   })
-  await ctx.routeWebSocket(/^wss:\/\/(demo\.invalid|nobars\.vercel\.app)\//, (page) => {
+  await ctx.routeWebSocket(/^wss:\/\/(demo\.invalid|nobars\.jamalkya\.lol)\//, (page) => {
     const around = page.url().startsWith('wss://nobars.')
     if (around) detours++
     else if (blocked === 'refused') return page.close()
@@ -260,7 +260,7 @@ try {
   await connected(host)
   await host.click('#add')
   const invitation = await host.inputValue('#content input')
-  assert.match(invitation, /^https:\/\/nobars\.vercel\.app\/#[a-f0-9]{32}$/)
+  assert.match(invitation, /^https:\/\/nobars\.jamalkya\.lol\/#[a-f0-9]{32}$/)
   await host.click('#close')
   const phoneCtx = await context(devices['iPhone 13'])
   const phone = await open(phoneCtx, invitation)

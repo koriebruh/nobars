@@ -37,7 +37,7 @@ visitors.on('connection', (visitor, req) => {
   // a room on a friend's own computer, behind the same room server
   const pipe = /^\/api\/room\?pipe=([a-f0-9]{20})$/.exec(req.url)?.[1]
   const room = new WebSocket(upstream + (pipe ? '/pipe/' + pipe : '/room'), {
-    origin: 'https://nobars.vercel.app',
+    origin: 'https://nobars.jamalkya.lol',
     perMessageDeflate: false,
     handshakeTimeout: 8000,
     headers: {

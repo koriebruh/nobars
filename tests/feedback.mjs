@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
-const site = 'https://nobars.vercel.app',
+const site = 'https://nobars.jamalkya.lol',
   worker = 'https://nobars.koriebruh.workers.dev'
 const port = process.env.DEMO_PORT || '8787'
 const local = 'http://127.0.0.1:' + port
@@ -222,7 +222,7 @@ try {
   const own = await open(site, { app: 'own.js' })
   await press(own, 'Kasih masukan')
   const there = await own.getByRole('link', { name: "Buka situs Nobar's" }).getAttribute('href')
-  assert.match(there, /^https:\/\/nobars\.vercel\.app\/\?feedback=\d+\.\d+\.\d+$/)
+  assert.match(there, /^https:\/\/nobars\.jamalkya\.lol\/\?feedback=\d+\.\d+\.\d+$/)
   await own.context().close()
   const guest = await open(site + '/?feedback=1.0.7')
   assert.match(await guest.locator('#feedbackForm').innerText(), /halaman \(server sendiri\).*versi 1\.0\.7\./)

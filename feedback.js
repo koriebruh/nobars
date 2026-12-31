@@ -7,7 +7,7 @@ export const topics = { booth: 'Photobooth', play: 'Main bareng', watch: 'Nonton
 // `own`: came from a page that somebody's own server sent
 export const pages = { home: 'beranda', room: 'ruang', own: 'server sendiri' }
 export const longest = { text: 1000, name: 24 }
-const site = 'https://nobars.vercel.app'
+const site = 'https://nobars.jamalkya.lol'
 
 // the kind of browser and system, nothing finer
 export function deviceOf(agent) {

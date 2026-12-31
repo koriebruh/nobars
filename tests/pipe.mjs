@@ -29,7 +29,7 @@ assert.throws(() => unpack(new Uint8Array([9, 0, 0, 0, 0, 0])))
 step('messages are packed and unpacked, damaged ones refused')
 
 const port = process.env.PIPE_PORT || '8788',
-  site = 'https://nobars.vercel.app',
+  site = 'https://nobars.jamalkya.lol',
   state = mkdtempSync(join(tmpdir(), 'nobars-pipe-'))
 const wrangler = spawn('npx', ['--yes', 'wrangler@4', 'dev', '--port', port, '--ip', '127.0.0.1', '--persist-to', state], {
   cwd: new URL('..', import.meta.url).pathname,
