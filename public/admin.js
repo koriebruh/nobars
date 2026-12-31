@@ -55,6 +55,8 @@ function signOut() {
   saved = shownRooms = null
   failure = ''
   $('#rooms').replaceChildren()
+  feedback = { items: [], changed: 0 }
+  listFeedback()
   $('#journal ol').replaceChildren()
   $('#journal').open = false
   $('#error').textContent = $('#alert').textContent = ''
@@ -161,6 +163,69 @@ function roomCard(room) {
   return card
 }
 
+// ---- feedback from visitors: every text is a stranger's
+let feedback = { items: [], changed: 0 },
+  shownFeedback = 30
+const feedbackCall = (body) =>
+  call('feedback', body).then((answer) => {
+    if (answer.changed < feedback.changed) return // a slower, older one
+    feedback = answer
+    const kind = $('#feedbackKind')
+    if (kind.options.length === 1) kind.append(...Object.entries(answer.kinds).map(([id, label]) => new Option(label, id)))
+    listFeedback()
+  })
+async function changeFeedback(body, done) {
+  try {
+    await feedbackCall(body)
+    toast(done)
+  } catch (error) {
+    problem((text) => toast(text, true))(error)
+    if (error.stale || error.status === 401) return
+    refresh() // somebody else may have changed the list
+  }
+  // the button that was pressed may be gone
+  if (document.activeElement === document.body) $('#feedbackTitle').focus()
+}
+function feedbackCard(one) {
+  const card = el('li', '', 'card said'),
+    head = el('div', '', 'saidHead'),
+    picture = Object.assign(el('img'), { src: `/home/feedback-${one.kind}.webp`, alt: '', width: 40, height: 40 }),
+    title = el('h3', feedback.kinds[one.kind]),
+    time = el('time', new Date(one.at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })),
+    from = el('small', 'Dari '),
+    actions = el('div', '', 'actions')
+  time.dateTime = new Date(one.at).toISOString()
+  head.append(picture, title, el('span', feedback.topics[one.topic], 'chip'), time)
+  from.append(el('bdi', one.name || 'tanpa nama'), ` · ${one.device} · ${feedback.pages[one.page]} · versi ${one.version}`)
+  actions.append(
+    one.done
+      ? button('Buka lagi', 'secondary', () => changeFeedback({ do: 'open', id: one.id }, 'Masukan dibuka lagi.'))
+      : button('Selesai', 'secondary', () => changeFeedback({ do: 'done', id: one.id }, 'Ditandai selesai.')),
+    button('Hapus', 'secondary danger', () =>
+      ask('Hapus masukan ini?', 'Masukannya hilang dan tidak bisa dikembalikan.', 'Ya, hapus', () =>
+        changeFeedback({ do: 'delete', id: one.id }, 'Masukan dihapus.'),
+      ),
+    ),
+  )
+  const text = el('p', one.text)
+  text.dir = 'auto'
+  card.append(head, text, from, actions)
+  return card
+}
+function listFeedback() {
+  const { items } = feedback,
+    state = $('#feedbackState').value,
+    kind = $('#feedbackKind').value,
+    done = items.filter((one) => one.done).length
+  const found = items.filter((one) => (state === 'all' || one.done === (state === 'done')) && (!kind || one.kind === kind))
+  $('#feedbackFresh').textContent = items.length - done + ' baru'
+  $('#feedbackClear').hidden = !done
+  $('#feedback').replaceChildren(...found.slice(0, shownFeedback).map(feedbackCard))
+  $('#feedbackMore').hidden = found.length <= shownFeedback
+  $('#feedbackNone').hidden = found.length > 0
+  $('#feedbackNone').textContent = items.length ? 'Tidak ada masukan di pilihan ini.' : 'Belum ada masukan.'
+}
+
 // ---- settings
 const valueOf = (input) => (input.type === 'checkbox' ? input.checked : +input.value)
 const changes = () =>
@@ -238,7 +303,7 @@ function eventRow({ at, code, what, here, device }) {
 async function refresh() {
   const mine = ++turn
   try {
-    const { config, bounds, usage, quota, rooms, journal = [] } = await call('state')
+    const { config, bounds, usage, quota, rooms, journal = [], feedback: said } = await call('state')
     if (mine !== turn) return
     $('#error').textContent = $('#alert').textContent = ''
     const title = status({ config, usage, quota })
@@ -272,6 +337,8 @@ async function refresh() {
       $('#empty').hidden = rooms.length > 0
     }
     view('main')
+    // not there on a server from before this feature
+    if (said && said.changed !== feedback.changed) await feedbackCall()
   } catch (error) {
     if (mine !== turn) return
     problem((text) => {
@@ -343,6 +410,18 @@ $('#config').onsubmit = (e) => {
       $('#save').textContent = 'Simpan'
     })
 }
+$('#feedbackState').onchange = $('#feedbackKind').onchange = () => {
+  shownFeedback = 30
+  listFeedback()
+}
+$('#feedbackMore').onclick = () => {
+  shownFeedback += 30
+  listFeedback()
+}
+$('#feedbackClear').onclick = () =>
+  ask('Hapus semua yang selesai?', 'Semua masukan yang sudah selesai hilang dan tidak bisa dikembalikan.', 'Ya, hapus semua', () =>
+    changeFeedback({ do: 'clear' }, 'Masukan yang selesai dihapus.'),
+  )
 $('#undo').onclick = () => {
   failure = ''
   for (const input of fields()) fill(input, saved)

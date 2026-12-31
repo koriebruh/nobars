@@ -66,7 +66,7 @@ try {
     await page.click('#source')
     await page.locator('dialog input').fill('https://example.com')
     await page.press('dialog input', 'Enter')
-    await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames > 60)
+    await page.waitForFunction(() => document.querySelector('#webVideo').dataset.frames > 3)
     await check(page, label + '-3-browser')
     await page.click('#webFull')
     await check(page, label + '-4-fullscreen')

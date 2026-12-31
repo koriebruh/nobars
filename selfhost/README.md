@@ -1,8 +1,10 @@
 # Nobar's single-file app
 
-Run a watch-together room from your own computer with one file. No Node.js or Vercel account is needed, and Docker is needed only for the shared browser.
+Run a watch-together room from your own computer with one file. Nothing else has to be installed, also not for the shared browser.
 
-Linux x86_64 only (for example Ubuntu, Fedora, Debian or Mint). Alpine, ARM, macOS is not supported. For Windows 10/11 (x86_64) there is `nobars-windows-x64.zip`, with the same commands as `.\nobars` in PowerShell (another port: `$env:PORT=3300; .\nobars`) and without the shared browser; the rest of this page is about Linux. The app's messages and interface are in Indonesian.
+For Linux x86_64 (for example Ubuntu, Fedora, Debian or Mint) and Windows 10/11 x86_64. Alpine, ARM and macOS are not supported. The app's messages and interface are in Indonesian.
+
+The commands on this page are for Linux. On Windows write `.\nobars` for `./nobars` in PowerShell, and `$env:PORT=3300; .\nobars` for another port.
 
 ## Get and run
 
@@ -11,11 +13,25 @@ curl -fL https://github.com/koriebruh/nobars/releases/latest/download/nobars-lin
 ./nobars
 ```
 
+On Windows, unpack [nobars-windows-x64.zip](https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip) and double-click `nobars`.
+
 The site explains the same in Indonesian at `/server`.
 
-The first run downloads `cloudflared` (39 MB) from its official GitHub release, verifies its checksum and stores it in `~/.cache/nobars`.
+| For the computer that runs it | Minimum | Better |
+|---|---|---|
+| Processor | 4 cores | 6 cores or more |
+| Memory | 8 GB | 16 GB |
+| Internet upload | 5 Mbps | 20 Mbps |
+| Disk | 1 GB free | 2 GB free |
 
-The app then prints two **host links**. Open either one:
+The shared browser is what needs this. With a 720p film it used about 2.5 cores and 1 GB on a Core i7-12700H, and sent about 2 Mbps to each friend (5 at most, and less on a slow line). It also needs a sound device; without one the picture has no sound.
+
+The first run downloads two things into `~/.cache/nobars` (`.cache\nobars` in your user folder on Windows) and takes a few minutes:
+
+- Firefox for the shared browser, about 100 MB
+- `cloudflared`, 39 MB on Linux and 56 MB on Windows, from its official GitHub release, with its checksum verified
+
+The app then prints two **host links** (one, when it uses the second way to the internet, see [What works](#what-works)). Open either one:
 
 | Link | How it works |
 |---|---|
@@ -31,16 +47,11 @@ In the browser:
 
 New links are made on every run and old ones stop working. The computer must stay on and awake while you watch.
 
-## Shared browser for your friend
+## Shared browser
 
-Install Docker and make sure you can run `docker` without `sudo`. Then, once:
+It is a separate Firefox that the app downloads and runs without a window. Your friends see and hear it in the room. The startup message says whether it is on (`AKTIF`) or off (`MATI`). When the download fails the app starts without it and says why; everything else works, and the next start tries again. `NOBAR_BROWSER=off ./nobars` skips it.
 
-```sh
-./nobars --setup-browser     # builds the Firefox image; needs internet, takes several minutes
-./nobars
-```
-
-Run `--setup-browser` again after updating the binary. Without Docker everything else works, but there is no shared browser. The startup message says whether it is on (`AKTIF`) or off (`MATI`). The shared browser only ever runs inside the container, to protect your computer.
+It opens pages from the internet on your computer, and it is not in a container. Pages are held back by Firefox's own sandbox, a fresh temporary profile for every session, a network limit (only HTTPS to public addresses, nothing on your own network) and a refusal of microphone, camera and screen. Firefox runs under your own user account, so a page that breaks out of its sandbox could reach your files. Open only sites you trust.
 
 ## Is it running?
 
@@ -66,11 +77,10 @@ For another port add `--setenv=PORT=3300` after `--user`, and use `PORT=3300 ./n
 
 ## Stopping
 
-Press `Ctrl+C`, close the terminal, or run `./nobars --stop` in another one (`PORT=3300 ./nobars --stop` for another port). `--stop` also ends an app in the background. It signals only the process that wrote the note above, after checking its pid and start time, so never another program. Its exit code is 0 when nothing runs any more. The server, tunnel and shared browser shut down. To check that nothing is left (allow a few seconds):
+Press `Ctrl+C`, close the terminal, or run `./nobars --stop` in another one (`PORT=3300 ./nobars --stop` for another port). `--stop` also ends an app in the background. It signals only the process that wrote the note above, after checking its pid and start time, so never another program. Its exit code is 0 when nothing runs any more. The server, tunnel and shared browser shut down. To check that the port is free (allow a few seconds):
 
 ```sh
 ss -ltn | grep 3200                # no output: the port is free (use your PORT if changed)
-docker ps --filter name=nobar-     # no containers listed
 ```
 
 ## Options
@@ -78,36 +88,36 @@ docker ps --filter name=nobar-     # no containers listed
 | Command | What it does |
 |---|---|
 | `./nobars --local` | this computer only, `http://localhost:3200`, no tunnel |
-| `./nobars --setup-browser` | prepare the shared browser (needs Docker) |
 | `./nobars --status` | say whether it is running |
 | `./nobars --stop` | stop it, also in the background |
 | `./nobars --version` | print the version |
 | `./nobars --help` | print help |
 | `PORT=3300 ./nobars` | use another port if 3200 is taken |
+| `NOBAR_BROWSER=off ./nobars` | run without the shared browser, and do not download Firefox |
 | `NOBAR_WEB_ORIGIN=https://your-site.example ./nobars` | use another hosted copy of the web app for the hosted link (exact origin, no trailing `/`) |
 | `NOBAR_WEB_ORIGIN= ./nobars` | disable the hosted link; print only the tunnel link |
 
 ## What works
 
-YouTube and MP4/WebM files (synchronised), screen sharing, camera, microphone, chat, photo booth and camera backgrounds work without Docker. The shared Firefox browser needs the setup above.
+The shared browser, YouTube and MP4/WebM files (synchronised), screen sharing, camera, microphone, chat, photo booth, games and camera backgrounds.
 
 - **Camera and screen sharing** may fail to connect on some networks, such as mobile data, because there is no TURN server yet.
-- **The free Cloudflare tunnel** has no uptime guarantee. If it drops, the app stops itself. Run it again to get new links.
+- **The free Cloudflare tunnel** has no uptime guarantee. If it drops, the app stops. Run it again to get new links.
 - When Cloudflare gives the tunnel no address (HTTP 530), the app connects to the project's own Cloudflare Worker instead, which passes the room on. Such links end in `.nobar`, always open through the hosted page, stay the same when the connection drops, and share a free daily amount (for two people about 4 hours of shared browser a day for one server and 6 for everybody together, less with more people; the count starts again at 07:00 WIB).
 - Office or campus networks that block port 7844 cannot use the tunnel.
 
 ## Removing
 
-Delete the `nobars` file and the `~/.cache/nobars` folder. If you set up the shared browser, also run `docker rmi nobar-gecko:local`.
+Delete the `nobars` file and the `~/.cache/nobars` folder. Firefox and `cloudflared` are in that folder.
 
 ## Building from source
 
-Needs Node.js 22 on Linux x86_64 and `strip` (the `binutils` package). Use the Node.js from [nodejs.org](https://nodejs.org/dist/latest-v22.x/): the one of Fedora, for example, needs libraries that other distributions do not have, and the build refuses it.
+Needs Node.js 22 on Linux x86_64 with `strip` (the `binutils` package) and `zip`. Use the Node.js from [nodejs.org](https://nodejs.org/dist/latest-v22.x/): the one of Fedora, for example, needs libraries that other distributions do not have, and the build refuses it.
 
 ```sh
 npm ci
 npm run build                # frontend, without NOBAR_WS_ORIGIN
-npm run selfhost             # output: dist/nobars, nobars-linux-x64.tar.gz and SHA256SUMS.txt
+npm run selfhost             # output in dist/: the apps for Linux and Windows, both downloads and SHA256SUMS.txt
 node selfhost/test.mjs       # tests --local on port 3200
 ```
 

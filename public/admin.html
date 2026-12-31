@@ -121,6 +121,21 @@
         </details>
       </section>
 
+      <section aria-labelledby="feedbackTitle">
+        <div class="title">
+          <h2 id="feedbackTitle" tabindex="-1"><svg class="lucide" aria-hidden="true"><use href="#i-messageSquare" /></svg>Masukan</h2>
+          <span class="chip" id="feedbackFresh"></span>
+        </div>
+        <div class="filters">
+          <label>Status<select id="feedbackState"><option value="fresh">Baru</option><option value="done">Selesai</option><option value="all">Semua</option></select></label>
+          <label>Jenis<select id="feedbackKind"><option value="">Semua jenis</option></select></label>
+          <button type="button" class="secondary danger" id="feedbackClear" hidden>Hapus yang selesai</button>
+        </div>
+        <ul id="feedback"></ul>
+        <p class="card" id="feedbackNone"></p>
+        <button type="button" class="secondary" id="feedbackMore" hidden>Tampilkan lagi</button>
+      </section>
+
       <form id="config" aria-labelledby="configTitle">
         <div class="title"><h2 id="configTitle"><svg class="lucide lucide-settings" aria-hidden="true"><use href="#i-settings" /></svg>Pengaturan</h2></div>
         <fieldset class="card">

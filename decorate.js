@@ -9,7 +9,7 @@ const LONGEST = 40, // letters in a text
   MOST = 60, // stickers and texts on a card
   STEPS = 100, // that can be undone
   LINE = 1.36, // height of a text, in font sizes: room for its white edge
-  fonts = { bulat: '400 100px CherryBomb', santai: '800 100px Grandstander' },
+  fonts = { round: '400 100px CherryBomb', casual: '800 100px Grandstander' },
   colours = [
     ['#ff4f93', 'Pink'],
     ['#e8304a', 'Merah'],
@@ -331,7 +331,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
       <form class="decoPanel" role="tabpanel" id="decoPanel2" aria-labelledby="decoTab2">
         <div class="decoRow"><input type="text" maxlength="${LONGEST}" placeholder="Tulis nama atau pesan…" aria-label="Tulisan" autocomplete="off" enterkeyhint="done"><button class="primary decoAdd">Tambah</button></div>
         <div class="decoRow decoIdeas"></div>
-        ${choices('font', 'Huruf', [['bulat', 'Bulat'], ['santai', 'Santai']])}
+        ${choices('font', 'Huruf', [['round', 'Bulat'], ['casual', 'Santai']])}
         ${swatches('letters')}
       </form>
       <p class="decoSay" role="status"></p>
@@ -344,7 +344,7 @@ export async function openEditor({ host, decor, card, suggestions, onChange, onC
     doodle = canvasOf(w, h), // the finished strokes
     trial = canvasOf(w, h), // the same with the one being drawn
     pointers = new Map(),
-    chosen = { pen: 'pen', width: 0.013, ink: colours[0][0], letters: colours[0][0], font: 'bulat' }
+    chosen = { pen: 'pen', width: 0.013, ink: colours[0][0], letters: colours[0][0], font: 'round' }
   ink.width = w
   ink.height = h
   card.className = 'decoCard'

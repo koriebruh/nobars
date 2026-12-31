@@ -1,9 +1,7 @@
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { lookup } from 'node:dns/promises'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
-import { networkInterfaces, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { networkInterfaces } from 'node:os'
 import { once } from 'node:events'
 import ipaddr from 'ipaddr.js'
 
@@ -18,10 +16,8 @@ export function publicAddress(address) {
   )
 }
 
-// The container has no network adapter. Only allow TLS tunnels to pinned public IPs.
+// The only way out for the shared Firefox. Only allow TLS tunnels to pinned public IPs.
 export async function relay(deny = () => false) {
-  const dir = await mkdtemp(join(tmpdir(), 'nobar-relay-'))
-  const path = join(dir, 'proxy.sock')
   const sockets = new Set()
   const server = createServer((req, res) => {
     res.writeHead(403)
@@ -54,14 +50,13 @@ export async function relay(deny = () => false) {
       client.destroy()
     }
   })
-  server.listen(path)
+  server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  await chmod(path, 0o600)
   return {
-    dir,
+    port: server.address().port,
     close() {
       for (const socket of sockets) socket.destroy()
-      server.close(() => rm(dir, { recursive: true, force: true }))
+      server.close()
     },
   }
 }

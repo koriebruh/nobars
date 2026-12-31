@@ -1,12 +1,12 @@
-// The questions of "Main bareng" (rules in referee.mjs). Every deck has cards for everybody (`semua`)
+// The questions of "Main bareng" (rules in referee.mjs). Every deck has cards for everybody (`all`)
 // and cards for one mode. A mode needs at least 60 cards per game; tests/play.mjs counts them.
 // Keep them safe for teenagers: nothing sexual, humiliating or dangerous, no pressure to tell a
 // secret, and no assumption about anybody's gender or orientation.
 
 // This or That: two options, chosen in secret
 const two = (list) => list.map((line) => ({ options: line.split(' | ') }))
-const pilih = {
-  semua: two([
+const choose = {
+  all: two([
     '🍳 Ceplok setengah matang | 🥚 Dadar tebal ala Padang',
     '🍗 Paha paling gede | 🐔 Semua kulitnya',
     '🥟 Gorengan pakai rawit | 🥜 Gorengan pakai sambal kacang',
@@ -58,7 +58,7 @@ const pilih = {
     '🥥 Es kelapa pakai gula merah | 🍋 Es kelapa pakai jeruk',
     '🎁 Kado kejutan | 🛍️ Pilih kadonya sendiri',
   ]),
-  pasangan: two([
+  couple: two([
     '💌 Surat nyelip di buku | 🎧 Pesan suara sebelum tidur',
     '🍿 Nonton sambil bisik-bisik | 🤫 Bahas pas film habis',
     '🛵 Boncengan ke alun-alun | 🚶 Jalan kaki keliling pasar',
@@ -76,7 +76,7 @@ const pilih = {
     '💬 Chat manis tiba-tiba | ☎️ Telepon cuma bilang kangen',
     '🍧 Satu es dua sendok | 🍨 Pesan beda, tukeran',
   ]),
-  teman: two([
+  friends: two([
     '🃏 Main kartu di teras | 🏸 Badminton di gang',
     '🛋️ Kos jadi markas | 🛵 Selalu kebagian nyamperin',
     '📋 Jadi ketua kelompok | 🎤 Maju presentasi sendirian',
@@ -102,8 +102,8 @@ const four = (list) =>
     const [text, ...options] = line.split(' | ')
     return { text, options }
   })
-const kenal = {
-  semua: four([
+const know = {
+  all: four([
     'Di warteg, {} nunjuk lauk apa dulu? | Orek tempe | Ayam balado | Telur dadar | Kikil',
     'Kalau {} bikin mi, bumbunya ditaruh di mana? | Di mangkuk | Di panci | Di atas mi matang | Beda tiap masak',
     'Ada kaleng biskuit. {} curiga isinya apa? | Alat jahit | Rengginang | Recehan | Biskuit beneran',
@@ -153,7 +153,7 @@ const kenal = {
     'Kalau {} bisa jago satu alat musik, pilih apa? | Gitar | Drum | Piano | Suling',
     'Pas cerita seru, bagian mana yang suka {} lupa? | Nama orang | Urutan kejadian | Tadi sampai mana | Mau cerita apa',
   ]),
-  pasangan: four([
+  couple: four([
     'Dulu {} cari alasan buat chat pakai apa? | Tanya tugas | Balas status | Kirim meme | Langsung kenalan',
     'Kalau lagi kangen, {} paling sering ngapain? | Baca chat lama | Minta telepon | Kirim foto | Bilang terus terang',
     'Pas ketemu setelah lama pisah, {} bakal gimana? | Salting | Langsung peluk | Banyak omong | Senyum doang',
@@ -169,7 +169,7 @@ const kenal = {
     'Kalau pacar ngambek, {} biasanya mulai dari mana? | Tanya langsung | Tunggu dulu | Kirim lelucon | Minta maaf dulu',
     'Kalau punya kafe berdua, {} mau bagian apa? | Racik minuman | Pilih lagu | Desain tempat | Pegang kas',
   ]),
-  teman: four([
+  friends: four([
     'Kalau grup mendadak rame, {} muncul buat apa? | Minta rangkuman | Ikut manas-manasin | Baca dari awal | Kirim stiker',
     'Pas kerja kelompok, {} biasanya pegang apa? | Desain slide | Cari sumber | Ngetik laporan | Nagih bagian teman',
     'Kalau diajak pergi besok, {} nanya apa dulu? | Siapa aja? | Jam berapa? | Naik apa? | Habis berapa?',
@@ -189,8 +189,8 @@ const kenal = {
 
 // Truth or dare: one line a card. A dare works in front of a camera, sitting in a bedroom.
 const lines = (text) => text.trim().split('\n').map((line) => ({ text: line.trim() }))
-const jujur = {
-  semua: lines(`
+const truth = {
+  all: lines(`
     Waktu bilang “otw”, kamu sebenernya baru sampai mana?
     Chat macam apa yang kamu baca dari notifikasi doang?
     Apa yang kamu ketik panjang-panjang terus hapus lagi?
@@ -222,7 +222,7 @@ const jujur = {
     Terakhir kamu menang debat di kepala soal apa?
     Barang apa yang kamu sayang banget sampai nggak dipakai?
   `),
-  pasangan: lines(`
+  couple: lines(`
     Pas awal deket, berapa lama kamu sengaja nahan balas chat?
     Dulu kamu mikir aku ngasih kode waktu ngapain?
     Pernah pura-pura belum ngantuk demi lanjut bahas apa?
@@ -232,7 +232,7 @@ const jujur = {
     Status mana yang dulu sengaja kamu bikin biar aku nyaut?
     Omongan aku yang mana yang bikin kamu senyum pas baca ulang?
   `),
-  teman: lines(`
+  friends: lines(`
     Pas paling males kerja kelompok, kamu cuma bantu apa?
     Pernah ketiduran pas teman lagi cerita apa?
     Candaan basi apa yang masih kamu ketawain sampai sekarang?
@@ -243,8 +243,8 @@ const jujur = {
     Pernah gagal kasih kejutan ke teman gara-gara apa?
   `),
 }
-const tantangan = {
-  semua: lines(`
+const challenge = {
+  all: lines(`
     Jadi tukang roti keliling yang baru sadar rotinya ketinggalan.
     Pura-pura ada cincin berlian di jempolmu, pamerin ke kamera.
     Tiruin suara motor yang susah nyala sampai akhirnya hidup.
@@ -276,7 +276,7 @@ const tantangan = {
     Tiruin bunyi notifikasi dari pelan sampai nggak sabaran.
     Nyanyi lagu ulang tahun pakai suara bebek.
   `),
-  pasangan: lines(`
+  couple: lines(`
     Rayu aku pakai kata “galon”.
     Pura-pura kita ketemu di stasiun tapi kamu dadah ke orang yang salah.
     Gambar muka aku di chat pakai huruf dan tanda baca.
@@ -286,7 +286,7 @@ const tantangan = {
     Ajak aku kencan pakai gaya orang nawar harga di pasar.
     Bisikin pujian buat aku seolah di sebelahmu ada bayi tidur.
   `),
-  teman: lines(`
+  friends: lines(`
     Jelasin ke wasit kenapa tim kita main bola pakai sandal.
     Ketik undangan rapat darurat soal hilangnya tutup pulpen di chat.
     Bikin yel-yel buat geng kita pakai nama sayur.
@@ -299,8 +299,8 @@ const tantangan = {
 }
 
 // Deep talk: one card at a time, from light to deep. Everybody may pass, so ask openly and gently.
-const ringan = {
-  semua: lines(`
+const light = {
+  all: lines(`
     Di rumahmu, barang rusak apa yang masih bisa dipakai asal tahu triknya?
     Kalau bel istirahat bunyi, kamu dulu lari ke mana?
     Kata apa di daerahmu yang sering bikin orang luar salah paham?
@@ -320,7 +320,7 @@ const ringan = {
     Di tempatmu, kalau mati lampu satu gang biasanya pada ngapain?
     Coba jelasin cara main permainan waktu kecil yang udah jarang ada.
   `),
-  pasangan: lines(`
+  couple: lines(`
     Kalau kita tetanggaan, aku bakal sering ke rumahmu buat minjem apa?
     Kira-kira adegan kita yang mana yang cocok jadi stiker chat?
     Kalau aku yang pilih bajumu buat kencan, kamu takut aku pilih apa?
@@ -328,7 +328,7 @@ const ringan = {
     Kalau aku tiba-tiba bisa baca pikiranmu, kamu bakal ngetes pakai apa?
     Kalau kita ikut kuis pasangan, soal apa yang pasti bikin kita kalah?
   `),
-  teman: lines(`
+  friends: lines(`
     Kalau kita sekelas, gara-gara apa bangku kita bakal dipisah?
     Nama grup kita kalau diambil dari kejadian paling apes bakal jadi apa?
     Kalau kita bikin tim lomba masak, siapa yang nggak boleh pegang garam?
@@ -337,8 +337,8 @@ const ringan = {
     Aturan main apa yang dulu sering bikin satu gang ribut?
   `),
 }
-const hangat = {
-  semua: lines(`
+const warm = {
+  all: lines(`
     Masakan siapa yang bisa kamu kenali dari suapan pertama?
     Waktu kecil, siapa yang suka nungguin kamu pulang di depan rumah?
     Pernah dibelain orang pas kamu sendiri udah pasrah? Gimana ceritanya?
@@ -358,7 +358,7 @@ const hangat = {
     Waktu pertama kali pergi jauh sendiri, apa yang paling kamu ingat?
     Siapa yang udah hafal pesananmu sampai kamu tinggal duduk?
   `),
-  pasangan: lines(`
+  couple: lines(`
     Kapan kamu mulai berani kelihatan berantakan di depanku?
     Ingat nggak telepon kita yang paling lama waktu itu bahas apa?
     Kalau bisa muter ulang sepuluh menit dari satu kencan kita, pilih kapan?
@@ -366,7 +366,7 @@ const hangat = {
     Aku pernah muji kamu soal apa yang buatmu ternyata penting banget?
     Kalau kita bisa sarapan bareng besok, kamu mau ngajak aku ke mana?
   `),
-  teman: lines(`
+  friends: lines(`
     Kalau kita udah tua, cerita yang mana yang masih bakal kita ulang?
     Siapa yang dulu ngajak kamu gabung pas kamu masih anak baru?
     Ceritain satu kali kita kompak banget tanpa janjian dulu.
@@ -375,8 +375,8 @@ const hangat = {
     Kita dulu akrab gara-gara sering ketemu atau gara-gara satu kejadian?
   `),
 }
-const dalam = {
-  semua: lines(`
+const deep = {
+  all: lines(`
     Waktu kecil kamu kira umur segini udah bisa apa?
     Kapan kamu sadar orang rumah juga kadang bingung harus gimana?
     Keputusan apa yang paling susah kamu jelasin ke orang rumah?
@@ -396,7 +396,7 @@ const dalam = {
     Apa yang kamu pengin orang ngerti soal caramu marah?
     Rencana yang batal mana yang sekarang malah kamu syukuri?
   `),
-  pasangan: lines(`
+  couple: lines(`
     Kalau kita berantem lewat chat, kapan baiknya pindah ke telepon?
     Gimana caranya bilang lagi pengin sendiri tanpa bikin kamu khawatir?
     Kalau kita sama-sama sibuk, waktu mana yang tetap pengin kamu sisihin?
@@ -404,7 +404,7 @@ const dalam = {
     Kalau salah satu dari kita harus pindah jauh, apa yang perlu dibahas dulu?
     Sejak kita pacaran, waktu buat diri sendiri paling sering kepakai buat apa?
   `),
-  teman: lines(`
+  friends: lines(`
     Kalau temanmu salah di depan banyak orang, kapan kamu bakal negur?
     Teman sering batalin janji. Setelah berapa kali kamu berhenti ngajak?
     Pernah ngerasa jadi orang luar di geng sendiri? Waktu itu gimana?
@@ -416,8 +416,8 @@ const dalam = {
 
 // Draw and guess: things most people can draw in a minute, without writing
 const words = (text) => text.split(/[|\n]/).map((word) => ({ text: word.trim() })).filter((word) => word.text)
-const gambar = {
-  semua: words(`
+const draw = {
+  all: words(`
     ikan lele | capung | cacing | ubur-ubur | burung merak | cicak | keong | kalajengking | belalang | rusa
     kuda laut | badak | monyet | kambing | bunglon | koala | angsa | belut | burung unta | bintang laut
     ikan buntal | udang | kerbau | kuda nil | kunang-kunang | macan tutul | anjing laut | kecebong | pelikan | burung hantu
@@ -439,14 +439,14 @@ const gambar = {
     congklak | yoyo | kelereng | gawang | kok | gendang | harmonika | biola | sulap | manusia gua
     bersin | menguap | keramas
   `),
-  pasangan: words(`
+  couple: words(`
     mawar | kotak cincin | kalung hati | kado | boneka kelinci
     es teh dua sedotan | suap-suapan | gandengan | jari kelingking | pipi merah
     sepeda tandem | piknik berdua | tukar cincin | pelaminan | pengantin
     lilin angka | balon hati | surat berperangko | bangku taman | foto dalam dompet
     gembok cinta | sepatu kaca | janur kuning | kue pengantin | bunga di telinga
   `),
-  teman: words(`
+  friends: words(`
     balap karung | panjat pinang | balap bakiak | engklek | sepak takraw
     main layangan | adu panco | tos | estafet | voli
     gitaran | kerja bakti | upacara bendera | pramuka | baris berbaris
@@ -455,4 +455,4 @@ const gambar = {
   `),
 }
 
-export const decks = { pilih, kenal, jujur, tantangan, ringan, hangat, dalam, gambar }
+export const decks = { choose, know, truth, challenge, light, warm, deep, draw }

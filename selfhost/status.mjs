@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { connect } from 'node:net'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { installed } from '../browser/firefox.mjs'
 
 export const windows = process.platform === 'win32'
 // What to type to start the app, in the terminal people have there.
@@ -26,7 +27,9 @@ function born(pid) {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
     const boot = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
-    return boot + ':' + stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
+    // Z: it has ended, and only waits for its parent to notice
+    return fields[0] === 'Z' ? undefined : boot + ':' + fields[19]
   } catch {}
 }
 
@@ -89,13 +92,6 @@ export function writeStatus(port, version) {
   }
 }
 
-// The image of the shared browser: 'ready', 'missing' (or Docker is not running) or 'none' (no Docker).
-export function browserImage() {
-  if (windows) return 'none' // its network limits need Unix sockets
-  const { status, error } = spawnSync('docker', ['image', 'inspect', 'nobar-gecko:local'], { stdio: 'ignore', timeout: 5000 })
-  return status === 0 ? 'ready' : error?.code === 'ENOENT' ? 'none' : 'missing'
-}
-
 const alive = (note) => note && born(note.pid) === note.born
 const foreign = (port) => `Port ${port} dipakai program lain, atau Nobar's versi lama yang belum punya --status.`
 
@@ -152,16 +148,11 @@ export async function status(port) {
       : outside
         ? `TIDAK bisa dibuka, tunnel-nya putus. Matikan (${again} --stop), lalu jalankan lagi untuk link baru.`
         : 'TIDAK terjangkau dari sini. Cek internetmu. Kalau internet lancar, jalankan ulang untuk link baru.'
-  const image = browserImage()
-  const browser = note.browser
-    ? image === 'ready'
+  const browser = !note.browser
+    ? `mati. Untuk menyalakannya, matikan (${again} --stop), lalu jalankan lagi: ${again}`
+    : installed()
       ? 'siap'
-      : 'BERMASALAH. Pastikan Docker aktif. Kalau image-nya hilang: ' + command() + ' --setup-browser'
-    : {
-        ready: `mati, tapi image-nya sudah ada. Jalankan ulang ${again} untuk menyalakannya.`,
-        missing: 'mati. Kalau mau: pastikan Docker aktif, ' + command() + ' --setup-browser, lalu jalankan ulang.',
-        none: windows ? 'belum ada di versi Windows.' : 'mati, Docker belum terpasang (tidak wajib).',
-      }[image]
+      : `BERMASALAH, Firefox-nya hilang. Matikan (${again} --stop), lalu jalankan lagi: ${again}`
   return [
     true,
     `Nobar's ${note.version} BERJALAN di port ${port}, sejak ${since}.

@@ -31,15 +31,15 @@ export function describe(found) {
 }
 // what the photo booth writes on a card
 export function cardDate() {
-  const found = localStorage.nobarJadianKartu === '1' && together(localStorage.nobarJadian)
+  const found = localStorage.nobarAnniversaryCard === '1' && together(localStorage.nobarAnniversary)
   return found?.day ? 'Hari ke-' + found.day : new Date().toLocaleDateString('id-ID', { dateStyle: 'medium' })
 }
 
 // the card on the home page: `box` holds a line of text and a button
-export function mountJadian(box, { modal, close }) {
+export function mountAnniversary(box, { modal, close }) {
   const line = box.querySelector('p')
   function show() {
-    const found = together(localStorage.nobarJadian)
+    const found = together(localStorage.nobarAnniversary)
     line.textContent = describe(found)
     box.classList.toggle('party', !!(found?.years || found?.months))
   }
@@ -49,19 +49,19 @@ export function mountJadian(box, { modal, close }) {
   box.querySelector('button').onclick = () => {
     modal(
       'Hari jadian',
-      `<form id="jadianForm"><label>Mulai tanggal berapa?<input type="date" name="date" required min="1900-01-01" max="2999-12-31"></label>
-<p class="jadianNow" role="status"></p>
+      `<form id="anniversaryForm"><label>Mulai tanggal berapa?<input type="date" name="date" required min="1900-01-01" max="2999-12-31"></label>
+<p class="anniversaryNow" role="status"></p>
 <label class="check"><input type="checkbox" name="card"> Tulis “Hari ke-…” di kartu photo booth, gantinya tanggal</label>
 <p>Tanggal jadian dihitung hari ke-1. Cuma disimpan di browser ini.</p>
 <div class="row"><button class="primary">Simpan</button><button type="button" class="secondary">Hapus tanggal</button></div></form>`,
     )
-    const form = document.querySelector('#jadianForm'),
+    const form = document.querySelector('#anniversaryForm'),
       { date, card } = form.elements,
       remove = form.querySelector('.secondary')
-    date.value = parse(localStorage.nobarJadian) ? localStorage.nobarJadian : ''
-    card.checked = localStorage.nobarJadianKartu === '1'
-    remove.hidden = !localStorage.nobarJadian
-    const preview = () => (form.querySelector('.jadianNow').textContent = date.value ? describe(together(date.value)) : '')
+    date.value = parse(localStorage.nobarAnniversary) ? localStorage.nobarAnniversary : ''
+    card.checked = localStorage.nobarAnniversaryCard === '1'
+    remove.hidden = !localStorage.nobarAnniversary
+    const preview = () => (form.querySelector('.anniversaryNow').textContent = date.value ? describe(together(date.value)) : '')
     preview()
     form.oninput = () => {
       date.setCustomValidity('')
@@ -75,8 +75,8 @@ export function mountJadian(box, { modal, close }) {
       }
       if (!parse(date.value)) return refuse('Pilih tanggal yang benar.')
       try {
-        localStorage.nobarJadian = date.value
-        localStorage.nobarJadianKartu = card.checked ? '1' : '0'
+        localStorage.nobarAnniversary = date.value
+        localStorage.nobarAnniversaryCard = card.checked ? '1' : '0'
       } catch {
         return refuse('Penyimpanan browser penuh, tanggalnya gagal disimpan.')
       }
@@ -84,7 +84,7 @@ export function mountJadian(box, { modal, close }) {
       close()
     }
     remove.onclick = () => {
-      localStorage.removeItem('nobarJadian')
+      localStorage.removeItem('nobarAnniversary')
       show()
       close()
     }

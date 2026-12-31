@@ -1,7 +1,6 @@
 # 🍿 Nobar’s
 
 ![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-required-2496ED?logo=docker&logoColor=white)
 ![Firefox](https://img.shields.io/badge/shared_browser-Firefox-FF7139?logo=firefoxbrowser&logoColor=white)
 ![WebRTC](https://img.shields.io/badge/camera_%26_mic-WebRTC-333333?logo=webrtc&logoColor=white)
 ![Vercel](https://img.shields.io/badge/frontend-Vercel-000000?logo=vercel&logoColor=white)
@@ -15,6 +14,8 @@ Watch-together rooms you join with a link. One shared browser, plus video calls,
 
 For Windows 10/11 and Linux, both 64-bit (x86_64). One ready-made file: no Node.js and no source code needed. Friends who only join need nothing at all, just the link. There is no macOS version yet.
 
+The first start downloads Firefox for the shared browser (about 100 MB, once) and takes a few minutes. Later starts skip this.
+
 On Windows, download and unpack [nobars-windows-x64.zip](https://github.com/koriebruh/nobars/releases/latest/download/nobars-windows-x64.zip) and double-click `nobars`, or use PowerShell:
 
 ```powershell
@@ -24,7 +25,7 @@ curl.exe -fLO https://github.com/koriebruh/nobars/releases/latest/download/nobar
 .\nobars --stop       # stop
 ```
 
-Windows may warn about an unknown publisher, because the app is not signed: **More info**, then **Run anyway**. The shared browser is not available on Windows yet.
+Windows may warn about an unknown publisher, because the app is not signed: **More info**, then **Run anyway**.
 
 On Linux:
 
@@ -54,13 +55,13 @@ It prints a host link. 🔒 Keep that link secret: open it yourself, click **Bua
 ./nobars --stop            # or press Ctrl+C in its terminal
 ```
 
-The shared browser, running in the background and common problems are in [selfhost/README.md](selfhost/README.md), and in Indonesian on the site at `/server`.
+Running in the background, options and common problems are in [selfhost/README.md](selfhost/README.md), and in Indonesian on the site at `/server`.
 
 ## ✨ Features
 
 | | Feature | In short |
 |---|---|---|
-| 🌐 | Shared browser | Firefox in a container, its picture and sound sent to everyone |
+| 🌐 | Shared browser | A separate Firefox on the server computer, its picture and sound sent to everyone |
 | ▶️ | Direct player | YouTube and MP4/WebM files with synchronised playback |
 | 🖥️ | Screen sharing | Your own screen or tab |
 | 📹 | Video call and chat | Camera, microphone, messages |
@@ -92,16 +93,20 @@ The shared browser, running in the background and common problems are in [selfho
                     │    Cloudflare tunnel     │
                     └────────────┬─────────────┘
                                  ▼
-  ┌───────────────────── Server computer (Linux) ──────────────────┐
+  ┌────────────── Server computer (Linux or Windows) ──────────────┐
   │                                                                │
   │   server.mjs        rooms, roles, validation (rooms.mjs)       │
   │        │                                                       │
   │        ▼                                                       │
-  │   ┌──────────── Docker container (no network) ─────────────┐   │
-  │   │  Firefox ─► Xvfb + PulseAudio ─► FFmpeg (H.264 / VP8)  │   │
+  │   browser/worker.mjs     drives Firefox (playwright-core)      │
+  │        │                                                       │
+  │        ▼                                                       │
+  │   ┌──────────────── Firefox, headless ─────────────────────┐   │
+  │   │  capture.js   takes and encodes the picture            │   │
+  │   │  the page     its sound is taken and encoded there     │   │
   │   └────┬───────────────────────────────────────────────────┘   │
   │        ▼                                                       │
-  │   relay.mjs         the only way out (public HTTPS)            │
+  │   browser/relay.mjs      its proxy: public HTTPS only          │
   └────────┬───────────────────────────────────────────────────────┘
            ▼
         Internet
@@ -110,9 +115,21 @@ The shared browser, running in the background and common problems are in [selfho
 The free demo server is the same rooms without the computer: browser ─► Cloudflare Worker ─► one Durable Object running `rooms.mjs`. There is no Firefox there.
 
 - **Camera, microphone and screen** flow directly between devices (WebRTC, helped by STUN).
-- **The shared browser** always goes through the server computer. A picture is sent only when the screen changes. The format is H.264 (helped by the video chip on phones); Firefox viewers get VP8, because Firefox holds back a few H.264 frames. Camera and screen share also use H.264, except towards Firefox (VP8, because its H.264 picture freezes when the camera background is changed). If the server computer has an Intel graphics chip, the shared browser's H.264 is encoded on it (VAAPI), otherwise on the CPU.
+- **The shared browser** always goes through the server computer. A picture is sent only when the screen changes. The format is H.264 (helped by the video chip on phones); Firefox viewers get VP8, because Firefox holds back a few H.264 frames. Camera and screen share also use H.264, except towards Firefox (VP8, because its H.264 picture freezes when the camera background is changed).
+- **Firefox is our own copy**, apart from the one you may use yourself. `browser/firefox.mjs` downloads it into `~/.cache/nobars` and adds `capture.js` to its start script. It runs without a window, and the speakers of the server computer stay silent. That script runs in Firefox's privileged code, outside the page, so a page cannot reach it.
 - **The direct player** has each device fetch the video itself. The server only synchronises time, speed and play/pause.
 - **Photo booth and camera backgrounds** are processed on each device. Photos are not uploaded anywhere.
+
+### What protects the server computer
+
+The shared browser opens pages from the internet on the server computer. It is not in a container or a virtual machine. What holds a page back:
+
+- Firefox's own sandbox
+- a fresh temporary profile for every session, so it has none of your logins, history or files
+- `browser/relay.mjs`, the proxy it goes through: only HTTPS to public addresses, so nothing on your own network or computer
+- microphone, camera and screen are always refused to pages
+
+Firefox runs under the same user account as the app. A page that breaks out of Firefox's sandbox could therefore reach whatever that account can. Open only sites you trust, or run the server under a separate account.
 
 ## 🎮 Using the room
 
@@ -186,18 +203,11 @@ In the **Hiasan** tab of the same panel: 20 of them, such as cat, bunny and pupp
 ### Keeping the load low
 
 - **A still page costs almost nothing.** A picture is sent only when the screen changes (at least 2 per second).
-- **Use Chrome or Safari if you can.** Every viewer gets H.264 and the server runs a single encoder.
-- **A Firefox viewer alongside Chrome or Safari** makes the server run two encoders, so it works harder while playing video (about 1.4 times).
+- **Use Chrome or Safari if you can.** Every viewer gets H.264 and the server encodes the picture once.
+- **A Firefox viewer alongside Chrome or Safari** makes the server encode the picture twice, so it works harder while playing video.
 - **Camera backgrounds** (blur, green screen) are processed on your own device. Turn them off if it gets hot.
 
-Measured with a film in the shared browser on an i7-12700H laptop with an Intel iGPU, two runs of about 100 seconds each, as a share of one CPU core:
-
-| Viewers | GPU encoder | Without (`NOBAR_GPU=off`) |
-|---|---|---|
-| All Chrome or Safari | about 59% | 72% |
-| With a Firefox viewer | about 83% | 90% |
-
-Container RAM was about 0.55 GB and the server process about 85 MB. The temperature difference between GPU on and off was too small to claim the laptop runs cooler. 60 fps animation is far heavier than film. Close heavy applications before a watch party.
+60 fps animation is far heavier than film. Close heavy applications before a watch party.
 
 ### Quality sent
 
@@ -205,13 +215,13 @@ Container RAM was about 0.55 GB and the server process about 85 MB. The temperat
 |---|---|---|
 | Camera | 360p, 24 fps, 600 kbps | 240p, 12 fps, 180 kbps |
 | Screen share | 720p, 24 fps, 2 Mbps | 480p, 18 fps, 850 kbps |
-| Shared browser | 720p, 60 fps, about 5 Mbps per viewer | none |
+| Shared browser | 720p, up to 60 fps, about 5 Mbps per viewer | none |
 
 The server computer needs about 5 Mbps of upload for **each** shared browser viewer, including a host watching through the tunnel.
 
 ### Limits
 
-- **One active browser session per server.** The container is limited to 3 GiB of RAM and closes after two hours without interaction.
+- **One active browser session per server.** It closes after two hours without interaction.
 - **No TURN server yet.** Video calls across some networks, such as mobile data, may fail to connect.
 - **Some sites do not work:** DRM (for example Netflix), CAPTCHAs, downloads and local network addresses.
 - **Devices:** current desktop Chrome or Firefox, and Chrome on Android. Firefox on Android is not supported yet; iPhone is untested.
@@ -279,18 +289,17 @@ The frontend is on Vercel and uses the demo server above by default. The server 
 
 1. Decide on two addresses, for example the frontend `https://your-nobar.vercel.app` and the server `wss://relay.example.org`.
 2. In Vercel, set `NOBAR_WS_ORIGIN=wss://relay.example.org`, then deploy.
-3. On the server, set these variables and run `npm start`:
+3. On the server, run `npm ci`, `npm run build` and `npm run browser`, set these variables and run `npm start`. A server without a desktop may lack libraries that Firefox needs: `sudo npx playwright install-deps firefox` installs them.
 
    | Variable | Value |
    |---|---|
    | `NOBAR_PUBLIC_ORIGIN` | frontend address, without a trailing `/` |
    | `NOBAR_HOST_KEY` | output of `openssl rand -hex 32`, keep it secret |
    | `NOBAR_BROWSER` | `enabled` to turn on the shared browser |
-   | `NOBAR_GPU` | optional, `off` to keep the Intel graphics chip out of the container |
    | `TURN_URL`, `TURN_USER`, `TURN_PASSWORD` | optional, use restricted credentials because they are sent to participants |
    | `NOBAR_MAX_USERS` | optional, default 4 |
 
-4. Put a TLS reverse proxy on the same machine. Forward only upgrade connections on the path `/room` to `127.0.0.1:3000`, keep the `Origin` header and rate-limit per IP. Do not expose port 3000 or Docker publicly.
+4. Put a TLS reverse proxy on the same machine. Forward only upgrade connections on the path `/room` to `127.0.0.1:3000`, keep the `Origin` header and rate-limit per IP. Do not expose port 3000 publicly.
 5. Open `https://your-nobar.vercel.app/#host=KEY` to create a room. Replace the key if it leaks.
 
 </details>
@@ -305,11 +314,11 @@ One Linux computer is the server. Only that computer runs the commands below.
 
 ### One-time setup
 
-You need Node.js 22 and Docker (usable without `sudo`). The web page is the hosted one, so no Vercel account is needed.
+You need Node.js 22. The web page is the hosted one, so no Vercel account is needed.
 
 ```sh
 npm ci
-npm run browser            # build the Firefox image
+npm run browser            # download Firefox for the shared browser, about 100 MB
 mkdir -p .tools/cloudflared
 curl -fL -o .tools/cloudflared/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 chmod +x .tools/cloudflared/cloudflared
@@ -376,7 +385,7 @@ Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The 
 | `cloudflare/`, `wrangler.toml` | free demo server |
 | `public/admin.*` | admin page of the demo server |
 | `public/server.*` | `/server`, how to download and run the single-file app |
-| `browser/` | shared browser: `session.mjs`, `relay.mjs`, `worker.mjs`, `client.js` |
+| `browser/` | shared browser: `session.mjs` starts and stops it, `worker.mjs` drives Firefox, `capture.js` takes the picture, `firefox.mjs` installs it, `relay.mjs` limits its network, `tabs.mjs` tabs, `client.js` in the page |
 | `app.js`, `rtc.js`, `devices.js`, `volume.js` | room interface, calls, device menus, per-friend volume |
 | `booth.js`, `public/booth/` | photo booth and its frames |
 | `games.js`, `referee.mjs`, `questions.js` | Main bareng: the panel, the rules on the server, the questions |
@@ -387,12 +396,13 @@ Stop it with `Ctrl+C`, or `fuser -k 3000/tcp` if it runs in the background. The 
 | `filters.js` | colour filter recipes |
 | `effects.js`, `effects-worker.js` | camera backgrounds, and where all camera effects are drawn |
 | `stickers.js`, `face-worker.js`, `public/vision/sticker-*.webp` | face add-ons |
-| `sayang.js`, `kenangan.js`, `jadian.js`, `kencan.js` | reactions and hugs, album, day counter, date ideas |
+| `affection.js`, `memories.js`, `anniversary.js`, `dates.js` | reactions and hugs, album, day counter, date ideas |
 | `sync/` | Rust compiled to `public/sync.wasm` |
-| `selfhost/` | single-file app (`npm run selfhost`) |
+| `selfhost/`, `pipe.mjs` | single-file app (`npm run selfhost`), and its second internet link through the demo server |
+| `api/room.js` | Vercel function: the second way into a room when the room server's address is blocked |
 
 - After changing frontend JavaScript, run `npm run build`.
-- After changing `browser/worker.mjs`, `tabs.mjs`, `filter.mjs`, `start.sh`, the Dockerfile or the Playwright version, run `npm run browser`.
+- After changing `browser/capture.js` or the Playwright version, run `npm run browser`: the first is copied into Firefox's start script, and each version has its own Firefox. Until then the shared browser stays off.
 - A new booth frame needs a server restart, and for the hosted site `npx wrangler@4 deploy` plus a frontend redeploy.
 - `npm run wasm` rebuilds the Rust module (needs stable Rust and the `wasm32-unknown-unknown` target).
 
@@ -412,10 +422,18 @@ npm run test:booth
 npm run test:decorate      # photo booth: stickers, pen and text on the card
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
 npm run test:server        # /server, the download page
-npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
-npm run test:games        # Main bareng
-npm run test:layout        # also: test:share, test:group, test:devices, test:people, test:sound, test:mobile
+npm run test:memories      # reactions, Kirim sayang, album, day counter, date ideas
+npm run test:games         # Main bareng
+npm run test:layout        # also: test:alone, test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
-npm run test:playback      # uses its own temporary server
+```
+
+These need nothing running:
+
+```sh
+npm run test:playback      # the shared browser, with its own temporary server
+npm run test:demo          # the demo server, in `wrangler dev`
+npm run test:locked        # controls crossed out where a server lacks them
+npm run test:pipe          # the second internet link of the single-file app
 npm run test:extension     # uses xvfb-run
 ```

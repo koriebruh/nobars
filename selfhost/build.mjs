@@ -28,6 +28,12 @@ rmSync(tmp, { recursive: true, force: true })
 mkdirSync(tmp, { recursive: true })
 writeFileSync('dist/.gitignore', '*\n')
 
+// exact text, so that a change of the source stops the build instead of the app
+function patch(path, from, to) {
+  const parts = readFileSync(path, 'utf8').split(from)
+  if (parts.length !== 2) throw Error(`${path} changed: update its patch in selfhost/build.mjs`)
+  return { contents: parts.join(to) }
+}
 const embed = {
   name: 'embed',
   setup(b) {
@@ -35,11 +41,12 @@ const embed = {
       importer === process.cwd() + '/server.mjs' ? { path: process.cwd() + '/selfhost/shim.mjs' } : undefined,
     )
     // In public mode server.mjs leaves the web files to Vercel. Here it has to send them itself.
-    b.onLoad({ filter: /\/server\.mjs$/ }, ({ path }) => {
-      const parts = readFileSync(path, 'utf8').split('if (publicOrigin) {\n    res.writeHead(404)')
-      if (parts.length !== 2) throw Error('server.mjs changed: update the public mode 404 patch in selfhost/build.mjs')
-      return { contents: parts.join('if (false) {\n    res.writeHead(404)') }
-    })
+    b.onLoad({ filter: /\/server\.mjs$/ }, ({ path }) =>
+      patch(path, 'if (publicOrigin) {\n    res.writeHead(404)', 'if (false) {\n    res.writeHead(404)'),
+    )
+    b.onLoad({ filter: /\/firefox\.mjs$/ }, ({ path }) =>
+      patch(path, "readFileSync(new URL('./capture.js', import.meta.url), 'utf8')", JSON.stringify(readFileSync('browser/capture.js', 'utf8'))),
+    )
   },
 }
 await build({
@@ -56,35 +63,76 @@ await build({
   define: { NOBAR_VERSION: JSON.stringify(version), 'import.meta.url': '"file:///"' },
   plugins: [embed],
 })
+// Playwright starts its own files as programs, so these are unpacked into the cache folder when they are needed.
+await build({
+  entryPoints: ['browser/worker.mjs'],
+  outfile: tmp + '/worker.mjs',
+  bundle: true,
+  platform: 'node',
+  target: 'node22',
+  format: 'esm',
+  external: ['playwright-core'],
+})
+const assets = { 'app.mjs': tmp + '/app.mjs', 'vercel.json': 'vercel.json' }
+const unpacked = { 'worker.mjs': tmp + '/worker.mjs' }
+for (const name of readdirSync('node_modules/playwright-core', { recursive: true })) {
+  const path = 'node_modules/playwright-core/' + name
+  if (!/^(types|lib\/vite)(\/|$)/.test(name) && statSync(path).isFile()) unpacked[path] = path
+}
+const contents = createHash('sha256')
+for (const [name, path] of Object.entries(unpacked)) {
+  contents.update(name).update(readFileSync(path))
+  assets['unpacked/' + name] = path
+}
 // The main script of a single executable must be CommonJS; server.mjs needs top-level await.
 writeFileSync(
   tmp + '/main.cjs',
   `const vm = require('node:vm')
+const { getRawAsset } = require('node:sea')
 // the loader below is still marked experimental, which means nothing to the person running this
 process.removeAllListeners('warning')
 process.on('warning', (w) => w.name === 'ExperimentalWarning' || console.warn(w.name + ': ' + w.message))
-const code = Buffer.from(require('node:sea').getRawAsset('app.mjs')).toString('base64')
-new vm.Script("import('data:text/javascript;base64," + code + "')", {
-  importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-}).runInThisContext()
+const load = (url) =>
+  new vm.Script('import(' + JSON.stringify(url) + ')', {
+    importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+  }).runInThisContext()
+
+function unpack() {
+  const fs = require('node:fs'), { dirname, join } = require('node:path')
+  const cache = join(require('node:os').homedir(), '.cache', 'nobars'), name = 'app-${contents.digest('hex').slice(0, 16)}', dir = join(cache, name)
+  if (fs.existsSync(dir)) return dir
+  // whole or not at all, also when two do this at once
+  const part = join(cache, 'part-' + process.pid)
+  fs.rmSync(part, { recursive: true, force: true })
+  for (const name of ${JSON.stringify(Object.keys(unpacked))}) {
+    fs.mkdirSync(dirname(join(part, name)), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(join(part, name), Buffer.from(getRawAsset('unpacked/' + name)))
+  }
+  try {
+    fs.renameSync(part, dir)
+  } catch (error) {
+    fs.rmSync(part, { recursive: true, force: true })
+    if (!fs.existsSync(dir)) throw error
+  }
+  // those of other versions: Playwright also removes a Firefox that none of them needs any more
+  for (const old of fs.readdirSync(cache))
+    if (old.startsWith('app-') && old !== name) fs.rmSync(join(cache, old), { recursive: true, force: true })
+  return dir
+}
+
+const role = process.env.NOBAR_ROLE
+if (role === 'browser') {
+  delete process.env.NOBAR_ROLE
+  load(require('node:url').pathToFileURL(unpack() + '/worker.mjs').href)
+} else if (role === 'install') {
+  // the download is a second process: Playwright starts "node oopBrowserDownload.js", and node is this app
+  const file = process.argv[2]?.endsWith('oopBrowserDownload.js') ? 'lib/entry/oopBrowserDownload.js' : 'cli.js'
+  const path = require('node:path').join(unpack(), 'node_modules/playwright-core', file)
+  require('node:module').createRequire(path)(path)
+} else load('data:text/javascript;base64,' + Buffer.from(getRawAsset('app.mjs')).toString('base64'))
 `,
 )
 
-const assets = { 'app.mjs': tmp + '/app.mjs', 'vercel.json': 'vercel.json' }
-// What `--setup-browser` hands to docker. A single binary has no node_modules to copy from.
-const { version: playwright } = JSON.parse(readFileSync('node_modules/playwright-core/package.json', 'utf8'))
-let dockerfile = readFileSync('browser/Dockerfile', 'utf8')
-for (const [from, to] of [
-  ['COPY node_modules/playwright-core/ node_modules/playwright-core/', 'RUN npm install --no-save playwright-core@' + playwright],
-  [/COPY browser\/worker\.mjs.* \.\/\n/, 'COPY worker.mjs tabs.mjs filter.mjs start.sh ./\n'],
-]) {
-  const patched = dockerfile.replace(from, to)
-  if (patched === dockerfile) throw Error('browser/Dockerfile changed: update its patch in selfhost/build.mjs')
-  dockerfile = patched
-}
-writeFileSync(tmp + '/Dockerfile', dockerfile)
-assets['browser/Dockerfile'] = tmp + '/Dockerfile'
-for (const name of ['worker.mjs', 'tabs.mjs', 'filter.mjs', 'start.sh']) assets['browser/' + name] = 'browser/' + name
 for (const name of readdirSync('public', { recursive: true }))
   if (statSync('public/' + name).isFile()) assets['public/' + name] = 'public/' + name
 writeFileSync(

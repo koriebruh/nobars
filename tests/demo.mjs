@@ -313,9 +313,9 @@ try {
   if (shots) await phone.screenshot({ path: shots + '/demo-phone.png' })
   step('chat both ways')
 
-  await phone.locator('.peer .sayangButton').tap()
-  await phone.locator('#deviceMenu .sayangRow').getByRole('button', { name: 'Peluk' }).tap()
-  await host.locator('.sayang p', { hasText: 'peluk kamu' }).waitFor()
+  await phone.locator('.peer .affectionButton').tap()
+  await phone.locator('#deviceMenu .affectionRow').getByRole('button', { name: 'Peluk' }).tap()
+  await host.locator('.affection p', { hasText: 'peluk kamu' }).waitFor()
   step('a hug crosses the friend’s screen')
 
   // ---- what this server cannot do has to say so
@@ -343,7 +343,7 @@ try {
   const game = (page, key) => page.locator(`#games [data-key="${key}"]`)
   await host.click('#gameOpen')
   const before = (await movie(host)).at
-  await game(host, 'start-pilih').click()
+  await game(host, 'start-choose').click()
   await game(phone, 'join').tap()
   await game(host, 'pick-0').click()
   await phone.locator('.gameAsk', { hasText: 'Kamu pilih mana?' }).waitFor()
@@ -367,7 +367,7 @@ try {
 
   await host.click('#gameOpen')
   await game(host, 'other').click()
-  await game(host, 'start-gambar').click()
+  await game(host, 'start-draw').click()
   await phone.tap('#gameOpen')
   await game(phone, 'join').tap()
   await game(host, 'pick-0').click()

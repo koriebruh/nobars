@@ -3,7 +3,7 @@
 # tunnel. The hosted site is not redeployed: the host link names this server (&server=...).
 #   sh scripts/live.sh        start (or restart) and print where the private host link is
 #   sh scripts/live.sh stop   close the tunnel and the server
-# Needs: cloudflared (in .tools/ or PATH) and Docker image nobar-gecko:local.
+# Needs: cloudflared (in .tools/ or PATH) and the shared browser's Firefox (npm run browser).
 set -eu
 cd "$(dirname "$0")/.."
 config="$HOME/.config/nobars"

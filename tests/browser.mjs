@@ -1,7 +1,7 @@
 import { firefox } from 'playwright'
 import assert from 'node:assert/strict'
 import { named } from './named.mjs'
-const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0 } })
+const browser = await firefox.launch({ firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.volume_scale': '0.0' } })
 const base = process.env.BASE_URL || 'http://localhost:3000'
 const errors = []
 async function client(url, width = 1366, height = 768) {

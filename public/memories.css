@@ -1,20 +1,20 @@
-/* The three dialogs of "Buat kalian" (jadian.js, kenangan.js, kencan.js). */
-#jadianForm,
+/* The three dialogs of "Buat kalian" (anniversary.js, memories.js, dates.js). */
+#anniversaryForm,
 .album {
   display: grid;
   gap: 14px;
 }
-#jadianForm label:not(.check) {
+#anniversaryForm label:not(.check) {
   display: grid;
   gap: 6px;
 }
-#content :is(#jadianForm, .album) p {
+#content :is(#anniversaryForm, .album) p {
   margin: 0;
 }
-#content :is(.jadianNow, .idea) {
+#content :is(.anniversaryNow, .idea) {
   color: var(--ink);
 }
-#content .jadianNow {
+#content .anniversaryNow {
   min-height: 1.4em;
   font: 400 24px/1.4 CherryBomb, Grandstander, sans-serif;
 }

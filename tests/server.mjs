@@ -16,7 +16,7 @@ const windows = 'https://github.com/koriebruh/nobars/releases/latest/download/no
   assert.doesNotMatch(html, /[a-f0-9]{64}/, 'no real key in the examples')
   // the address of the download: the button and the command, always the same
   // straight to the file, never to the repository or a release page; README.md hands out the same
-  assert.deepEqual(html.match(/https:\/\/github\.com\/[^"<;\s]+/g), [windows, windows, linux, linux])
+  assert.deepEqual(html.match(/https:\/\/github\.com\/[^"<;\s]+/g), [windows, linux, linux, windows])
   assert.ok(readFileSync('README.md', 'utf8').includes(`curl -fL ${linux} | tar xz\n`))
   assert.ok(readFileSync('README.md', 'utf8').includes(`curl.exe -fLO ${windows}; tar -xf nobars-windows-x64.zip\n`))
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -114,19 +114,21 @@ try {
 
   {
     const page = await open({ permissions: ['clipboard-read', 'clipboard-write'], colorScheme: 'light' })
-    // four blocks with one command each, and the rest closed
-    assert.deepEqual(await page.locator('.steps h2').allTextContents(), ['Unduh', 'Jalankan', 'Cek lagi aktif atau nggak', 'Matikan'])
+    // four steps, with the commands for a terminal only where Linux needs them, and the rest closed
+    assert.deepEqual(await page.locator('.steps h2').allTextContents(), ['Unduh', 'Jalankan', 'Ajak teman', 'Matikan'])
     assert.deepEqual(await page.locator('.steps li').evaluateAll((all) => all.map((li) => [...li.querySelectorAll('pre')].filter((p) => p.checkVisibility()).map((p) => p.textContent))), [
       [`curl -fL ${linux} | tar xz`],
       ['./nobars'],
-      ['./nobars --status'],
-      ['./nobars --stop'],
+      [],
+      [],
     ])
     assert.equal(await page.locator('details[open]').count(), 0)
-    assert.equal(await page.locator('main .cmd:visible, main .term:visible').count(), 4)
+    assert.equal(await page.locator('main .cmd:visible, main .term:visible').count(), 2)
     // the keyboard changes it, and nothing of the other system stays in sight
     await page.locator('#osLinux').press('ArrowLeft')
-    assert.deepEqual(await page.locator('.steps pre:visible').allTextContents(), [
+    assert.equal(await page.locator('main pre:visible').count(), 0)
+    await page.getByText('Lewat PowerShell').click()
+    assert.deepEqual(await page.locator('main pre:visible').allTextContents(), [
       `curl.exe -fLO ${windows}; tar -xf nobars-windows-x64.zip`,
       '.\\nobars',
       '.\\nobars --status',
@@ -158,7 +160,7 @@ try {
     await page.locator('.osPick').getByText('Linux').click()
     await page.locator('.steps .onLinux .copy').nth(1).click()
     await page.waitForFunction(() => String(getSelection()) === './nobars')
-    step('four blocks, the rest closed, copy buttons')
+    step('four steps, the rest closed, copy buttons')
 
     await page.locator('.themeToggle').click()
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
@@ -174,8 +176,10 @@ try {
     assert.equal(await page.locator('.copy:visible').count(), 0, 'no dead buttons')
     assert.equal(await page.locator('.themeToggle').isVisible(), false)
     await page.locator('.osPick').getByText('Linux').click()
+    await page.getByText('Cek dan matikan lewat terminal').click()
     assert.ok(await page.getByText('./nobars --status', { exact: true }).first().isVisible())
     await page.locator('.osPick').getByText('Windows').click()
+    await page.getByText('Lewat PowerShell').click()
     assert.ok(await page.getByText('.\\nobars --status', { exact: true }).first().isVisible())
     if (shots) await page.screenshot({ path: shots + '/server-no-js.png' })
     step('without JavaScript')

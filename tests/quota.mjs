@@ -169,7 +169,8 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
   const [, , connections] = bounds.connectionsPerDay,
     [, , messages] = bounds.messagesPerDay
   assert.ok(connections + messages / 20 <= quota.stop)
-  assert.ok(connections * 4 + connections / 20 + messages / 2000 + quota.requests / 500 < 50_000, 'rows written')
+  // 200 pieces of feedback of three rows, see below
+  assert.ok(connections * 4 + connections / 20 + messages / 2000 + quota.requests / 500 + 200 * 3 < 50_000, 'rows written')
   const { serialize } = await import('node:v8')
   const by = {}
   for (let n = 0; n < connections; n++) by[`2001:db8:${n.toString(16)}:ffff`] = { connections: 2000, messages: 300_000 }
@@ -179,16 +180,16 @@ test('the highest budgets stay under the ceiling, and a full day fits in one sto
 // both people play a whole game; what it costs in messages, besides the pings the page sends anyway
 const games = {
   // start, join, ten times two answers, and one "Lanjut" a round
-  pilih: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  choose: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
   // ten turns: choose, "Udah, lanjut"; every other card is swapped once; then somebody stops
-  berani: {
+  dare: {
     messages: 28,
     turn: (say, n) => (say(n % 2, 'pick', { choice: 1 }), n % 2 && say(1, 'skip'), say(n % 2, 'next')),
     quit: true,
   },
   // ten cards, twice a level deeper
-  cerita: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
-  kenal: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
+  story: { messages: 15, turn: (say, n) => (n % 4 === 3 && say(1, 'pick', { choice: (n + 1) / 4 }), say(0, 'next')), quit: true },
+  know: { messages: 32, turn: (say) => (say(0, 'pick', { choice: 0 }), say(1, 'pick', { choice: 1 }), say(0, 'next')) },
 }
 for (const [game, { messages, turn, quit }] of Object.entries(games))
   test(`a game of ${game} costs ${messages} messages and no storage`, async () => {
@@ -206,7 +207,7 @@ for (const [game, { messages, turn, quit }] of Object.entries(games))
     }
     const before = { writes: counted.writes, messages: object.usage.messages }
     const say = (n, what, extra) => people[n].hear({ type: 'game', do: what, id: people[n].game?.id, step: people[n].game?.step, ...extra })
-    say(0, 'start', { game, mode: 'pasangan' })
+    say(0, 'start', { game, mode: 'couple' })
     say(1, 'join')
     for (let n = 0; n < 10; n++) turn(say, n)
     if (quit) say(0, 'quit')
@@ -216,7 +217,7 @@ for (const [game, { messages, turn, quit }] of Object.entries(games))
   })
 
 // draw and guess has a clock, so this one is played on a false one: six drawings without a pause
-test('a game of gambar for two costs less than 1,500 messages and no storage', async (t) => {
+test('a game of draw for two costs less than 1,500 messages and no storage', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: Date.now() })
   const { object, counted } = await hub()
   const people = []
@@ -232,7 +233,7 @@ test('a game of gambar for two costs less than 1,500 messages and no storage', a
   }
   const before = { writes: counted.writes, messages: object.usage.messages }
   const say = (p, what, extra) => p.hear({ type: 'game', do: what, id: p.game?.id, step: p.game?.step, ...extra })
-  say(people[0], 'start', { game: 'gambar', mode: 'pasangan' })
+  say(people[0], 'start', { game: 'draw', mode: 'couple' })
   say(people[1], 'join')
   for (let round = 0; round < 6; round++) {
     const drawer = people.find((p) => p.game.turn.uid === p.game.me),
@@ -246,7 +247,7 @@ test('a game of gambar for two costs less than 1,500 messages and no storage', a
     say(drawer, 'next')
   }
   const cost = object.usage.messages - before.messages
-  console.log('gambar, two people who never pause:', cost)
+  console.log('draw, two people who never pause:', cost)
   assert.equal(people[0].game.score.of, 6)
   assert.ok(cost > 1300 && cost < 1500, String(cost))
   assert.equal(counted.writes, before.writes)
@@ -346,15 +347,15 @@ test('a hug costs one message, a shared heart four, and neither is stored', asyn
     id = (s) => s.got.find((m) => m.type === 'init').id
   const before = { writes: counted.writes, messages: object.usage.messages }
   const cost = () => object.usage.messages - before.messages
-  a.hear({ type: 'sayang', what: 'hug', to: id(b) })
+  a.hear({ type: 'affection', what: 'hug', to: id(b) })
   assert.equal(b.got.at(-1).what, 'hug')
   assert.equal(cost(), 1)
   const now = Date.now
   Date.now = () => now() + 5000
   try {
-    a.hear({ type: 'sayang', what: 'hold', to: id(b) })
-    b.hear({ type: 'sayang', what: 'hold', to: id(a) })
-    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'sayang', what: 'release', to: id(other) })
+    a.hear({ type: 'affection', what: 'hold', to: id(b) })
+    b.hear({ type: 'affection', what: 'hold', to: id(a) })
+    for (const [me, other] of [[a, b], [b, a]]) me.hear({ type: 'affection', what: 'release', to: id(other) })
   } finally {
     Date.now = now
   }
@@ -564,4 +565,153 @@ test('neither a server nor a visitor can flood the object the demo rooms live in
   object.pipes.get(name).seen -= 100_000
   await object.fetch(from('10.2.0.6', '/pipe/' + name))
   assert.equal(last.code, 4014)
+})
+
+// ---- feedback, through the same door as visitors use
+const story = { kind: 'broken', topic: 'booth', page: 'home', version: '1.3.1', text: 'Fotonya gelap', name: 'Ayu' }
+let stories = 0
+// a copy of its own: above, one has already noticed that the day is used up and lets nobody in for a minute
+const { default: door } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text + '\n//').toString('base64'))
+async function mailbox(stored) {
+  const { object, counted } = await hub(stored)
+  const env = { WEB_ORIGIN: 'https://site.example', ADMIN_KEY: 'k', HUB: { idFromName() {}, get: () => object } }
+  const post = (ip, body, { origin = 'https://site.example', method = 'POST' } = {}) =>
+    door.fetch(
+      new Request('https://server.example/feedback', {
+        method,
+        headers: { 'CF-Connecting-IP': ip, Origin: origin, 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36' },
+        body: method === 'GET' ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+      }),
+      env,
+    )
+  const say = (ip, extra) => post(ip, { ...story, id: hex(++stories), ...extra })
+  const admin = async (path, body, key = 'k') => {
+    const res = await door.fetch(
+      new Request('https://server.example/admin/' + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key }, body: body && JSON.stringify(body) }),
+      env,
+    )
+    return { status: res.status, ...JSON.parse(res.body) }
+  }
+  return { object, counted, post, say, admin }
+}
+const items = (count, done) =>
+  Object.fromEntries(Array.from({ length: count }, (_, n) => [n + 1e6, n]).map(([id, n]) => ['feedback:' + hex(id), { ...story, id: hex(id), device: 'x', at: n + 1, done: done(n) }]))
+
+test('feedback is checked field by field, and nothing wrong reaches the object', async () => {
+  const { object, counted, post, say, admin } = await mailbox()
+  let n = 0
+  const wrong = [
+    { kind: 'other' }, { kind: ['broken'] }, { kind: 'constructor' }, { topic: '' }, { topic: 5 }, { page: 'https://x.example/#' + hex(5) },
+    { version: '1.3' }, { version: '<b>1.2.3' }, { text: '' }, { text: ' \n\u0000\u200b' }, { text: 'a'.repeat(1001) }, { text: { a: 1 } },
+    { name: 'a'.repeat(25) }, { name: null }, { id: 'feedback' }, { id: undefined },
+  ]
+  for (const extra of wrong) assert.equal((await say('10.1.0.' + ++n, extra)).status, 400, JSON.stringify(extra))
+  for (const body of ['', '{', 'null', '[]', '"x"']) assert.equal((await post('10.1.0.' + ++n, body)).status, 400, body)
+  assert.equal((await say('10.1.0.99', { more: 'x'.repeat(9000) })).status, 413)
+  assert.equal((await post('10.1.0.99', story, { origin: 'https://evil.example' })).status, 404)
+  assert.equal((await post('10.1.0.99', story, { method: 'GET' })).status, 404)
+  // the field only a machine fills in: it hears that all is well
+  assert.equal((await say('10.1.0.99', { homepage: 'https://spam.example' })).status, 200)
+  assert.equal(object.usage.requests, 0)
+  assert.equal(counted.writes, 0)
+
+  const text = 'Baris satu\r\nbaris\tdua \u202e\u0007 https://site.example/#' + hex(9) + '&host=' + hex(8) + hex(7)
+  assert.equal((await say('10.1.0.100', { text, name: ' A\nyu ', at: 5, done: true, device: 'palsu', extra: 1 })).status, 200)
+  const [one] = (await admin('feedback')).items
+  assert.equal(one.text, 'Baris satu\nbaris dua  https://site.example/#[kode dihapus]&host=[kode dihapus]')
+  assert.equal(one.name, 'A yu')
+  // the fields cut what is pasted: a part of a key does not go along either
+  assert.equal((await say('10.1.0.101', { text: 'x '.repeat(484) + hex(9).slice(0, 31), name: hex(9).slice(0, 24) })).status, 200)
+  assert.ok(!/[a-f0-9]{16}/.test(JSON.stringify((await admin('feedback')).items.map(({ text, name }) => [text, name]))))
+  assert.equal(one.device, 'Chrome di Android')
+  assert.equal(one.done, false)
+  assert.ok(one.at > 5)
+  assert.deepEqual(Object.keys(one).sort(), ['at', 'device', 'done', 'id', 'kind', 'name', 'page', 'text', 'topic', 'version'])
+  assert.ok(!JSON.stringify([...counted.data]).includes('10.1.0.100'), 'the address is stored')
+})
+
+test('three pieces of feedback in ten minutes and ten a day for one address, also after a restart', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T01:00:00Z') })
+  let box = await mailbox()
+  const again = async () => (box = await mailbox(Object.fromEntries(box.counted.data)))
+  const sent = []
+  for (let round = 0; round < 4; round++) {
+    for (let n = 0; n < 4; n++) sent.push((await box.say('10.2.0.1')).status)
+    await again()
+    sent.push((await box.say('10.2.0.1')).status)
+    t.mock.timers.tick(601_000)
+  }
+  assert.deepEqual(sent, [200, 200, 200, 429, 429, 200, 200, 200, 429, 429, 200, 200, 200, 429, 429, 200, 429, 429, 429, 429])
+  assert.equal((await box.say('10.2.0.2')).status, 200, 'somebody else is kept out too')
+  t.mock.timers.tick(86_400_000)
+  assert.equal((await box.say('10.2.0.1')).status, 200)
+  // more than ten tries in a minute no longer reach the object
+  const before = box.object.usage.requests
+  for (let n = 0; n < 20; n++) await box.say('10.2.0.3')
+  assert.equal(box.object.usage.requests - before, 10)
+})
+
+test('200 pieces of feedback a day cost at most three rows each, and refusals none', async () => {
+  // full, with enough done ones to make room
+  const { object, counted, say, admin } = await mailbox(items(500, (n) => n % 2 === 0))
+  for (let n = 0; n < 200; n++) assert.equal((await say('10.3.0.' + n)).status, 200)
+  assert.equal(counted.writes, 600)
+  assert.equal((await say('10.3.1.1')).status, 429)
+  assert.equal(counted.writes, 600)
+  assert.equal(object.usage.connections, 0, 'feedback uses up the connections of the rooms')
+  const { items: kept } = await admin('feedback')
+  assert.equal(kept.length, 500)
+  assert.deepEqual(kept.filter((one) => one.done).map((one) => one.at), Array.from({ length: 50 }, (_, n) => 499 - 2 * n), 'not the oldest done ones went')
+  assert.equal([...counted.data.keys()].filter((key) => key.startsWith('feedback:')).length, 500)
+})
+
+test('a full box without a done one refuses, and says so', async () => {
+  const { counted, say, admin } = await mailbox(items(500, () => false))
+  const res = await say('10.4.0.1')
+  assert.equal(res.status, 503)
+  assert.match(JSON.parse(res.body).error, /penuh/)
+  assert.equal(counted.writes, 0)
+  await admin('feedback', { do: 'done', id: hex(1e6 + 7) })
+  assert.equal((await say('10.4.0.1')).status, 200)
+  assert.ok(!(await admin('feedback')).items.some((one) => one.id === hex(1e6 + 7)))
+})
+
+test('feedback sent twice is stored once', async () => {
+  const { counted, say } = await mailbox()
+  for (let n = 0; n < 5; n++) assert.equal((await say('10.5.0.1', { id: hex(4242) })).status, 200)
+  assert.equal(counted.writes, 2)
+})
+
+test('the admin ticks off, reopens and deletes feedback, and only the admin', async () => {
+  const { counted, say, admin } = await mailbox()
+  for (let n = 0; n < 3; n++) await say('10.6.0.' + n, { text: 'nomor ' + n })
+  const { items: all, changed } = await admin('feedback')
+  assert.deepEqual(all.map((one) => one.text), ['nomor 2', 'nomor 1', 'nomor 0'])
+  assert.equal((await admin('state')).feedback.changed, changed)
+  const { id } = all[0]
+  for (const body of [undefined, { do: 'delete', id }, { do: 'clear' }]) {
+    const refused = await admin('feedback', body, 'wrong')
+    assert.equal(refused.status, 401)
+    assert.equal(refused.items, undefined)
+  }
+  const done = async () => (await admin('feedback')).items.map((one) => one.done)
+  await admin('feedback', { do: 'done', id })
+  assert.deepEqual(await done(), [true, false, false])
+  await admin('feedback', { do: 'open', id })
+  assert.deepEqual(await done(), [false, false, false])
+  assert.equal((await admin('feedback', { do: 'burn', id })).status, 400)
+  assert.equal((await admin('feedback', { do: 'delete', id })).items.length, 2)
+  assert.equal((await admin('feedback', { do: 'delete', id })).status, 404)
+  await admin('feedback', { do: 'done', id: all[1].id })
+  assert.deepEqual((await admin('feedback', { do: 'clear' })).items.map((one) => one.text), ['nomor 0'])
+  assert.equal([...counted.data.keys()].filter((key) => key.startsWith('feedback:')).length, 1)
+})
+
+test('feedback stops with the visitors when the day is used up', async () => {
+  const { object, counted, say } = await mailbox({ usage: { day: today(), connections: 0, messages: 0, requests: 79_999, by: {} } })
+  const res = await say('10.7.0.1')
+  assert.equal(res.status, 503)
+  assert.equal((await say('10.7.0.2')).status, 503)
+  assert.equal(object.usage.requests, 80_000, 'a full server is still asked')
+  assert.ok(![...counted.data.keys()].some((key) => key.startsWith('feedback:')))
 })

@@ -1,0 +1,11 @@
+<!doctype html><title>Late</title><body></body>
+<script>
+  // like a site whose player comes after the page
+  setTimeout(() => {
+    const video = document.createElement('video')
+    video.src = 'sample.webm'
+    video.loop = true
+    document.body.append(video)
+    video.play()
+  }, 2000)
+</script>

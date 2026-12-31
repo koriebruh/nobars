@@ -3,26 +3,10 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { BLOCKED } from './filter.mjs'
 import { relay } from './relay.mjs'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { installed, workerProcess } from './firefox.mjs'
 
 let active = 0
 const bitrates = [5000, 3000, 1800, 1000]
-// An Intel graphics chip encodes the shared browser's video far more cheaply than the processor.
-// NOBAR_GPU=off keeps it away from the container, which runs pages from the internet.
-function videoChip() {
-  try {
-    if (process.env.NOBAR_GPU === 'off') return []
-    const name = readdirSync('/sys/class/drm').find(
-      (n) => /^renderD\d+$/.test(n) && readFileSync(`/sys/class/drm/${n}/device/vendor`, 'utf8').trim() === '0x8086',
-    )
-    if (!name) return []
-    const node = '/dev/dri/' + name
-    return ['--device=' + node, '--group-add=' + statSync(node).gid]
-  } catch {
-    return []
-  }
-}
-
 export { speeds }
 export function webURL(value) {
   if (typeof value !== 'string' || value.length > 4096) return
@@ -77,7 +61,7 @@ export function event(m) {
 }
 
 export function openBrowser(room, url, send, onURL) {
-  if (active >= 1 || process.env.NOBAR_BROWSER === 'off') return false
+  if (active >= 1 || process.env.NOBAR_BROWSER === 'off' || !installed()) return false
   active++
   let attempts = 0,
     lastNavigation = 0,
@@ -88,8 +72,8 @@ export function openBrowser(room, url, send, onURL) {
     timeout,
     debounce,
     lastReset = 0,
-    running = '',
-    name
+    startedAt = 0,
+    running = ''
   // viewers who only need their decoder reset, when the encoders can stay as they are
   const fresh = new Set()
   const info = {
@@ -118,14 +102,9 @@ export function openBrowser(room, url, send, onURL) {
     clearTimeout(debounce)
     clearInterval(recover)
     active--
-    proc?.stdin.end()
-    if (proc && proc.exitCode === null)
-      setTimeout(() => {
-        if (proc.exitCode !== null) return
-        // killing the docker client alone would leave the container running
-        spawn('docker', ['kill', name], { stdio: 'ignore' }).on('error', () => {})
-        proc.kill('SIGKILL')
-      }, 2500).unref()
+    proc?.stdin.end() // the worker closes Firefox and ends
+    const child = proc
+    if (child?.exitCode === null) setTimeout(() => child.kill('SIGKILL'), 2500).unref()
     proxy?.close()
     proxy = null
     room.browser = null
@@ -219,35 +198,15 @@ export function openBrowser(room, url, send, onURL) {
       return true
     })
     if (closed) return proxy.close()
-    const uid = process.getuid() || 1000
-    proc = spawn('docker', [
-      'run',
-      '--rm',
-      '--name=' + (name = 'nobar-' + process.pid + '-' + Date.now()),
-      '-i',
-      '--init',
-      '--pull=never',
-      '--network=none',
-      '--read-only',
-      '--security-opt=no-new-privileges',
-      '--cap-drop=ALL',
-      '--user=' + uid + ':' + uid,
-      '--pids-limit=1024',
-      '--memory=3072m',
-      '--memory-swap=3072m',
-      '--shm-size=512m',
-      ...videoChip(),
-      '--tmpfs=/tmp:rw,nosuid,nodev,size=384m,mode=1777',
-      '-v',
-      proxy.dir + ':/relay:ro,Z',
-      process.env.NOBAR_FIXTURE === '1' ? 'nobar-gecko:test' : 'nobar-gecko:local',
-    ])
+    const { command, args, env } = workerProcess()
+    startedAt = Date.now()
+    proc = spawn(command, args, { env: { ...env, NOBAR_PROXY: proxy.port }, windowsHide: true })
     proc.stdin.on('error', () => {})
     const child = proc
     const fail = (code) => {
       if (closed || child !== proc) return
       console.warn('Nobar worker stopped', code?.code || code)
-      if ([12, 13, 137, 1].includes(code) && attempts++ === 0) {
+      if ([12, 13, 1].includes(code) && (attempts++ === 0 || Date.now() - startedAt > 60000)) {
         proxy.close()
         proxy = null
         proc = null
@@ -260,11 +219,7 @@ export function openBrowser(room, url, send, onURL) {
         }, 800)
         return
       }
-      stop(
-        code === 137
-          ? 'Batas memori Firefox tercapai. Coba pemutar langsung.'
-          : 'Firefox berhenti. Coba lagi atau gunakan pemutar langsung.',
-      )
+      stop('Firefox berhenti. Coba lagi atau gunakan pemutar langsung.')
     }
     proc.on('error', fail)
     proc.on('close', fail)

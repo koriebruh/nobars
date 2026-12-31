@@ -280,7 +280,7 @@ try {
   await press(a, 'Oke')
   assert.ok(short.wide < 0.98)
   assert.ok(await a.getByRole('tab', { name: 'Teks' }).isVisible())
-  await a.screenshot({ path: shots + '/hias-semua.png' })
+  await a.screenshot({ path: shots + '/decorate-all.png' })
   step('a text stays on the card and can be changed')
 
   // ---- closing lets go of the memory; the booth keeps the decoration

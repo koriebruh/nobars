@@ -6,7 +6,7 @@ const MAX_HISTORY = 50
 const OPTS = { waitUntil: 'commit', timeout: 20000 }
 
 import { BLOCKED } from './filter.mjs'
-// Not imported from session.mjs: that file is not in the worker image.
+// The checks of session.mjs again, for what the page itself asks for.
 // DNS and IP checks are enforced by the egress relay.
 function publicURL(value) {
   if (typeof value !== 'string' || value.length > 4096) return
@@ -159,9 +159,12 @@ export async function createTabs(context, firstPage, status) {
   })
 
   // The token stops page scripts from calling the binding to open tabs on their own.
+  // It can be stolen, so a tab also needs a click of somebody in the room, one tab for each.
   const token = randomUUID()
+  let clicked = 0
   await context.exposeBinding('__nobarOpen', (_source, key, href) => {
-    const url = key === token && publicURL(href)
+    const url = key === token && Date.now() - clicked < 1500 && publicURL(href)
+    clicked = 0
     if (url && !(shield && BLOCKED.test(url))) open(url)
   })
   const script = (key) => {
@@ -246,5 +249,5 @@ export async function createTabs(context, firstPage, status) {
   }
 
   emit()
-  return { command }
+  return { command, touched: () => (clicked = Date.now()) }
 }

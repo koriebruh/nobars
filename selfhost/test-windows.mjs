@@ -8,10 +8,11 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import https from 'node:https'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { testBrowser } from './test-browser.mjs'
 
 const bin = resolve(process.argv[2] || 'dist/nobars.exe')
 const home = mkdtempSync(join(tmpdir(), "nobars test's ")) // a space and a quote, as in some names
-const env = { ...process.env, USERPROFILE: home, PORT: '' }
+const env = { ...process.env, USERPROFILE: home, PORT: '', NOBAR_BROWSER: 'off' }
 const note = join(home, '.cache/nobars/status-3200.json')
 const run = (what, more) => {
   const { status, stdout, stderr } = spawnSync(bin, [what], { env: { ...env, ...more }, encoding: 'utf8', timeout: 60000 })
@@ -23,7 +24,7 @@ const start = async () => {
   let out = ''
   for await (const text of child.stdout.setEncoding('utf8').iterator({ destroyOnReturn: false })) if ((out += text).includes('Ctrl+C')) break
   assert.match(out, /http:\/\/localhost:3200\n/)
-  assert.match(out, /belum ada di versi Windows/)
+  assert.match(out, /Browser bersama: MATI/)
   return child
 }
 const has = ([code, text], wanted, words) => {
@@ -33,7 +34,6 @@ const has = ([code, text], wanted, words) => {
 
 has(run('--version'), 0, new RegExp(JSON.parse(readFileSync('package.json', 'utf8')).version.replaceAll('.', '\\.')))
 has(run('--help'), 0, /\.\\nobars --status/)
-has(run('--setup-browser'), 1, /belum ada di versi Windows/)
 has(run('--status', { PORT: '33oo' }), 2, /PORT harus angka/)
 has(run('--status'), 1, /TIDAK berjalan di port 3200\.\r?\nJalankan: \.\\nobars\r?\n.*\$env:PORT=3300; \.\\nobars --status/)
 has(run('--status', { PORT: '3300' }), 1, /Jalankan: \$env:PORT=3300; \.\\nobars\r?\n.*\$env:PORT=3200; \.\\nobars --status/)
@@ -51,7 +51,7 @@ try {
   for (const path of ['/app.mjs', '/server.mjs', '/%2e%2e/app.mjs', '/..%5capp.mjs']) assert.equal((await fetch('http://localhost:3200' + path)).status, 404, path)
   const room = new WebSocket('ws://localhost:3200/room') // no Origin a browser would send: refused
   await new Promise((done) => (room.onerror = room.onclose = done))
-  has(run('--status'), 0, /BERJALAN di port 3200, sejak[\s\S]*hanya untuk komputer ini[\s\S]*belum ada di versi Windows/)
+  has(run('--status'), 0, /BERJALAN di port 3200, sejak[\s\S]*hanya untuk komputer ini[\s\S]*Browser bersama: mati/)
   has(run('--local'), 1, /Port 3200 sedang dipakai.*\$env:PORT=3201; \.\\nobars/)
   has(run('--status'), 0, /BERJALAN/)
   console.log('ok the app answers, and a second one is refused')
@@ -87,6 +87,8 @@ try {
 } finally {
   app.kill()
 }
+
+await testBrowser(bin, { ...env, NOBAR_BROWSER: '' }, home, 3201)
 
 if (process.argv.includes('--tunnel')) {
   const tunnels = () => (spawnSync('tasklist', ['/FO', 'CSV'], { encoding: 'utf8' }).stdout.match(/^"cloudflared[^"]*"/gim) || []).length

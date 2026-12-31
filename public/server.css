@@ -152,6 +152,9 @@ body.serverPage {
   --sheet-of: var(--mint-paper);
   --at: -420px;
 }
+.torn.alt {
+  --at: -700px;
+}
 
 .serverPage .intro {
   display: grid;
@@ -246,6 +249,28 @@ body.serverPage {
 .needs li {
   padding-left: 28px;
   background: radial-gradient(circle, var(--pink) 5px, #0000 5.5px) 0 5px / 16px 16px no-repeat;
+}
+
+.spec {
+  width: min(720px, 100%);
+  margin-top: 18px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--sheet);
+  border: 2px solid var(--rule);
+  border-radius: 16px;
+}
+.spec :is(th, td) {
+  padding: 11px 16px;
+  text-align: left;
+}
+.spec tbody > tr > * {
+  border-top: 1px solid var(--line);
+}
+.spec thead > tr > * {
+  background: var(--sun);
+  color: var(--on-sun);
 }
 
 .steps {

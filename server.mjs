@@ -135,7 +135,7 @@ setInterval(
   // a phone that froze or lost its signal is gone within 20 seconds
   10000,
 ).unref()
-// Without this the Firefox container outlives the server and keeps its memory.
+// Gives the shared Firefox the time to close, and frees the port at once.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
   process.once(signal, () => {
     server.close() // free the port right away

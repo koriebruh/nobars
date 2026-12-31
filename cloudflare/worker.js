@@ -6,6 +6,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { createRooms } from '../rooms.mjs'
 import { BINARY, CLOSE, LARGEST, MARK, OPEN, TEXT, VISITORS, pack, unpack } from '../pipe.mjs'
 import { speeds } from '../media.js'
+import { deviceOf, kinds, pages, readFeedback, topics } from '../feedback.js'
 import frames from '../public/booth/layout.json'
 
 // What the admin page may change: [default, lowest, highest]. Cloudflare's free quotas, per day and per
@@ -53,6 +54,15 @@ const pipes = {
   // in ten seconds: messages and bytes
   visitor: [600, 1e6],
   server: [1500, 25e6],
+}
+// "Kasih masukan". One that is let in writes at most three rows: itself, the usage, and the one it replaces.
+const feedback = {
+  bytes: 8000, // of one request
+  perMinute: 10, // tries of one address, counted before the Durable Object
+  perTenMinutes: 3,
+  perAddress: 10, // a day
+  perDay: 200, // of everybody
+  stored: 500,
 }
 // Whatever the settings say, visitors stop at `stop`: the rest of the quota is for the admin page.
 const quota = { requests: 100_000, stop: 80_000 }
@@ -204,11 +214,14 @@ export class Hub {
     ctx.blockConcurrencyWhile(() => this.load())
   }
   async load() {
+    const said = await this.ctx.storage.list({ prefix: 'feedback:' })
+    this.feedback = new Map([...said.values()].sort((a, b) => a.at - b.at).map((one) => [one.id, one])) // the oldest first
+    this.feedbackChanged = Date.now()
     this.config = { ...defaults, ...(await this.ctx.storage.get('config')) }
     // written by an older version, it may lack a count
     const { journal = [], ...usage } = (await this.ctx.storage.get('usage')) || {}
     this.journal = journal
-    this.usage = { connections: 0, messages: 0, piped: 0, requests: 0, by: {}, ...usage }
+    this.usage = { connections: 0, messages: 0, piped: 0, requests: 0, by: {}, feedback: {}, ...usage }
     this.apply()
     this.hub = createRooms({
       frames,
@@ -256,7 +269,7 @@ export class Hub {
   }
   today() {
     const day = new Date().toISOString().slice(0, 10)
-    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, piped: 0, requests: 0, by: {} }
+    if (this.usage.day !== day) this.usage = { day, connections: 0, messages: 0, piped: 0, requests: 0, by: {}, feedback: {} }
     return this.usage
   }
   save() {
@@ -266,6 +279,7 @@ export class Hub {
     const { pathname } = new URL(request.url)
     if (++this.today().requests % 500 === 0) this.save()
     if (pathname.startsWith('/admin/')) return this.admin(request, pathname)
+    if (pathname === '/feedback') return this.hearFeedback(await request.json())
     const ip = address(request, this.env)
     if (pathname === '/pipe') return this.pipe(ip, request.headers.get('X-Pipe-Secret'))
     return this.join(ip, device(request), pathname.split('/')[2])
@@ -274,6 +288,41 @@ export class Hub {
   spent() {
     const usage = this.today()
     return usage.requests + Math.ceil((usage.messages + usage.piped) / 20)
+  }
+  // `sendFeedback` below has checked it. `sender` stands for the address, which is not known here.
+  async hearFeedback({ sender, ...one }) {
+    const usage = this.today(),
+      now = Date.now(),
+      mine = usage.feedback[sender] || []
+    if (this.spent() >= quota.stop) return answer(503, 'Server lagi penuh. Coba lagi besok, ya.', { 'X-Full': '1' })
+    // sent again because the first answer got lost
+    if (this.feedback.has(one.id)) return answer(200)
+    if (mine.length >= feedback.perAddress) return answer(429, 'Masukanmu hari ini sudah banyak. Lanjut besok, ya.')
+    if (mine.filter((at) => now - at < 600000).length >= feedback.perTenMinutes)
+      return answer(429, 'Masukanmu barusan sudah beberapa. Coba lagi 10 menit lagi, ya.')
+    if (Object.values(usage.feedback).flat().length >= feedback.perDay)
+      return answer(429, 'Masukan hari ini sudah penuh. Coba lagi besok, ya.')
+    const work = []
+    if (this.feedback.size >= feedback.stored) {
+      const oldest = [...this.feedback.values()].find(({ done }) => done)
+      if (!oldest) return answer(503, 'Kotak masukannya lagi penuh. Coba lagi lain hari, ya.')
+      work.push(this.dropFeedback(oldest.id))
+    }
+    // kept with the usage, because this object is often gone again within ten minutes
+    usage.feedback[sender] = [...mine, now]
+    work.push(this.keepFeedback({ ...one, at: now, done: false }), this.save())
+    await Promise.all(work)
+    return answer(200)
+  }
+  keepFeedback(one) {
+    this.feedback.set(one.id, one)
+    this.feedbackChanged = Date.now()
+    return this.ctx.storage.put('feedback:' + one.id, one)
+  }
+  dropFeedback(id) {
+    this.feedback.delete(id)
+    this.feedbackChanged = Date.now()
+    return this.ctx.storage.delete('feedback:' + id)
   }
   // a server says something every 20 seconds
   dropSilent() {
@@ -519,6 +568,8 @@ export class Hub {
         usage: this.used(),
         quota,
         journal: this.journal,
+        // the list itself is only asked for when this changes
+        feedback: { changed: this.feedbackChanged },
         rooms: [...this.hub.rooms].map(([key, room]) => ({
           id: id(key),
           title: room.title,
@@ -531,6 +582,8 @@ export class Hub {
           })),
         })),
       })
+    const feedbackList = () => reply(200, { kinds, topics, pages, changed: this.feedbackChanged, items: [...this.feedback.values()].reverse() })
+    if (request.method === 'GET' && path === '/admin/feedback') return feedbackList()
     const body = request.method === 'POST' ? await request.json().catch(() => null) : null
     if (request.method === 'POST' && (!body || typeof body !== 'object')) return reply(400, { error: 'Permintaan tidak terbaca' })
     if (path === '/admin/config' && body) {
@@ -551,6 +604,18 @@ export class Hub {
       this.hub.switched()
       await this.ctx.storage.put('config', this.config)
       return reply(200, this.config)
+    }
+    if (path === '/admin/feedback' && body) {
+      if (body.do === 'clear') {
+        await Promise.all([...this.feedback.values()].filter(({ done }) => done).map(({ id }) => this.dropFeedback(id)))
+        return feedbackList()
+      }
+      const one = this.feedback.get(body.id)
+      if (!one) return reply(404, { error: 'Masukan itu sudah tidak ada' })
+      if (body.do === 'done' || body.do === 'open') await this.keepFeedback({ ...one, done: body.do === 'done' })
+      else if (body.do === 'delete') await this.dropFeedback(one.id)
+      else return reply(400, { error: 'Permintaan tidak dikenal' })
+      return feedbackList()
     }
     if (path === '/admin/attach' && body) {
       for (const key of this.hub.rooms.keys())
@@ -592,8 +657,53 @@ export default {
   },
 }
 
+const answer = (status, error, headers) => new Response(JSON.stringify(error ? { error } : {}), { status, headers })
+// at most `max` bytes, whatever the request says about its length; null when there is more
+async function shortBody(request, max) {
+  const parts = []
+  let size = 0
+  for await (const part of request.body || []) {
+    if ((size += part.length) > max) return null
+    parts.push(part)
+  }
+  return Buffer.concat(parts).toString()
+}
+// Feedback from a page of the site. Everything is checked here, before it costs the Durable Object anything.
+async function takeFeedback(request, env) {
+  if (Date.now() < fullUntil) return answer(503, 'Server lagi penuh. Coba lagi nanti, ya.')
+  const ip = address(request, env)
+  if (!allow(knocks, 'feedback ' + ip, 60000, feedback.perMinute)) return answer(429, 'Pelan-pelan, ya. Coba lagi semenit lagi.')
+  const text = await shortBody(request, feedback.bytes)
+  if (text === null) return answer(413, 'Masukannya kepanjangan.')
+  let sent
+  try {
+    sent = JSON.parse(text)
+  } catch {}
+  const one = readFeedback(sent)
+  if (!one) return answer(400, 'Masukannya belum lengkap.')
+  // a field no person sees: whoever fills it in is a machine, and need not know it was caught
+  if (sent.homepage) return answer(200)
+  // The limits need to tell people apart, not to know who they are: the address itself is not kept.
+  const day = new Date().toISOString().slice(0, 10)
+  const sender = createHmac('sha256', env.ADMIN_KEY).update(`feedback ${day} ${ip}`).digest('base64url').slice(0, 16)
+  const device = deviceOf(request.headers.get('User-Agent') || '')
+  const response = await hub(env).fetch(
+    new Request('https://hub/feedback', { method: 'POST', body: JSON.stringify({ ...one, device, sender }) }),
+  )
+  if (response.headers.has('X-Full')) fullUntil = Date.now() + 60000
+  return response
+}
+const hub = (env) => env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' })
+
 async function route(request, env) {
   const { pathname } = new URL(request.url)
+  if (pathname === '/feedback') {
+    const origin = request.headers.get('Origin')
+    // without an admin key nobody could read it
+    if (request.method !== 'POST' || !env.ADMIN_KEY || !sites(env).includes(origin)) return new Response('Not found', { status: 404 })
+    const { status, body } = await takeFeedback(request, env)
+    return new Response(body, { status, headers: cors(env, origin) })
+  }
   // strangers are turned away here, before they cost the Durable Object anything
   if (pathname.startsWith('/admin/')) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env, request.headers.get('Origin')) })
@@ -610,7 +720,7 @@ async function route(request, env) {
     if (Date.now() < fullUntil) return turnAway(4012)
     if (!allow(knocks, address(request, env), 60000, limits.knocksPerMinute)) return turnAway(4008)
   }
-  const response = await env.HUB.get(env.HUB.idFromName('hub'), { locationHint: 'apac' }).fetch(request)
+  const response = await hub(env).fetch(request)
   if (response.headers.has('X-Full')) fullUntil = Date.now() + 60000
   return response
 }
