@@ -3,6 +3,7 @@
 import http from 'node:http'
 import { getRawAsset } from 'node:sea'
 
+// until server.mjs takes over: the way in is tried while it opens
 export const server = http.createServer((req, res) => res.writeHead(503).end())
 
 export function createServer(handler) {

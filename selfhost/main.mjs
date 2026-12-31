@@ -100,11 +100,7 @@ delete process.env.NOBAR_HOST_KEY
 
 let link = `http://localhost:${port}`
 if (!local) {
-  // an answer to the question whether the address leads here; server.mjs takes over after it
-  const early = (req, res) => res.writeHead(503).end()
-  server.on('request', early)
   tunnel = await openTunnel(port, web, (piped) => note.update({ piped }))
-  server.off('request', early)
   const key = randomBytes(32).toString('hex')
   process.env.NOBAR_PUBLIC_ORIGIN = tunnel.origin
   process.env.NOBAR_WEB_ORIGIN = web

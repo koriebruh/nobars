@@ -254,6 +254,22 @@ try {
   stubborn.kill('SIGTERM')
   assert.match((await warning).join(''), /--status tidak akan mengenali/)
 
+  // ---- somebody asks while the internet link is still being opened
+  const opening = spawn(bin, [], { env: { ...env, PORT: '3243' }, stdio: ['ignore', 'ignore', 'inherit'] })
+  try {
+    for (let i = 0; i < 100 && opening.exitCode === null; i++) {
+      await new Promise((done) => setTimeout(done, 50))
+      const answer = await fetch('http://127.0.0.1:3243/').catch(() => {})
+      if (!answer) continue
+      assert.equal(answer.status, 503)
+      await new Promise((done) => setTimeout(done, 300))
+      break
+    }
+    assert.equal(opening.exitCode, null, 'a request while the link opens stops the app')
+  } finally {
+    opening.kill('SIGTERM')
+  }
+
   // ---- what the download page hands out
   const dist = fileURLToPath(new URL('dist/', root))
   const sums = readFileSync(dist + 'SHA256SUMS.txt', 'utf8').trim().split('\n').map((line) => line.split('  '))
