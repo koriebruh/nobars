@@ -1,6 +1,6 @@
 // The Firefox of the shared browser: Playwright's build, downloaded once, with capture.js in its start script.
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isSea } from 'node:sea'
@@ -38,7 +38,11 @@ export async function install(say) {
   if (!existsSync(complete)) {
     say('Mengunduh Firefox untuk browser bersama (sekitar 100 MB, hanya sekali)...')
     const { command, args, env } = child('install', '../node_modules/playwright-core/cli.js', ['install', 'firefox'])
-    const download = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    // in a folder of our own, emptied each time: a download that was cut off stays there
+    const temp = join(home, 'tmp')
+    rmSync(temp, { recursive: true, force: true })
+    mkdirSync(temp, { mode: 0o700 })
+    const download = spawn(command, args, { env: { ...env, TMPDIR: temp, TEMP: temp, TMP: temp }, stdio: ['ignore', 'pipe', 'pipe'] })
     let told = 0
     for (const output of [download.stdout, download.stderr])
       output.on('data', (data) => {
@@ -46,7 +50,8 @@ export async function install(say) {
         if (percent >= told + 25) say(`  ${(told = percent - (percent % 25))}%`)
       })
     const code = await new Promise((resolve) => download.on('error', () => resolve(-1)).on('close', resolve))
-    if (code !== 0 || !existsSync(complete)) throw Error('Firefox gagal diunduh. Cek internetmu, lalu jalankan lagi.')
+    rmSync(temp, { recursive: true, force: true })
+    if (code !== 0 || !existsSync(complete)) throw Error('Firefox gagal diunduh. Cek internet dan ruang disk, lalu jalankan lagi.')
   }
   try {
     execFileSync(program, ['--headless', '--version'], { stdio: 'ignore', timeout: 30000 })
