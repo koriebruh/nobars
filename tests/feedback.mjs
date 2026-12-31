@@ -222,7 +222,7 @@ try {
   const own = await open(site, { app: 'own.js' })
   await press(own, 'Kasih masukan')
   const there = await own.getByRole('link', { name: "Buka situs Nobar's" }).getAttribute('href')
-  assert.match(there, /^https:\/\/nobars\.vercel\.app\/\?feedback=\d+\.\d+\.\d+$/)
+  assert.match(there, /^https:\/\/nobars\.jamalkya\.lol\/\?feedback=\d+\.\d+\.\d+$/)
   await own.context().close()
   const guest = await open(site + '/?feedback=1.0.7')
   assert.match(await guest.locator('#feedbackForm').innerText(), /halaman \(server sendiri\).*versi 1\.0\.7\./)
