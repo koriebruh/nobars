@@ -135,6 +135,7 @@ function checkSound(got, tone) {
   return `${rate} sound packets a second, ${heard.toFixed(0)} Hz`
 }
 async function open(url, ms) {
+  await sleep(150) // the room ignores a second page within 120 ms
   if (info.active) room.browser.command({ action: 'navigate', url })
   else assert.ok(openBrowser(room, url, send), 'the shared browser does not start')
   // a page may add to its address at once
@@ -232,6 +233,7 @@ try {
   // the sound of a video takes another way through Firefox than the tones above
   for (const page of ['video', 'late']) {
     await go('https://nobar.test/' + page)
+    await sleep(2000) // the late one has to have started
     step(`a video${page === 'late' ? ' added later' : ''}: ` + checkSound(await watch(), 660))
   }
 

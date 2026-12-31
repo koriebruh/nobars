@@ -255,7 +255,8 @@ try {
   assert.match((await warning).join(''), /--status tidak akan mengenali/)
 
   // ---- somebody asks while the internet link is still being opened
-  const opening = spawn(bin, [], { env: { ...env, PORT: '3243' }, stdio: ['ignore', 'ignore', 'inherit'] })
+  // in a home of its own: stopped this early, it leaves its note and half a download
+  const opening = spawn(bin, [], { env: { ...env, HOME: join(home, 'opening'), PORT: '3243' }, stdio: ['ignore', 'ignore', 'inherit'] })
   try {
     for (let i = 0; i < 100 && opening.exitCode === null; i++) {
       await new Promise((done) => setTimeout(done, 50))
