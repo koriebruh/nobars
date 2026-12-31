@@ -422,7 +422,7 @@ npm run test:booth
 npm run test:decorate      # photo booth: stickers, pen and text on the card
 npm run test:lobby         # home page: name, scheduled rooms, photo booth button
 npm run test:server        # /server, the download page
-npm run test:kenangan      # reactions, Kirim sayang, album, day counter, date ideas
+npm run test:memories      # reactions, Kirim sayang, album, day counter, date ideas
 npm run test:games         # Main bareng
 npm run test:layout        # also: test:alone, test:share, test:group, test:devices, test:people, test:sound, test:mobile
 npm run test:youtube       # also: test:browser, test:crossbrowser
