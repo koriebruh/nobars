@@ -6,6 +6,8 @@ import { createSayang, reactions } from './sayang'
 import { photoBooth } from './booth'
 import { createAlbum } from './kenangan'
 import { dateIdeas } from './kencan'
+import { createFeedback } from './feedback'
+import { version } from './package.json'
 import { createRTC } from './rtc'
 import { createGames } from './games'
 import { setupDevices } from './devices'
@@ -89,8 +91,9 @@ function newRoom() {
 }
 const canShare = !!navigator.mediaDevices?.getDisplayMedia // no phone has it
 const album = createAlbum({ modal, notify })
+const feedback = createFeedback({ modal, notify, version })
 // `host`: a scheduled link whose room may not be open yet. `boothFirst`: came for the photo booth.
-let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, close: () => dialog.close() })
+let { key, server, creatorKey, host, waited, booth: boothFirst } = await enterRoom({ modal, album, feedback, close: () => dialog.close() })
 let invitation = roomLink({ key, server })
 all('.invite').forEach(
   (b) =>
@@ -419,7 +422,7 @@ const hear = createVolume((el) => mountDevices.route(el))
 $('#settings').onclick = () => {
   modal(
     'Pengaturan',
-    `<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p>${navigator.vibrate ? '<label><input id="buzz" type="checkbox"> Getar waktu dikirimi sayang</label>' : ''}<p>Gunakan earphone untuk mengurangi gema saat nobar.</p>`,
+    `<button class="secondary" id="rename">Ubah nama kamu</button><p>Volume tiap teman diatur dari titik tiga di kotaknya.</p><label><input id="low" type="checkbox"> Hemat koneksi</label><p>Mode hemat membatasi kamera ke 12 fps dan berbagi layar ke 18 fps.</p>${navigator.vibrate ? '<label><input id="buzz" type="checkbox"> Getar waktu dikirimi sayang</label>' : ''}<p>Gunakan earphone untuk mengurangi gema saat nobar.</p><button class="secondary" id="feedback">Kasih masukan</button>`,
   )
   const slot = document.createElement('div')
   content.prepend(slot)
@@ -431,6 +434,7 @@ $('#settings').onclick = () => {
     $('#buzz').onchange = (e) => remember('nobarBuzz', e.target.checked ? '1' : '0')
   }
   $('#rename').onclick = () => edit(false)
+  $('#feedback').onclick = feedback
 }
 const deviceMenu = $('#deviceMenu')
 for (const kind of ['mic', 'cam'])

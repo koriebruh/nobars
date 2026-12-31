@@ -139,6 +139,14 @@
             <li><img src="home/icon-chat.webp" alt="" width="256" height="256" loading="lazy" /><div><h3>Chat dan suara</h3><p>Ngobrol, kirim reaksi, peluk, sampai cium.</p></div></li>
           </ul>
         </div>
+        <div class="say torn">
+          <div>
+            <h2>Gimana Nobar's-nya?</h2>
+            <p>Ada yang rusak, kurang, atau malah kamu suka? Cerita aja, bakal dibaca yang bikin.</p>
+            <button class="secondary" id="feedbackOpen"><i data-i="pencil"></i>Kasih masukan</button>
+          </div>
+          <div class="moods"><img src="home/masukan-rusak.webp" alt="" width="192" height="192" loading="lazy" /><img src="home/masukan-kurang.webp" alt="" width="192" height="192" loading="lazy" /><img src="home/masukan-suka.webp" alt="" width="192" height="192" loading="lazy" /></div>
+        </div>
         <div class="foot torn">
           <img class="sticker" src="home/sticker-kucing.webp" alt="" width="480" height="480" loading="lazy" />
           <div class="brandMark"><svg width="39" height="38" viewBox="0 0 40 38">
@@ -406,9 +414,9 @@
     <button id="dockHandle" title="Tampilkan kontrol"><i data-i="chevronUp"></i></button>
     <div id="deviceMenu" popover></div>
     <div id="looks" popover role="dialog" aria-label="Percantik kamera"></div>
-    <dialog>
+    <dialog aria-labelledby="dialogTitle">
       <button id="close" title="Tutup"><i data-i="x"></i></button>
-      <h2></h2>
+      <h2 id="dialogTitle"></h2>
       <div id="content"></div>
     </dialog>
     <div id="toast" role="status" hidden></div>

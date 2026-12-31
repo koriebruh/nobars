@@ -466,6 +466,9 @@ function home(ui, { broken, server, creatorKey }) {
   swing($('.strips'))
   $('#albumOpen').onclick = ui.album.open
   $('#ideaOpen').onclick = () => dateIdeas(ui)
+  $('#feedbackOpen').onclick = ui.feedback
+  // somebody came for this from a page of their own server (feedback.js)
+  if (location.search.startsWith('?masukan=')) ui.feedback()
   $('#joinRoom').onsubmit = (e) => {
     e.preventDefault()
     const link = parseLink(field.value.trim().split('#').pop())

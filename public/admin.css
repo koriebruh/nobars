@@ -467,6 +467,70 @@ main > section + section,
   margin-bottom: 6px;
   font-size: 18px;
 }
+/* feedback */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.filters select {
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.filters button {
+  margin-left: auto;
+}
+.admin #feedback {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.said {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+.saidHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.saidHead time {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.said p {
+  color: var(--ink);
+  max-height: 320px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#feedbackNone {
+  color: var(--muted);
+  text-align: center;
+}
+#feedbackMore {
+  margin: 16px auto 0;
+}
 #config {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
