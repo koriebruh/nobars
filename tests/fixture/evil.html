@@ -44,10 +44,24 @@
       tell(message.name)
     },
     async store() {
-      const cache = await caches.open('much')
+      const request = indexedDB.open('much', 1)
+      request.onupgradeneeded = () => request.result.createObjectStore('store')
       let stored = 0
       try {
-        for (; stored < 300; stored += 10) await cache.put('/' + stored, new Response(new Blob([new Uint8Array(1e7)])))
+        await new Promise((done, failed) => {
+          request.onsuccess = done
+          request.onerror = () => failed(request.error)
+        })
+        for (; stored < 300; stored += 10)
+          await new Promise((done, failed) => {
+            const job = request.result.transaction('store', 'readwrite')
+            // noise, because Firefox makes it smaller
+            const noise = new Uint8Array(1e7)
+            for (let at = 0; at < noise.length; at += 50000) crypto.getRandomValues(noise.subarray(at, at + 50000))
+            job.objectStore('store').put(noise, stored)
+            job.oncomplete = done
+            job.onabort = () => failed(job.error)
+          })
         tell('stored everything')
       } catch (e) {
         tell(`${e.name} after ${stored} MB`)
