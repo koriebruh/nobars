@@ -115,7 +115,7 @@ if (process.argv.includes('--tunnel')) {
         // through our own Worker there is only the room: it refuses with a close frame when nobody is there
         if (origin.includes('/pipe/'))
           return new Promise((done) => {
-            const headers = { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://nobars.vercel.app', 'Sec-WebSocket-Version': 13, 'Sec-WebSocket-Key': randomBytes(16).toString('base64') }
+            const headers = { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'https://nobars.jamalkya.lol', 'Sec-WebSocket-Version': 13, 'Sec-WebSocket-Key': randomBytes(16).toString('base64') }
             const req = https.get(origin, { headers, agent: false, timeout: 8000 })
             let line
             const end = (answer) => (req.destroy(), line?.destroy(), done(answer))

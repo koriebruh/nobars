@@ -8,7 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 config="$HOME/.config/nobars"
 port=${NOBAR_PORT:-3100}
-site=${NOBAR_SITE:-https://nobars.vercel.app}
+site=${NOBAR_SITE:-https://nobars.jamalkya.lol}
 mkdir -p "$config"
 chmod 700 "$config"
 

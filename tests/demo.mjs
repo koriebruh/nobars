@@ -1,4 +1,4 @@
-// The hosted site (nobars.vercel.app) with the free demo server, both run locally: the frontend is
+// The hosted site (nobars.jamalkya.lol) with the free demo server, both run locally: the frontend is
 // served from public/ with the headers of vercel.json, the server is `wrangler dev` on port 8787 (DEMO_PORT).
 // Needs nothing else running. Not covered: Cloudflare's own network and connect-src for the socket,
 // which Playwright replaces before the page's policy is asked.
@@ -13,7 +13,7 @@ import { extname, join } from 'node:path'
 import { named } from './named.mjs'
 
 const root = new URL('..', import.meta.url).pathname
-const site = 'https://nobars.vercel.app'
+const site = 'https://nobars.jamalkya.lol'
 const port = process.env.DEMO_PORT || '8787'
 const local = 'http://127.0.0.1:' + port
 const film = 'https://media.example.com/film.webm'

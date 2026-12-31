@@ -1,6 +1,6 @@
 {
   "name": "nobars",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Watch-together rooms with a shared browser, video calls, chat and games",
   "main": "server.mjs",
   "type": "module",

@@ -93,7 +93,7 @@ if (browser)
     problem = error.message + ' '
   }
 process.env.NOBAR_BROWSER = browser ? 'enabled' : 'off'
-const web = process.env.NOBAR_WEB_ORIGIN ?? 'https://nobars.vercel.app'
+const web = process.env.NOBAR_WEB_ORIGIN ?? 'https://nobars.jamalkya.lol'
 delete process.env.NOBAR_WEB_ORIGIN
 delete process.env.NOBAR_PUBLIC_ORIGIN
 delete process.env.NOBAR_HOST_KEY

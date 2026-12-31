@@ -35,7 +35,7 @@ The app then prints two **host links** (one, when it uses the second way to the 
 
 | Link | How it works |
 |---|---|
-| `https://nobars.vercel.app/#host=<key>&server=<tunnel name>` | the page comes from Vercel, the room runs on your computer |
+| `https://nobars.jamalkya.lol/#host=<key>&server=<tunnel name>` | the page comes from Vercel, the room runs on your computer |
 | `https://<tunnel name>.trycloudflare.com/#host=<key>` | page and room both come directly from your computer through the tunnel |
 
 In the browser:

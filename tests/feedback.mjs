@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = new URL('..', import.meta.url).pathname
-const site = 'https://nobars.vercel.app',
+const site = 'https://nobars.jamalkya.lol',
   worker = 'https://nobars.koriebruh.workers.dev'
 const port = process.env.DEMO_PORT || '8787'
 const local = 'http://127.0.0.1:' + port
